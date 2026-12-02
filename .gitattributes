@@ -1,2 +1,6 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
+
+# Dependabot writes the Windows Maven wrapper with CRLF line endings.
+# Preserve the file bytes to prevent Git from re-normalizing it on checkout.
+/mvnw.cmd -text -eol

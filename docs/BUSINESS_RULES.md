@@ -83,12 +83,14 @@
 - Only `ADMIN` users can list, deactivate, reactivate, and change the role of users. The listing is paginated and can be filtered by `search` (username or e-mail), `role`, and `active`.
 - Deactivating a user is idempotent: an already inactive user is returned unchanged. A deactivated user cannot log in (the response is the same `401 Unauthorized` as for invalid credentials) and is rejected on every request, even with a token that was still valid.
 - The last active `ADMIN` cannot be deactivated (`409 Conflict`). The active admins are locked (`SELECT ... FOR UPDATE`) while the check runs, so concurrent deactivations cannot leave the system without an administrator.
-- Every user has a `token_version`, included in the JWT as the `tv` claim. Deactivation, password change, and role change increment it, so tokens issued before any of these events stay invalid, even if the account is reactivated later.
+- Every user has a `token_version`, included in the JWT as the `tv` claim. Deactivation, password change, role change, and logout increment it, so tokens issued before any of these events stay invalid, even if the account is reactivated later.
 - Changing a role (`PATCH /api/v1/users/{userId}/role`) is allowed only for `ADMIN`. An administrator cannot change their own role (`403 Forbidden`), and the `system_migration` user's role cannot be changed (`409 Conflict`). Requesting the current role is idempotent and changes nothing, including the `token_version`. The active admins are locked (`SELECT ... FOR UPDATE`) before the target row, and the caller must still be among them after the lock (otherwise `403 Forbidden`). Since the target is never the caller, concurrent demotions, including two administrators demoting each other, always leave at least one active administrator.
 - Reactivation is idempotent. The reserved `system_migration` user can never be reactivated (`409 Conflict`), and the `ck_users_system_migration_inactive` check constraint guarantees it stays inactive.
 - Any authenticated user can change their own password through `PATCH /api/v1/auth/password`, sending the current and the new password. A successful change returns `204 No Content`.
 - The current password must be correct, and the new password must differ from it. Otherwise the request is rejected with `400 Bad Request`.
 - A password change locks the user row, so concurrent changes are serialized. It increments the `token_version`, so every token issued before the change, including the one used in the request, is rejected with `401 Unauthorized`, and the user must log in again.
+- Any authenticated user can log out through `POST /api/v1/auth/logout`. A successful logout returns `204 No Content`.
+- Logout locks the user row using `SELECT ... FOR UPDATE` and increments `token_version`, invalidating every previously issued token, including tokens used by other sessions and devices. The user must authenticate again to obtain a valid token.
 
 ## Address Lookup Integration
 

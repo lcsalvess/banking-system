@@ -65,6 +65,12 @@ public class SecurityConfig {
               "/api/v1/auth/login"
           ).permitAll();
 
+          // Logout: any authenticated user.
+          auth.requestMatchers(
+              HttpMethod.POST,
+              "/api/v1/auth/logout"
+          ).authenticated();
+
           // Password change: any authenticated user.
           auth.requestMatchers(
               HttpMethod.PATCH,

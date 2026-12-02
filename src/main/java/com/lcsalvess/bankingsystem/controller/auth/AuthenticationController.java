@@ -4,6 +4,7 @@ import com.lcsalvess.bankingsystem.dto.request.security.ChangePasswordRequestDto
 import com.lcsalvess.bankingsystem.dto.request.security.LoginRequestDto;
 import com.lcsalvess.bankingsystem.dto.response.security.LoginResponseDto;
 import com.lcsalvess.bankingsystem.service.security.AuthenticationService;
+import com.lcsalvess.bankingsystem.service.security.LogoutService;
 import com.lcsalvess.bankingsystem.service.security.PasswordChangeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -34,20 +35,23 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthenticationController {
 
   private final AuthenticationService authService;
+  private final LogoutService logoutService;
   private final PasswordChangeService passwordChangeService;
 
   public AuthenticationController(
       AuthenticationService authService,
+      LogoutService logoutService,
       PasswordChangeService passwordChangeService
   ) {
     this.authService = authService;
+    this.logoutService = logoutService;
     this.passwordChangeService = passwordChangeService;
   }
 
   /**
    * Authenticates a user using their credentials and returns an access token.
    *
-   * @param dto the login credentials
+   * @param dto     the login credentials
    * @param request the HTTP request used to obtain the client's remote address
    * @return the authentication response containing the access token
    */
@@ -90,6 +94,31 @@ public class AuthenticationController {
       HttpServletRequest request
   ) {
     return authService.authenticate(dto, request.getRemoteAddr());
+  }
+
+  /**
+   * Logs out the authenticated user and invalidates all previously issued JWTs.
+   */
+  @Operation(
+      summary = "Log out the authenticated user",
+      description = "Invalidates all previously issued access tokens for the "
+          + "authenticated user. The user must authenticate again to obtain "
+          + "a new access token."
+  )
+  @ApiResponses({
+      @ApiResponse(
+          responseCode = "204",
+          description = "Logout successful. All previously issued tokens are invalidated."
+      ),
+      @ApiResponse(
+          responseCode = "401",
+          description = "Missing, invalid or revoked access token"
+      )
+  })
+  @PostMapping("/logout")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void logout() {
+    logoutService.logout();
   }
 
   /**

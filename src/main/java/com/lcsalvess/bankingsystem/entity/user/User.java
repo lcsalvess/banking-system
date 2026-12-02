@@ -85,8 +85,10 @@ public class User implements UserDetails {
 
   /**
    * Security version included in JWTs.
-   * It is incremented when the password changes, the account is deactivated,
-   * or the user's role is updated, invalidating tokens issued with the previous version.
+   *
+   * <p>Incremented whenever a security-sensitive operation invalidates
+   * previously issued tokens, including password changes, account
+   * deactivation, role changes, and logout.
    */
   @Column(name = "token_version", nullable = false)
   private int tokenVersion;
@@ -223,7 +225,7 @@ public class User implements UserDetails {
     }
 
     this.active = false;
-    this.tokenVersion++;
+    invalidateTokens();
   }
 
   /**
@@ -243,7 +245,7 @@ public class User implements UserDetails {
     }
 
     this.role = newRole;
-    this.tokenVersion++;
+    invalidateTokens();
   }
 
   /**
@@ -256,6 +258,16 @@ public class User implements UserDetails {
    */
   public void changePassword(String encodedPassword) {
     this.password = encodedPassword;
+    invalidateTokens();
+  }
+
+  /**
+   * Invalidates all previously issued JWTs for this user.
+   *
+   * <p>Increments the token version, requiring all active sessions
+   * to authenticate again.
+   */
+  public void invalidateTokens() {
     this.tokenVersion++;
   }
 

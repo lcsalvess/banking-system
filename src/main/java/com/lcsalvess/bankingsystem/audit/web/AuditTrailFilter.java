@@ -64,7 +64,7 @@ public class AuditTrailFilter extends OncePerRequestFilter {
   );
 
   private static final Set<String> KNOWN_ACTIONS = Set.of(
-      "login", "password",
+      "login", "logout", "password",
       "deposits", "withdrawals", "transfers",
       "accounts", "transactions",
       "deactivate", "reactivate", "role",

@@ -2,11 +2,13 @@ package com.lcsalvess.bankingsystem.unit.controller.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.lcsalvess.bankingsystem.config.security.LoginRateLimitProperties;
 import com.lcsalvess.bankingsystem.entity.user.User;
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
@@ -224,6 +226,87 @@ class AuthenticationControllerTests {
           .andExpect(jsonPath("$.status").value(401))
           .andExpect(jsonPath("$.message")
               .value(ApiErrorMessages.INVALID_CREDENTIALS));
+    }
+  }
+
+  @Nested
+  @DisplayName("When logging out")
+  class LogoutTests {
+
+    private static final String LOGOUT_URL = "/api/v1/auth/logout";
+    private static final String CURRENT_USER_URL = "/api/v1/users/me";
+
+    @Test
+    @DisplayName(
+        "Should invalidate the current token and allow a new login"
+    )
+    void shouldInvalidateCurrentTokenAndAllowNewLogin() throws Exception {
+      String oldToken = loginAndGetToken(
+          testUser.getUsername(),
+          nextTestIp()
+      );
+
+      int previousVersion = userRepository.findById(testUser.getId())
+          .orElseThrow()
+          .getTokenVersion();
+
+      // Logout using the current access token.
+      mockMvc.perform(post(LOGOUT_URL)
+              .header(
+                  HttpHeaders.AUTHORIZATION,
+                  "Bearer " + oldToken
+              ))
+          .andExpect(status().isNoContent());
+
+      // The credential version must be incremented.
+      User updatedUser = userRepository.findById(testUser.getId())
+          .orElseThrow();
+
+      assertEquals(
+          previousVersion + 1,
+          updatedUser.getTokenVersion()
+      );
+
+      // The previously issued token must no longer be accepted.
+      mockMvc.perform(get(CURRENT_USER_URL)
+              .header(
+                  HttpHeaders.AUTHORIZATION,
+                  "Bearer " + oldToken
+              ))
+          .andExpect(status().isUnauthorized());
+
+      // A new login must issue a valid token.
+      String newToken = loginAndGetToken(
+          testUser.getUsername(),
+          nextTestIp()
+      );
+
+      mockMvc.perform(get(CURRENT_USER_URL)
+              .header(
+                  HttpHeaders.AUTHORIZATION,
+                  "Bearer " + newToken
+              ))
+          .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Should reject logout without an access token")
+    void shouldRejectLogoutWithoutToken() throws Exception {
+      mockMvc.perform(post(LOGOUT_URL))
+          .andExpect(status().isUnauthorized());
+    }
+
+    private String loginAndGetToken(
+        String username,
+        String ip
+    ) throws Exception {
+      String response = login(username, TEST_PASSWORD, ip)
+          .andExpect(status().isOk())
+          .andReturn()
+          .getResponse()
+          .getContentAsString();
+
+      return JsonPath.read(response, "$.token");
     }
   }
 

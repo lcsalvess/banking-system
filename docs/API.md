@@ -5,31 +5,32 @@
 Full request and response schemas are available in Swagger UI
 when running with the `local` profile.
 
-| Method | Endpoint                                               | Description                                         | Access        |
-| ------ | ------------------------------------------------------ | --------------------------------------------------- | ------------- |
-| POST   | `/api/v1/auth/login`                                   | Authenticate and receive a JWT                      | Public        |
-| PATCH  | `/api/v1/auth/password`                                | Change the password of the authenticated user       | Authenticated |
-| GET    | `/api/v1/users/me`                                     | Retrieve the authenticated user's profile           | Authenticated |
-| POST   | `/api/v1/users`                                        | Create a user                                       | `ADMIN`       |
-| GET    | `/api/v1/users`                                        | Retrieve a paginated list of users                  | `ADMIN`       |
-| PATCH  | `/api/v1/users/{employeeId}/deactivate`                | Deactivate a user account                           | `ADMIN`       |
-| PATCH  | `/api/v1/users/{employeeId}/reactivate`                | Reactivate a user account                           | `ADMIN`       |
-| PATCH  | `/api/v1/users/{employeeId}/role`                      | Change the role of a user                           | `ADMIN`       |
-| POST   | `/api/v1/clients`                                      | Register a client                                   | `EMPLOYEE`    |
-| GET    | `/api/v1/clients`                                      | Retrieve a paginated list of clients                | `EMPLOYEE`    |
-| GET    | `/api/v1/clients/{clientId}`                           | Get a client by ID                                  | `EMPLOYEE`    |
-| PATCH  | `/api/v1/clients/{clientId}`                           | Partially update a client                           | `EMPLOYEE`    |
-| GET    | `/api/v1/clients/{clientId}/accounts`                  | List the accounts of a client (paginated)           | `EMPLOYEE`    |
-| POST   | `/api/v1/accounts`                                     | Create a checking or savings account                | `EMPLOYEE`    |
-| GET    | `/api/v1/accounts`                                     | Retrieve a paginated list of accounts               | `EMPLOYEE`    |
-| GET    | `/api/v1/accounts/{accountNumber}?digit=`              | Get an account                                      | `EMPLOYEE`    |
-| PATCH  | `/api/v1/accounts/{accountNumber}?digit=`              | Cancel an account                                   | `EMPLOYEE`    |
-| POST   | `/api/v1/transactions/deposits`                        | Deposit                                             | `EMPLOYEE`    |
-| POST   | `/api/v1/transactions/withdrawals`                     | Withdraw                                            | `EMPLOYEE`    |
-| POST   | `/api/v1/transactions/transfers`                       | Transfer between accounts                           | `EMPLOYEE`    |
-| GET    | `/api/v1/accounts/{accountNumber}/transactions?digit=` | Transaction history of an account                   | `EMPLOYEE`    |
-| GET    | `/api/v1/transactions/{transactionCode}`               | Get a transaction by its public UUID                | `EMPLOYEE`    |
-| GET    | `/api/v1/audit-events`                                 | Search the audit trail using filters and pagination | `AUDITOR`     |
+| Method | Endpoint                                               | Description                                           | Access        |
+| ------ | ------------------------------------------------------ | ------------------------------------------------------| ------------- |
+| POST   | `/api/v1/auth/login`                                   | Authenticate and receive a JWT                        | Public        |
+| POST   | `/api/v1/auth/logout`                                  | Log out and invalidate all previously issued tokens   | Authenticated |
+| PATCH  | `/api/v1/auth/password`                                | Change the password of the authenticated user         | Authenticated |
+| GET    | `/api/v1/users/me`                                     | Retrieve the authenticated user's profile             | Authenticated |
+| POST   | `/api/v1/users`                                        | Create a user                                         | `ADMIN`       |
+| GET    | `/api/v1/users`                                        | Retrieve a paginated list of users                    | `ADMIN`       |
+| PATCH  | `/api/v1/users/{employeeId}/deactivate`                | Deactivate a user account                             | `ADMIN`       |
+| PATCH  | `/api/v1/users/{employeeId}/reactivate`                | Reactivate a user account                             | `ADMIN`       |
+| PATCH  | `/api/v1/users/{employeeId}/role`                      | Change the role of a user                             | `ADMIN`       |
+| POST   | `/api/v1/clients`                                      | Register a client                                     | `EMPLOYEE`    |
+| GET    | `/api/v1/clients`                                      | Retrieve a paginated list of clients                  | `EMPLOYEE`    |
+| GET    | `/api/v1/clients/{clientId}`                           | Get a client by ID                                    | `EMPLOYEE`    |
+| PATCH  | `/api/v1/clients/{clientId}`                           | Partially update a client                             | `EMPLOYEE`    |
+| GET    | `/api/v1/clients/{clientId}/accounts`                  | List the accounts of a client (paginated)             | `EMPLOYEE`    |
+| POST   | `/api/v1/accounts`                                     | Create a checking or savings account                  | `EMPLOYEE`    |
+| GET    | `/api/v1/accounts`                                     | Retrieve a paginated list of accounts                 | `EMPLOYEE`    |
+| GET    | `/api/v1/accounts/{accountNumber}?digit=`              | Get an account                                        | `EMPLOYEE`    |
+| PATCH  | `/api/v1/accounts/{accountNumber}?digit=`              | Cancel an account                                     | `EMPLOYEE`    |
+| POST   | `/api/v1/transactions/deposits`                        | Deposit                                               | `EMPLOYEE`    |
+| POST   | `/api/v1/transactions/withdrawals`                     | Withdraw                                              | `EMPLOYEE`    |
+| POST   | `/api/v1/transactions/transfers`                       | Transfer between accounts                             | `EMPLOYEE`    |
+| GET    | `/api/v1/accounts/{accountNumber}/transactions?digit=` | Transaction history of an account                     | `EMPLOYEE`    |
+| GET    | `/api/v1/transactions/{transactionCode}`               | Get a transaction by its public UUID                  | `EMPLOYEE`    |
+| GET    | `/api/v1/audit-events`                                 | Search the audit trail using filters and pagination   | `AUDITOR`     |
 
 `accountNumber` must have between 5 and 20 digits and `digit` exactly 1 digit, both in the path/query parameters and in request bodies.
 
@@ -49,6 +50,8 @@ The last active administrator also cannot be deactivated.
 HTTP/1.1 429 Too Many Requests
 Retry-After: 900
 ```
+
+`POST /api/v1/auth/logout` invalidates every token issued to the authenticated user by incrementing their `token_version`. This includes tokens issued to other sessions and devices. The endpoint requires authentication and returns `204 No Content` on success. The previously issued tokens are rejected with `401 Unauthorized`, and the user must log in again.
 
 Yield is not exposed as an endpoint: it is credited automatically (see [Savings Yield](BUSINESS_RULES.md#savings-yield)) and shows up in the transaction history as `YIELD` transactions.
 
@@ -189,21 +192,26 @@ curl -X PATCH http://localhost:8080/api/v1/auth/password \
   -H "Content-Type: application/json" \
   -d '{"currentPassword": "SecurePass123!", "newPassword": "EvenMoreSecure456!"}'
 
-# 8. Deactivate a user (ADMIN only)
+# 8. Log out (log in again after the password change)
+# Use a newly issued token from a fresh login.
+curl -X POST http://localhost:8080/api/v1/auth/logout \
+  -H "Authorization: Bearer <fresh-employee-token>"
+
+# 9. Deactivate a user (ADMIN only)
 curl -X PATCH 'http://localhost:8080/api/v1/users/<employee-id>/deactivate' \
   -H "Authorization: Bearer <admin-token>"
 
-# 9. Change a user's role (ADMIN only, never your own)
+# 10. Change a user's role (ADMIN only, never your own)
 curl -X PATCH 'http://localhost:8080/api/v1/users/<employee-id>/role' \
   -H "Authorization: Bearer <admin-token>" \
   -H "Content-Type: application/json" \
   -d '{"role": "AUDITOR"}'
 
-# 10. Search audit events (AUDITOR only)
+# 11. Search audit events (AUDITOR only)
 curl 'http://localhost:8080/api/v1/audit-events?startDate=2026-10-01&endDate=2026-10-26&eventType=TRANSFER&outcome=SUCCESS&page=0&size=20&sort=createdAt,desc' \
 -H "Authorization: Bearer <auditor-token>"
 
-# 11. List the active savings accounts of a client
+# 12. List the active savings accounts of a client
 curl 'http://localhost:8080/api/v1/clients/1/accounts?type=SAVINGS&status=ACTIVE' \
   -H "Authorization: Bearer <employee-token>"
 ```

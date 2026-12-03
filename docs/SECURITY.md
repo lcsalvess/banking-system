@@ -63,11 +63,67 @@ Authentication and access outcomes are recorded in the append-only `audit_events
 | `HTTP_REQUEST_COMPLETED` | A relevant request finishes (see the rules below)  | `SUCCESS` (2xx/3xx), `DENIED` (401/403/429), `FAILURE` (others) | `UNAUTHORIZED`, `FORBIDDEN`, `RATE_LIMIT_EXCEEDED`, a stable code for known failures, or a generic code |
 
 - **Which requests.** Successful state-changing requests of authenticated users, every failed request of an authenticated user, and login requests except 429. Successful reads, anonymous rejections outside the login endpoint (including invalid or expired tokens), and requests outside `/api/v1` are not recorded.
-- **Data minimization.** Records never contain request bodies, passwords, tokens, exception messages, or class names. The entity of an HTTP event is `<METHOD> <route pattern>`; path parameters are not stored. The username attempted in a failed login is stored, so a password typed in the username field could be retained in an append-only table.
+- **Data minimization.** Records never contain request bodies, passwords, tokens, exception messages, or class names. The entity of an HTTP event is `<METHOD> <route pattern>`; path parameters are not stored. Failed and blocked login events do not persist the attempted username in plaintext. Instead, the username is pseudonymized using HMAC-SHA-256 before being stored in `entity_id`.
 - **Growth control.** The table cannot be cleaned, so clients must not control its size. Repeated 4xx responses (except 401) with the same actor, IP, endpoint, status, and reason are recorded once per minute. Requests rejected before MVC dispatch keep only known resources and actions in the path (other segments become `{id}`, unknown resources `/api/v1/{unmatched}`), and unknown HTTP methods are stored as `OTHER`. Failed logins are bounded by the login rate limiter, and `LOGIN_BLOCKED` is recorded once per subject per minute. The resource and action lists in `AuditTrailFilter` must be kept in sync with `SecurityConfig`.
-- **Best-effort writes.** These events are written in their own transaction and never change the response. A failed write is logged and counted in `audit.detached.write.failures`. After a database availability or timeout failure, writes are skipped for 5 seconds, so a database outage does not add a connection timeout to every request. Failures caused by the record itself do not start this pause. Business events remain fail-closed and are written in the operation's transaction.
-- **Client IP.** The IP comes from `request.getRemoteAddr()`, like the login rate limiter. With `server.forward-headers-strategy=none`, events recorded behind a reverse proxy show the proxy address unless forwarded headers are configured.
+- **Best-effort writes.** These events are written in their own transaction and never change the response. A failed write is logged and counted in `audit.detached.write.failures`. After a database availability or timeout failure, writes are skipped for 5 seconds, so a database outage does not add a connection timeout to every request. Failures caused by the record itself do not start this pause. Business events remain fail-closed and are written in the operation's transaction. Failures to pseudonymize the attempted username in `LOGIN_FAILURE` and `LOGIN_BLOCKED` events do not change the response either. The event is still written with the `UNKNOWN` entity identifier, and the failure is counted in `audit.detached.pseudonymization.failures`, separately from `audit.detached.write.failures`. An increase in this counter indicates a key or cryptographic provider problem and should trigger an alert.
+- **Client IP.** The IP comes from `request.getRemoteAddr()`, like the login rate limiter. With `server.request.header.forwarded.strategy=none`, events recorded behind a reverse proxy show the proxy address unless forwarded headers are configured.
 - **Access.** Only `AUDITOR` can read these events, through `GET /api/v1/audit-events`.
+
+### Failed Login Username Pseudonymization
+
+The attempted username in `LOGIN_FAILURE` and `LOGIN_BLOCKED` events is pseudonymized before the audit record is written. This prevents accidental disclosure when someone enters a password or another sensitive value in the username field.
+
+These events use the following audit fields:
+
+| Field            | Value                                                       |
+|------------------|-------------------------------------------------------------|
+| `actor_type`     | `ANONYMOUS`                                                 |
+| `actor_user_id`  | `NULL`                                                      |
+| `actor_username` | `NULL`                                                      |
+| `entity_type`    | `AUTHENTICATION`                                            |
+| `entity_id`      | HMAC-SHA-256 pseudonym of the normalized attempted username |
+
+The pseudonym is generated using HMAC-SHA-256 with a dedicated secret key. Before calculation, the username is normalized by trimming whitespace and converting it to lowercase using `Locale.ROOT`. A domain-separation prefix identifies this specific audit use.
+
+The stored identifier follows this format:
+
+```text
+hmac-sha256:v1:<base64url-encoded-digest>
+```
+
+The Base64 URL-safe digest is stored without padding.
+
+The properties of this approach are:
+
+- **No plaintext username.** The original attempted username is not stored in `actor_username` or `entity_id` for failed or blocked login events.
+- **Deterministic correlation.** The same normalized username produces the same pseudonym when calculated with the same key. This allows repeated attempts to be correlated in the audit trail without retaining the original value.
+- **Non-reversible identifier.** The HMAC output does not provide a mechanism to recover the original username. However, this is pseudonymization, not anonymization: records containing the same pseudonym remain linkable.
+- **Successful login behavior.** `LOGIN_SUCCESS` continues to record the authenticated user's real username and user ID because the identity has been verified.
+- **Missing username.** If no usable username is available for pseudonymization, or if pseudonymization fails, the audit recorder uses the `UNKNOWN` entity identifier.
+
+### Pseudonymization Key Management
+
+The pseudonymization key is independent of `JWT_SECRET` and must be managed as a separate secret.
+
+| Environment | Environment variable               |
+|-------------|------------------------------------|
+| Local       | `AUDIT_PSEUDONYMIZATION_KEY_LOCAL` |
+| Test        | `AUDIT_PSEUDONYMIZATION_KEY_TEST`  |
+| Production  | `AUDIT_PSEUDONYMIZATION_KEY_PROD`  |
+
+Key requirements:
+
+- The key must be Base64-encoded and decode to at least 32 bytes (256 bits).
+- A different randomly generated key must be used for each environment.
+- Local and production keys must be provided through their environment-specific secret-management mechanisms and must never be committed to the repository. The test key configured in CI is a public, non-production fixture used only with synthetic test data; it must never be reused outside automated tests.
+- The application must not start if the key is missing, invalid Base64, or shorter than 32 decoded bytes.
+- The key must not be reused as the JWT signing secret or for unrelated cryptographic purposes.
+
+The key must remain stable for as long as consistent pseudonyms across audit records are required.
+
+**Key rotation:** replacing the key changes the pseudonym generated for a given username. Consequently, records created before and after rotation will no longer share the same identifier. Existing append-only audit records are not rewritten. Key rotation should therefore be planned and documented, with the rotation date and operational reason recorded through the appropriate change-management process.
+
+The key is a sensitive secret. Access must be restricted to the application environments that need it, and it must not appear in application logs, diagnostic output, or error messages.
 
 ## Login Rate Limiting
 

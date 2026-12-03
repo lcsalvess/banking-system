@@ -3,12 +3,16 @@ package com.lcsalvess.bankingsystem.unit.service.audit.recording;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import com.lcsalvess.bankingsystem.config.audit.AuditPseudonymizationProperties;
 import com.lcsalvess.bankingsystem.entity.audit.AuditActorType;
 import com.lcsalvess.bankingsystem.entity.audit.AuditEntityType;
 import com.lcsalvess.bankingsystem.entity.audit.AuditEventType;
@@ -17,6 +21,7 @@ import com.lcsalvess.bankingsystem.entity.user.User;
 import com.lcsalvess.bankingsystem.exception.security.RateLimitScope;
 import com.lcsalvess.bankingsystem.service.audit.recording.AuditService;
 import com.lcsalvess.bankingsystem.service.audit.recording.AuditTrailRecorder;
+import com.lcsalvess.bankingsystem.service.audit.recording.AuditUsernamePseudonymizer;
 import com.lcsalvess.bankingsystem.service.audit.recording.DetachedAuditRecord;
 import com.lcsalvess.bankingsystem.testsupport.UserTestFactory;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -43,22 +48,32 @@ class AuditTrailRecorderTests {
 
   private static final String IP = "192.0.2.10";
 
+  private static final String TEST_KEY =
+      "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=";
+
   @Mock
   private AuditService auditService;
 
   private SimpleMeterRegistry meterRegistry;
   private AtomicLong nanos;
   private AuditTrailRecorder recorder;
+  private AuditUsernamePseudonymizer pseudonymizer;
   private User actor;
 
   @BeforeEach
   void setUp() {
     meterRegistry = new SimpleMeterRegistry();
     nanos = new AtomicLong();
+
+    pseudonymizer = new AuditUsernamePseudonymizer(
+        new AuditPseudonymizationProperties(TEST_KEY)
+    );
+
     recorder = new AuditTrailRecorder(
         auditService,
         meterRegistry,
-        nanos::get
+        nanos::get,
+        pseudonymizer
     );
 
     actor = UserTestFactory.userBuilder()
@@ -98,7 +113,7 @@ class AuditTrailRecorderTests {
   }
 
   @Test
-  @DisplayName("Should record a failed login as anonymous with the attempted username")
+  @DisplayName("Should record a failed login with a pseudonymized username")
   void shouldRecordLoginFailure() {
     recorder.recordLoginFailure("ghost", IP, "INVALID_CREDENTIALS");
 
@@ -108,14 +123,18 @@ class AuditTrailRecorderTests {
     assertEquals(AuditOutcome.FAILURE, record.outcome());
     assertEquals(AuditActorType.ANONYMOUS, record.actorType());
     assertNull(record.actorUserId());
-    assertEquals("ghost", record.actorUsername());
-    assertEquals("ghost", record.entityId());
+    assertNull(record.actorUsername());
+    assertEquals(AuditEntityType.AUTHENTICATION, record.entityType());
+    assertEquals(
+        pseudonymizer.pseudonymize("ghost"),
+        record.entityId()
+    );
     assertEquals("INVALID_CREDENTIALS", record.reason());
     assertEquals(IP, record.ipAddress().getHostAddress());
   }
 
   @Test
-  @DisplayName("Should record the first block with the rate limit scope as reason")
+  @DisplayName("Should record a blocked login with a pseudonymized username")
   void shouldRecordLoginBlocked() {
     recorder.recordLoginBlocked(
         "ghost",
@@ -127,6 +146,14 @@ class AuditTrailRecorderTests {
 
     assertEquals(AuditEventType.LOGIN_BLOCKED, record.eventType());
     assertEquals(AuditOutcome.DENIED, record.outcome());
+    assertEquals(AuditActorType.ANONYMOUS, record.actorType());
+    assertNull(record.actorUserId());
+    assertNull(record.actorUsername());
+    assertEquals(AuditEntityType.AUTHENTICATION, record.entityType());
+    assertEquals(
+        pseudonymizer.pseudonymize("ghost"),
+        record.entityId()
+    );
     assertEquals("RATE_LIMIT_USERNAME_AND_IP", record.reason());
     assertEquals(429, record.httpStatus());
     assertEquals(IP, record.ipAddress().getHostAddress());
@@ -461,6 +488,10 @@ class AuditTrailRecorderTests {
     );
 
     assertEquals(1.0, counter("audit.detached.write.failures"));
+    assertEquals(
+        0.0,
+        counter("audit.detached.pseudonymization.failures")
+    );
   }
 
   @Test
@@ -469,6 +500,10 @@ class AuditTrailRecorderTests {
     recorder.recordLoginSuccess(actor, IP);
 
     assertEquals(0.0, counter("audit.detached.write.failures"));
+    assertEquals(
+        0.0,
+        counter("audit.detached.pseudonymization.failures")
+    );
     verify(auditService, times(1)).recordDetached(any());
   }
 
@@ -801,5 +836,88 @@ class AuditTrailRecorderTests {
     assertNull(record.ipAddress());
     assertNull(record.httpStatus());
     assertNull(record.correlationId());
+  }
+
+  @Test
+  @DisplayName("Should still record a failed login when pseudonymization fails")
+  void shouldRecordLoginFailureWhenPseudonymizationFails() {
+    AuditUsernamePseudonymizer failing = mock(AuditUsernamePseudonymizer.class);
+    when(failing.pseudonymize("ghost"))
+        .thenThrow(new IllegalStateException("boom"));
+
+    AuditTrailRecorder failingRecorder = new AuditTrailRecorder(
+        auditService,
+        meterRegistry,
+        nanos::get,
+        failing
+    );
+
+    assertDoesNotThrow(
+        () -> failingRecorder.recordLoginFailure(
+            "ghost",
+            IP,
+            "INVALID_CREDENTIALS"
+        )
+    );
+
+    DetachedAuditRecord record = lastRecord();
+
+    assertEquals(AuditEventType.LOGIN_FAILURE, record.eventType());
+    assertEquals(AuditActorType.ANONYMOUS, record.actorType());
+    assertNull(record.actorUsername());
+    assertEquals("UNKNOWN", record.entityId());
+    assertEquals("INVALID_CREDENTIALS", record.reason());
+    assertEquals(
+        1.0,
+        counter("audit.detached.pseudonymization.failures")
+    );
+    assertEquals(0.0, counter("audit.detached.write.failures"));
+  }
+
+  @Test
+  @DisplayName("Should still record a blocked login when pseudonymization fails")
+  void shouldRecordLoginBlockedWhenPseudonymizationFails() {
+    AuditUsernamePseudonymizer failing = mock(AuditUsernamePseudonymizer.class);
+    when(failing.pseudonymize("ghost"))
+        .thenThrow(new IllegalStateException("boom"));
+
+    AuditTrailRecorder failingRecorder = new AuditTrailRecorder(
+        auditService,
+        meterRegistry,
+        nanos::get,
+        failing
+    );
+
+    assertDoesNotThrow(
+        () -> failingRecorder.recordLoginBlocked(
+            "ghost",
+            IP,
+            RateLimitScope.USERNAME_AND_IP
+        )
+    );
+
+    DetachedAuditRecord record = lastRecord();
+
+    assertEquals(AuditEventType.LOGIN_BLOCKED, record.eventType());
+    assertNull(record.actorUsername());
+    assertEquals("UNKNOWN", record.entityId());
+    assertEquals("RATE_LIMIT_USERNAME_AND_IP", record.reason());
+    assertEquals(429, record.httpStatus());
+    assertEquals(
+        1.0,
+        counter("audit.detached.pseudonymization.failures")
+    );
+    assertEquals(0.0, counter("audit.detached.write.failures"));
+  }
+
+  @Test
+  @DisplayName("Should never persist the attempted username in plaintext")
+  void shouldNotPersistAttemptedUsernameInPlaintext() {
+    recorder.recordLoginFailure("ghost", IP, "INVALID_CREDENTIALS");
+
+    DetachedAuditRecord record = lastRecord();
+
+    assertFalse(record.entityId().contains("ghost"));
+    assertNull(record.actorUsername());
   }
 }

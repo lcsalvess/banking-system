@@ -14,6 +14,7 @@ import com.lcsalvess.bankingsystem.config.security.LoginRateLimitProperties;
 import com.lcsalvess.bankingsystem.entity.user.User;
 import com.lcsalvess.bankingsystem.filter.CorrelationIdFilter;
 import com.lcsalvess.bankingsystem.repository.UserRepository;
+import com.lcsalvess.bankingsystem.service.audit.recording.AuditUsernamePseudonymizer;
 import com.lcsalvess.bankingsystem.testsupport.UserTestFactory;
 import java.util.List;
 import java.util.Map;
@@ -70,6 +71,9 @@ class AuditSecurityEventsIntegrationTests {
   @Autowired
   private JdbcTemplate jdbcTemplate;
 
+  @Autowired
+  private AuditUsernamePseudonymizer usernamePseudonymizer;
+
   private String username;
   private Long userId;
 
@@ -98,7 +102,12 @@ class AuditSecurityEventsIntegrationTests {
     assertEquals("FAILURE", loginRow.get("outcome"));
     assertEquals("ANONYMOUS", loginRow.get("actor_type"));
     assertNull(loginRow.get("actor_user_id"));
+    assertNull(loginRow.get("actor_username"));
     assertEquals("AUTHENTICATION", loginRow.get("entity_type"));
+    assertEquals(
+        usernamePseudonymizer.pseudonymize(username),
+        loginRow.get("entity_id")
+    );
     assertEquals("INVALID_CREDENTIALS", loginRow.get("reason"));
     assertEquals(CLIENT_IP, loginRow.get("ip_address_text"));
 
@@ -143,6 +152,8 @@ class AuditSecurityEventsIntegrationTests {
         userId,
         ((Number) loginRow.get("actor_user_id")).longValue()
     );
+    assertEquals(username, loginRow.get("actor_username"));
+    assertEquals(username, loginRow.get("entity_id"));
     assertEquals(CLIENT_IP, loginRow.get("ip_address_text"));
     assertNull(loginRow.get("reason"));
 
@@ -325,12 +336,22 @@ class AuditSecurityEventsIntegrationTests {
 
     assertEquals("DENIED", row.get("outcome"));
     assertEquals("ANONYMOUS", row.get("actor_type"));
+    assertNull(row.get("actor_user_id"));
+    assertNull(row.get("actor_username"));
+    assertEquals("AUTHENTICATION", row.get("entity_type"));
+    assertEquals(
+        usernamePseudonymizer.pseudonymize(username),
+        row.get("entity_id")
+    );
     assertEquals("RATE_LIMIT_USERNAME_AND_IP", row.get("reason"));
     assertEquals(429, row.get("http_status"));
     assertEquals(CLIENT_IP, row.get("ip_address_text"));
     assertEquals(firstCorrelationId, row.get("correlation_id"));
 
-    assertEquals(1, countByEventTypeAndUsername("LOGIN_BLOCKED"));
+    assertEquals(
+        1,
+        countByEventTypeAndPseudonymizedUsername("LOGIN_BLOCKED")
+    );
 
     assertEquals(0, countHttpRequestEvents(firstCorrelationId));
     assertEquals(0, countHttpRequestEvents(repeatedCorrelationId));
@@ -365,25 +386,43 @@ class AuditSecurityEventsIntegrationTests {
 
   /**
    * Finds an event associated with the current test user.
-   * HTTP completion records for authenticated requests retain the actor
-   * username, while business authentication events retain their own entity ID.
+   *
+   * <p>Failed and blocked login events are located using their HMAC
+   * pseudonym. Other events retain their existing username lookup behavior.
    *
    * @param eventType event type to search for
    * @return the matching audit event
    */
   private Map<String, Object> single(String eventType) {
-    List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-        """
-        SELECT audit_events.*,
-               host(ip_address) AS ip_address_text
-        FROM audit_events
-        WHERE event_type = ?
-          AND (actor_username = ? OR entity_id = ?)
-        """,
-        eventType,
-        username,
-        username
-    );
+    List<Map<String, Object>> rows;
+
+    if (isPseudonymizedLoginEvent(eventType)) {
+      rows = jdbcTemplate.queryForList(
+          """
+          SELECT audit_events.*,
+                 host(ip_address) AS ip_address_text
+          FROM audit_events
+          WHERE event_type = ?
+            AND actor_username IS NULL
+            AND entity_id = ?
+          """,
+          eventType,
+          usernamePseudonymizer.pseudonymize(username)
+      );
+    } else {
+      rows = jdbcTemplate.queryForList(
+          """
+          SELECT audit_events.*,
+                 host(ip_address) AS ip_address_text
+          FROM audit_events
+          WHERE event_type = ?
+            AND (actor_username = ? OR entity_id = ?)
+          """,
+          eventType,
+          username,
+          username
+      );
+    }
 
     assertEquals(
         1,
@@ -394,9 +433,15 @@ class AuditSecurityEventsIntegrationTests {
     return rows.getFirst();
   }
 
+  private boolean isPseudonymizedLoginEvent(String eventType) {
+    return "LOGIN_FAILURE".equals(eventType)
+        || "LOGIN_BLOCKED".equals(eventType);
+  }
+
   /**
    * Finds the HTTP completion event using its correlation ID.
-   * Login requests are anonymous at the HTTP layer, so their completion
+   *
+   * <p>Login requests are anonymous at the HTTP layer, so their completion
    * event is located using the correlation ID returned by the API.
    *
    * @param correlationId correlation ID returned by the API
@@ -424,17 +469,18 @@ class AuditSecurityEventsIntegrationTests {
     return rows.getFirst();
   }
 
-  private int countByEventTypeAndUsername(String eventType) {
+  private int countByEventTypeAndPseudonymizedUsername(String eventType) {
     Integer count = jdbcTemplate.queryForObject(
         """
         SELECT count(*)
         FROM audit_events
         WHERE event_type = ?
-          AND actor_username = ?
+          AND actor_username IS NULL
+          AND entity_id = ?
         """,
         Integer.class,
         eventType,
-        username
+        usernamePseudonymizer.pseudonymize(username)
     );
 
     return count == null ? 0 : count;
@@ -446,7 +492,7 @@ class AuditSecurityEventsIntegrationTests {
         SELECT count(*)
         FROM audit_events
         WHERE event_type = 'HTTP_REQUEST_COMPLETED'
-        AND correlation_id = ?
+          AND correlation_id = ?
         """,
         Integer.class,
         correlationId

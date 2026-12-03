@@ -9,7 +9,6 @@ import com.lcsalvess.bankingsystem.entity.audit.AuditEventType;
 import com.lcsalvess.bankingsystem.entity.audit.AuditOutcome;
 import com.lcsalvess.bankingsystem.entity.user.User;
 import com.lcsalvess.bankingsystem.exception.security.RateLimitScope;
-import com.lcsalvess.bankingsystem.util.normalization.UsernameNormalizer;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.InetAddress;
@@ -34,7 +33,9 @@ import org.springframework.transaction.CannotCreateTransactionException;
  * best-effort: if an audit event cannot be written (for example, because
  * the database is unavailable), the original request failure must not be
  * masked. Write failures are logged and increment the
- * {@value #WRITE_FAILURES_METRIC} counter.
+ * {@value #WRITE_FAILURES_METRIC} counter. Failures to pseudonymize an
+ * attempted username are counted separately in
+ * {@value #PSEUDONYMIZATION_FAILURES_METRIC}.
  * <p>
  * This component must never be called from within an active transaction
  * (see {@link AuditService#recordDetached}).
@@ -44,6 +45,8 @@ public class AuditTrailRecorder {
 
   static final String WRITE_FAILURES_METRIC = "audit.detached.write.failures";
   static final String DEDUPLICATED_METRIC = "audit.detached.deduplicated";
+  static final String PSEUDONYMIZATION_FAILURES_METRIC =
+      "audit.detached.pseudonymization.failures";
 
   static final Duration BLOCKED_DEDUPLICATION_WINDOW = Duration.ofMinutes(1);
   static final long BLOCKED_DEDUPLICATION_MAX_KEYS = 10_000;
@@ -73,7 +76,9 @@ public class AuditTrailRecorder {
       Pattern.compile("[0-9A-Fa-f:.]+");
 
   private final AuditService auditService;
+  private final AuditUsernamePseudonymizer usernamePseudonymizer;
   private final Counter writeFailures;
+  private final Counter pseudonymizationFailures;
   private final Counter deduplicated;
   private final Cache<String, Object> recentBlocks;
   private final Cache<String, Object> recentHttpFailures;
@@ -82,24 +87,42 @@ public class AuditTrailRecorder {
   @Autowired
   public AuditTrailRecorder(
       AuditService auditService,
-      MeterRegistry meterRegistry
+      MeterRegistry meterRegistry,
+      AuditUsernamePseudonymizer usernamePseudonymizer
   ) {
-    this(auditService, meterRegistry, Ticker.systemTicker());
+    this(
+        auditService,
+        meterRegistry,
+        Ticker.systemTicker(),
+        usernamePseudonymizer
+    );
   }
 
   /**
    * Constructor exposed for tests that need to control the deduplication clock.
+   *
+   * @param auditService          the service responsible for persisting detached events
+   * @param meterRegistry         the registry used to record audit metrics
+   * @param ticker                the ticker used by the deduplication caches
+   * @param usernamePseudonymizer the service used to pseudonymize attempted usernames
    */
   public AuditTrailRecorder(
       AuditService auditService,
       MeterRegistry meterRegistry,
-      Ticker ticker
+      Ticker ticker,
+      AuditUsernamePseudonymizer usernamePseudonymizer
   ) {
     this.auditService = auditService;
+    this.usernamePseudonymizer = usernamePseudonymizer;
 
     this.writeFailures = Counter.builder(WRITE_FAILURES_METRIC)
         .description("Audit events that could not be written")
         .register(meterRegistry);
+
+    this.pseudonymizationFailures =
+        Counter.builder(PSEUDONYMIZATION_FAILURES_METRIC)
+            .description("Audit usernames that could not be pseudonymized")
+            .register(meterRegistry);
 
     this.deduplicated = Counter.builder(DEDUPLICATED_METRIC)
         .description("Audit events skipped as repeats within the window")
@@ -127,7 +150,7 @@ public class AuditTrailRecorder {
   /**
    * Records a successful login attempt as a detached audit event.
    *
-   * @param user the authenticated user who successfully logged in
+   * @param user     the authenticated user who successfully logged in
    * @param clientIp the client IP address associated with the login attempt
    */
   public void recordLoginSuccess(User user, String clientIp) {
@@ -148,24 +171,27 @@ public class AuditTrailRecorder {
 
   /**
    * Records an unsuccessful login attempt as a detached audit event.
+   * The attempted username is pseudonymized before being persisted.
    *
    * @param attemptedUsername the username supplied in the login attempt
-   * @param clientIp the client IP address associated with the login attempt
-   * @param reason the reason code describing the authentication failure
+   * @param clientIp          the client IP address associated with the login attempt
+   * @param reason            the reason code describing the authentication failure
    */
   public void recordLoginFailure(
       String attemptedUsername,
       String clientIp,
       String reason
   ) {
+    String usernamePseudonym = safePseudonymize(attemptedUsername);
+
     write(new DetachedAuditRecord(
         AuditEventType.LOGIN_FAILURE,
         AuditOutcome.FAILURE,
         AuditActorType.ANONYMOUS,
         null,
-        attemptedUsername,
+        null,
         AuditEntityType.AUTHENTICATION,
-        attemptedUsername,
+        usernamePseudonym,
         reason,
         parseClientIp(clientIp),
         null,
@@ -178,10 +204,12 @@ public class AuditTrailRecorder {
    * Recording every occurrence would allow an attacker to control the size
    * of the append-only audit table. Therefore, only the first block for
    * each subject within the deduplication window is recorded.
+   * The attempted username is pseudonymized before being persisted or
+   * included in the deduplication key.
    *
    * @param attemptedUsername the username associated with the blocked request
-   * @param clientIp the client IP address associated with the blocked request
-   * @param scope the rate-limit scope that triggered the block
+   * @param clientIp          the client IP address associated with the blocked request
+   * @param scope             the rate-limit scope that triggered the block
    */
   public void recordLoginBlocked(
       String attemptedUsername,
@@ -194,14 +222,16 @@ public class AuditTrailRecorder {
         ? ipAddress.getHostAddress()
         : clientIp;
 
+    String usernamePseudonym = safePseudonymize(attemptedUsername);
+
     DetachedAuditRecord record = new DetachedAuditRecord(
         AuditEventType.LOGIN_BLOCKED,
         AuditOutcome.DENIED,
         AuditActorType.ANONYMOUS,
         null,
-        attemptedUsername,
+        null,
         AuditEntityType.AUTHENTICATION,
-        attemptedUsername,
+        usernamePseudonym,
         "RATE_LIMIT_" + scope.name(),
         ipAddress,
         429,
@@ -209,7 +239,7 @@ public class AuditTrailRecorder {
     );
 
     String key = blockKey(
-        UsernameNormalizer.normalize(attemptedUsername),
+        usernamePseudonym,
         deduplicationIp,
         scope
     );
@@ -235,9 +265,9 @@ public class AuditTrailRecorder {
    * the run never depends on this write. Must be called outside a transaction.
    *
    * @param referenceDate the date for which the yield run was executed
-   * @param outcome the outcome of the yield run
-   * @param reason the reason code describing the outcome, or {@code null}
-   *               when no additional reason is required
+   * @param outcome       the outcome of the yield run
+   * @param reason        the reason code describing the outcome, or {@code null}
+   *                      when no additional reason is required
    */
   public void recordYieldRun(
       LocalDate referenceDate,
@@ -266,12 +296,12 @@ public class AuditTrailRecorder {
    * for HTTP 401 responses. Successful responses and server errors are
    * recorded without deduplication.
    *
-   * @param actor the authenticated user associated with the request, or
-   *              {@code null} for an anonymous request
-   * @param method the HTTP method used by the request
-   * @param path the requested endpoint path
-   * @param clientIp the client IP address associated with the request
-   * @param httpStatus the HTTP response status code
+   * @param actor         the authenticated user associated with the request, or
+   *                      {@code null} for an anonymous request
+   * @param method        the HTTP method used by the request
+   * @param path          the requested endpoint path
+   * @param clientIp      the client IP address associated with the request
+   * @param httpStatus    the HTTP response status code
    * @param failureReason the reason code describing the failure, or
    *                      {@code null} when no specific reason is available
    * @param correlationId the correlation identifier associated with the request,
@@ -335,6 +365,28 @@ public class AuditTrailRecorder {
   }
 
   /**
+   * Pseudonymizes the attempted username without ever propagating a failure.
+   * Audit recording is best-effort and must not change the login response.
+   * If pseudonymization fails, the event is still recorded with the
+   * {@code UNKNOWN} entity identifier, so it keeps its place in the trail
+   * but loses username correlation.
+   * <p>
+   * The failure is counted in {@value #PSEUDONYMIZATION_FAILURES_METRIC},
+   * not in the write failures metric, because the audit store itself is
+   * not affected. Only a fixed message is logged: the exception chain is
+   * omitted on purpose because it could expose details about the secret key.
+   */
+  private String safePseudonymize(String attemptedUsername) {
+    try {
+      return usernamePseudonymizer.pseudonymize(attemptedUsername);
+    } catch (RuntimeException exception) {
+      pseudonymizationFailures.increment();
+      log.error("Could not pseudonymize the attempted username for audit");
+      return DetachedAuditRecord.UNKNOWN_ENTITY_ID;
+    }
+  }
+
+  /**
    * Client errors can be produced at will, and the audit table is
    * append-only. Only the first occurrence of the same failure (actor, IP,
    * endpoint, status, reason) within the window is recorded.
@@ -374,14 +426,15 @@ public class AuditTrailRecorder {
   }
 
   private static String blockKey(
-      String username,
+      String usernamePseudonym,
       String clientIp,
       RateLimitScope scope
   ) {
     return switch (scope) {
       case CLIENT_IP -> scope + "|" + clientIp;
-      case USERNAME -> scope + "|" + username;
-      case USERNAME_AND_IP, USER_ID -> scope + "|" + username + "|" + clientIp;
+      case USERNAME -> scope + "|" + usernamePseudonym;
+      case USERNAME_AND_IP, USER_ID ->
+          scope + "|" + usernamePseudonym + "|" + clientIp;
     };
   }
 

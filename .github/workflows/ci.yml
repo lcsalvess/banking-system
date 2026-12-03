@@ -49,6 +49,7 @@ jobs:
       DB_TEST_USERNAME: banking_test
       DB_TEST_PASSWORD: banking_test_password
       JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      AUDIT_PSEUDONYMIZATION_KEY_TEST: cTHMKEODTQFF3HcP0Vnh0b5A1bwNH8WtByi3OZH4Dbw=
 
     steps:
       - name: Checkout repository
@@ -116,6 +117,7 @@ jobs:
       PRIVILEGE_TEST_MIGRATOR_PASSWORD: migrator_test_password
       PRIVILEGE_TEST_APP_USER: banking_app
       PRIVILEGE_TEST_APP_PASSWORD: app_test_password
+      AUDIT_PSEUDONYMIZATION_KEY_TEST: cTHMKEODTQFF3HcP0Vnh0b5A1bwNH8WtByi3OZH4Dbw=
 
     steps:
       - name: Checkout repository

@@ -64,31 +64,38 @@ Use the `local` profile for development.
 
 The following table lists the environment variables required by each profile.
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `SPRING_PROFILES_ACTIVE` | No | Active profile (`local`, `prod`, or `test`) |
-| `DB_LOCAL_URL` | Local | JDBC URL of the local PostgreSQL database |
-| `DB_LOCAL_USERNAME` | Local | Local runtime datasource username (`banking_app`) |
-| `DB_LOCAL_PASSWORD` | Local | Local runtime datasource password |
-| `DB_LOCAL_MIGRATOR_USERNAME` | Local | Local Flyway migration username (`banking_migrator`) |
-| `DB_LOCAL_MIGRATOR_PASSWORD` | Local | Local Flyway migration password |
-| `DB_PROD_URL` | Production | JDBC URL of the production PostgreSQL database |
-| `DB_PROD_USERNAME` | Production | Production runtime datasource username (`banking_app`) |
-| `DB_PROD_PASSWORD` | Production | Production runtime datasource password |
-| `DB_PROD_MIGRATOR_USERNAME` | Production | Production Flyway migration username (`banking_migrator`) |
-| `DB_PROD_MIGRATOR_PASSWORD` | Production | Production Flyway migration password |
-| `DB_TEST_URL` | Test | JDBC URL of the PostgreSQL test database |
-| `DB_TEST_USERNAME` | Test | Test database username, used by both the application datasource and Flyway |
-| `DB_TEST_PASSWORD` | Test | Test database password, used by both the application datasource and Flyway |
-| `JWT_SECRET` | Yes | Base64-encoded secret used to sign JWTs, with at least 256 bits of key material |
-| `ADMIN_FULL_NAME` | Conditional | Full name of the initial administrator |
-| `ADMIN_USERNAME` | Conditional | Username of the initial administrator |
-| `ADMIN_EMAIL` | Conditional | Email address of the initial administrator |
-| `ADMIN_PASSWORD` | Conditional | Password of the initial administrator |
-| `PROXY_IP_HEADER` | No | Header with the original client IP behind a reverse proxy (for example, `X-Forwarded-For`) |
-| `TRUSTED_PROXIES` | No | Regular expression with the IPs of the trusted proxies; without it the header is ignored |
+| Variable                           | Required    | Description                                                                                |
+|------------------------------------|-------------|--------------------------------------------------------------------------------------------|
+| `SPRING_PROFILES_ACTIVE`           | No          | Active profile (`local`, `prod`, or `test`)                                                |
+| `DB_LOCAL_URL`                     | Local       | JDBC URL of the local PostgreSQL database                                                  |
+| `DB_LOCAL_USERNAME`                | Local       | Local runtime datasource username (`banking_app`)                                          |
+| `DB_LOCAL_PASSWORD`                | Local       | Local runtime datasource password                                                          |
+| `DB_LOCAL_MIGRATOR_USERNAME`       | Local       | Local Flyway migration username (`banking_migrator`)                                       |
+| `DB_LOCAL_MIGRATOR_PASSWORD`       | Local       | Local Flyway migration password                                                            |
+| `DB_PROD_URL`                      | Production  | JDBC URL of the production PostgreSQL database                                             |
+| `DB_PROD_USERNAME`                 | Production  | Production runtime datasource username (`banking_app`)                                     |
+| `DB_PROD_PASSWORD`                 | Production  | Production runtime datasource password                                                     |
+| `DB_PROD_MIGRATOR_USERNAME`        | Production  | Production Flyway migration username (`banking_migrator`)                                  |
+| `DB_PROD_MIGRATOR_PASSWORD`        | Production  | Production Flyway migration password                                                       |
+| `DB_TEST_URL`                      | Test        | JDBC URL of the PostgreSQL test database                                                   |
+| `DB_TEST_USERNAME`                 | Test        | Test database username, used by both the application datasource and Flyway                 |
+| `DB_TEST_PASSWORD`                 | Test        | Test database password, used by both the application datasource and Flyway                 |
+| `JWT_SECRET`                       | Yes         | Base64-encoded secret used to sign JWTs, with at least 256 bits of key material            |
+| `AUDIT_PSEUDONYMIZATION_KEY_LOCAL` | Local       | Base64-encoded secret for audit username pseudonymization (at least 256 bits)              |
+| `AUDIT_PSEUDONYMIZATION_KEY_PROD`  | Production  | Base64-encoded secret for audit username pseudonymization (at least 256 bits)              |
+| `AUDIT_PSEUDONYMIZATION_KEY_TEST`  | Test        | Base64-encoded secret for audit username pseudonymization (at least 256 bits)              |
+| `ADMIN_FULL_NAME` | Conditional | Full name of the initial administrator                                                     |
+| `ADMIN_USERNAME`                   | Conditional | Username of the initial administrator                                                      |
+| `ADMIN_EMAIL`                      | Conditional | Email address of the initial administrator                                                 |
+| `ADMIN_PASSWORD`                   | Conditional | Password of the initial administrator                                                      |
+| `PROXY_IP_HEADER`                  | No          | Header with the original client IP behind a reverse proxy (for example, `X-Forwarded-For`) |
+| `TRUSTED_PROXIES`                  | No          | Regular expression with the IPs of the trusted proxies; without it the header is ignored   |
 
 `Local`, `Production`, and `Test` indicate that the corresponding variables are required when running with that profile.
+
+Each profile requires its corresponding audit pseudonymization key. The key must be Base64-encoded and contain at least 32 decoded bytes (256 bits). Use a different randomly generated key for each environment, and do not reuse `JWT_SECRET`.
+
+Keep each key stable to preserve consistent pseudonyms across audit events. Rotating the key changes the pseudonyms generated for subsequent events; existing append-only audit records are not rewritten. Never commit local or production keys to source control. The test key configured in CI is a public test-only fixture and must never be reused outside automated tests.
 
 `Conditional` means these variables are required only when no `ADMIN` account exists and `app.admin.bootstrap.required=true`. When bootstrap is optional, they may be omitted.
 
@@ -146,6 +153,18 @@ openssl rand -base64 32
 ```
 
 The JWT lifetime (`jwt.expiration`, in seconds) and issuer (`jwt.issuer`) are defined in `application.properties`.
+
+Generate a separate audit pseudonymization key. Do not reuse the JWT secret.
+
+**Windows (PowerShell):**
+
+```powershell
+$bytes = [byte[]]::new(32)
+[System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+[Convert]::ToBase64String($bytes)
+```
+
+Store the generated value in the environment-specific secret configuration.
 
 ### 4. Additional configuration
 
@@ -224,6 +243,8 @@ ALTER DATABASE banking_system_test OWNER TO banking_test;
 
 Configure the test environment variables as follows, replacing the example password with the password configured for `banking_test`:
 
+Also configure `AUDIT_PSEUDONYMIZATION_KEY_TEST` with a separately generated Base64 key containing at least 32 decoded bytes. Provide it through the environment or IDE run configuration. Do not commit its value.
+
 **Windows (PowerShell):**
 
 ```powershell
@@ -281,7 +302,7 @@ export PRIVILEGE_TEST_APP_PASSWORD=...
 .\mvnw.cmd verify
 ```
 
-Tests require a local PostgreSQL instance and the `DB_TEST_URL`, `DB_TEST_USERNAME`, `DB_TEST_PASSWORD`, and `JWT_SECRET` environment variables. The `test` profile obtains its database connection details from these environment variables through `application-test.properties`.
+Tests require a local PostgreSQL instance and the `DB_TEST_URL`, `DB_TEST_USERNAME`, `DB_TEST_PASSWORD`, `JWT_SECRET`, and `AUDIT_PSEUDONYMIZATION_KEY_TEST` environment variables. The `test` profile obtains its database connection details from these environment variables through `application-test.properties`.
 
 ### Test coverage
 

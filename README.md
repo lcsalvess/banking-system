@@ -169,10 +169,27 @@ Configure the following environment variables for the `local` profile:
 - `DB_LOCAL_MIGRATOR_USERNAME`
 - `DB_LOCAL_MIGRATOR_PASSWORD`
 - `JWT_SECRET`
+- `AUDIT_PSEUDONYMIZATION_KEY_LOCAL`
 
 In the `local` profile, the runtime datasource uses `banking_app`, while Flyway uses the dedicated `banking_migrator` account to execute database migrations.
 
-For running tests, also configure `DB_TEST_URL`, `DB_TEST_USERNAME`, and `DB_TEST_PASSWORD`. The `test` profile uses `DB_TEST_USERNAME` and `DB_TEST_PASSWORD` for both the application datasource and Flyway migrations, and excludes the `db/callback` privilege callback.
+`AUDIT_PSEUDONYMIZATION_KEY_LOCAL` is an independent Base64-encoded secret used for audit username pseudonymization. It must contain at least 32 decoded bytes (256 bits) and must not reuse `JWT_SECRET`.
+
+`JWT_SECRET` must also be Base64-encoded and contain at least 32 decoded bytes (256 bits).
+
+For running tests, also configure:
+
+- `DB_TEST_URL`
+- `DB_TEST_USERNAME`
+- `DB_TEST_PASSWORD`
+- `JWT_SECRET`
+- `AUDIT_PSEUDONYMIZATION_KEY_TEST`
+
+The `test` profile uses `DB_TEST_USERNAME` and `DB_TEST_PASSWORD` for both the application datasource and Flyway migrations, and excludes the `db/callback` privilege callback.
+
+`JWT_SECRET` must be Base64-encoded and contain at least 32 decoded bytes (256 bits). Use a dedicated test secret instead of reusing the local or production value.
+
+`AUDIT_PSEUDONYMIZATION_KEY_TEST` must also be Base64-encoded and contain at least 32 decoded bytes (256 bits). It must be different from the test `JWT_SECRET` and from the local and production audit pseudonymization keys. Do not commit secret values to the repository.
 
 See the [Development Guide](docs/DEVELOPMENT.md#configuration) for database setup and profile-specific configuration.
 
@@ -219,11 +236,3 @@ For endpoint descriptions, request examples, authentication requirements, and pa
 ```
 
 Tests run against PostgreSQL using the `test` profile. See the [Development Guide](docs/DEVELOPMENT.md#testing) for prerequisites and test coverage.
-
----
-
-## Roadmap
-
-- [ ] Docker Compose for the application and database
-- [ ] Continuous deployment (CD)
-- [ ] Refresh tokens

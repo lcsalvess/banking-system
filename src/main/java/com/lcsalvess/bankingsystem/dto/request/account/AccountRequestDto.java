@@ -1,7 +1,7 @@
 package com.lcsalvess.bankingsystem.dto.request.account;
 
 import com.lcsalvess.bankingsystem.entity.account.AccountType;
-import com.lcsalvess.bankingsystem.validation.ValidationMessages;
+import com.lcsalvess.bankingsystem.validation.messages.ValidationMessages;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;

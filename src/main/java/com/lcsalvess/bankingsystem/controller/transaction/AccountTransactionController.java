@@ -6,8 +6,8 @@ import com.lcsalvess.bankingsystem.service.transaction.query.TransactionPageResu
 import com.lcsalvess.bankingsystem.service.transaction.query.TransactionQueryService;
 import com.lcsalvess.bankingsystem.util.pagination.SortWhitelist;
 import com.lcsalvess.bankingsystem.util.pagination.SortableBy;
-import com.lcsalvess.bankingsystem.validation.accountnumber.ValidAccountDigit;
-import com.lcsalvess.bankingsystem.validation.accountnumber.ValidAccountNumber;
+import com.lcsalvess.bankingsystem.validation.account.digit.ValidAccountDigit;
+import com.lcsalvess.bankingsystem.validation.account.number.ValidAccountNumber;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;

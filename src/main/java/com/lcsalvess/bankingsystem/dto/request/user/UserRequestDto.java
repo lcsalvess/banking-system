@@ -1,11 +1,11 @@
 package com.lcsalvess.bankingsystem.dto.request.user;
 
 import com.lcsalvess.bankingsystem.entity.user.Role;
-import com.lcsalvess.bankingsystem.validation.ValidationMessages;
 import com.lcsalvess.bankingsystem.validation.fullname.ValidFullName;
-import com.lcsalvess.bankingsystem.validation.passwordbytelength.PasswordByteLength;
-import com.lcsalvess.bankingsystem.validation.passwordstrength.StrongPassword;
-import com.lcsalvess.bankingsystem.validation.reservedusername.NotReservedUsername;
+import com.lcsalvess.bankingsystem.validation.messages.ValidationMessages;
+import com.lcsalvess.bankingsystem.validation.password.bytelength.PasswordByteLength;
+import com.lcsalvess.bankingsystem.validation.password.strength.StrongPassword;
+import com.lcsalvess.bankingsystem.validation.username.reserved.NotReservedUsername;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;

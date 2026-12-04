@@ -32,7 +32,7 @@ import com.lcsalvess.bankingsystem.external.address.exception.AddressProviderUna
 import com.lcsalvess.bankingsystem.external.address.exception.PostalCodeNotFoundException;
 import com.lcsalvess.bankingsystem.service.client.ClientService;
 import com.lcsalvess.bankingsystem.unit.config.WebMvcTestSecurityConfig;
-import com.lcsalvess.bankingsystem.validation.ValidationMessages;
+import com.lcsalvess.bankingsystem.validation.messages.ValidationMessages;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;

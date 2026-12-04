@@ -1,6 +1,5 @@
 package com.lcsalvess.bankingsystem.integration.transaction;
 
-import static com.lcsalvess.bankingsystem.testsupport.ClientTestFactory.clientBuilder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -33,9 +32,9 @@ import com.lcsalvess.bankingsystem.service.account.generator.AccountNumberGenera
 import com.lcsalvess.bankingsystem.service.account.generator.GeneratedAccountNumber;
 import com.lcsalvess.bankingsystem.service.security.CurrentUserService;
 import com.lcsalvess.bankingsystem.service.transaction.TransactionService;
-import com.lcsalvess.bankingsystem.service.transaction.balancereconciliation.BalanceReconciliationJob;
 import com.lcsalvess.bankingsystem.service.transaction.query.TransactionPageResult;
 import com.lcsalvess.bankingsystem.service.transaction.query.TransactionQueryService;
+import com.lcsalvess.bankingsystem.service.transaction.reconciliation.BalanceReconciliationJob;
 import com.lcsalvess.bankingsystem.service.transaction.yield.DailyYieldProcessingResult;
 import com.lcsalvess.bankingsystem.service.transaction.yield.DailyYieldService;
 import com.lcsalvess.bankingsystem.testsupport.ClientTestFactory;

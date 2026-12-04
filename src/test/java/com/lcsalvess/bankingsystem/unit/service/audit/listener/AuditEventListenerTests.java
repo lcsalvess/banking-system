@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.unit.event.audit;
+package com.lcsalvess.bankingsystem.unit.service.audit.listener;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
@@ -11,7 +11,6 @@ import com.lcsalvess.bankingsystem.entity.transaction.TransactionType;
 import com.lcsalvess.bankingsystem.entity.user.Role;
 import com.lcsalvess.bankingsystem.event.account.AccountOperationEvent;
 import com.lcsalvess.bankingsystem.event.account.AccountOperationType;
-import com.lcsalvess.bankingsystem.event.audit.AuditEventListener;
 import com.lcsalvess.bankingsystem.event.client.ClientOperationEvent;
 import com.lcsalvess.bankingsystem.event.client.ClientOperationType;
 import com.lcsalvess.bankingsystem.event.transaction.TransactionOperationEvent;
@@ -19,6 +18,7 @@ import com.lcsalvess.bankingsystem.event.transaction.TransactionTransferEvent;
 import com.lcsalvess.bankingsystem.event.user.UserOperationEvent;
 import com.lcsalvess.bankingsystem.event.user.UserOperationType;
 import com.lcsalvess.bankingsystem.event.user.UserRoleChangedEvent;
+import com.lcsalvess.bankingsystem.service.audit.listener.AuditEventListener;
 import com.lcsalvess.bankingsystem.service.audit.recording.AuditService;
 import java.math.BigDecimal;
 import java.util.UUID;

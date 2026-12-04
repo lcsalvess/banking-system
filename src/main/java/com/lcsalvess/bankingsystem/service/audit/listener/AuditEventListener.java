@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.event.audit;
+package com.lcsalvess.bankingsystem.service.audit.listener;
 
 import com.lcsalvess.bankingsystem.entity.audit.AuditEntityType;
 import com.lcsalvess.bankingsystem.entity.audit.AuditEventType;

@@ -1,7 +1,6 @@
 package com.lcsalvess.bankingsystem.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
-import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.lcsalvess.bankingsystem.BankingSystemApplication;
 import com.tngtech.archunit.core.importer.ImportOption;

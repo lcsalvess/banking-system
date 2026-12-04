@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.unit.exception.handler;
+package com.lcsalvess.bankingsystem.unit.web.handler;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -16,7 +16,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.lcsalvess.bankingsystem.exception.base.BusinessException;
 import com.lcsalvess.bankingsystem.exception.database.DatabaseConstraint;
-import com.lcsalvess.bankingsystem.exception.handler.GlobalExceptionHandler;
+import com.lcsalvess.bankingsystem.web.handler.GlobalExceptionHandler;
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
 import com.lcsalvess.bankingsystem.exception.security.RateLimitExceededException;
 import com.lcsalvess.bankingsystem.exception.security.RateLimitOperation;

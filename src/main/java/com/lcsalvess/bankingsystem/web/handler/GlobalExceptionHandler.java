@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.exception.handler;
+package com.lcsalvess.bankingsystem.web.handler;
 
 import com.lcsalvess.bankingsystem.dto.response.exception.ApiErrorResponse;
 import com.lcsalvess.bankingsystem.exception.base.BusinessException;

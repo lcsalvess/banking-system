@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.external.address.validation;
+package com.lcsalvess.bankingsystem.validation.address;
 
 import com.lcsalvess.bankingsystem.validation.messages.ValidationMessages;
 import jakarta.validation.Constraint;

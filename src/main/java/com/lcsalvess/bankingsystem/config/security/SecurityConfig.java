@@ -1,6 +1,6 @@
 package com.lcsalvess.bankingsystem.config.security;
 
-import com.lcsalvess.bankingsystem.filter.CorrelationIdFilter;
+import com.lcsalvess.bankingsystem.web.filter.CorrelationIdFilter;
 import com.lcsalvess.bankingsystem.web.security.filter.JwtAuthenticationFilter;
 import com.lcsalvess.bankingsystem.web.security.handler.RestAccessDeniedHandler;
 import com.lcsalvess.bankingsystem.web.security.handler.RestAuthenticationEntryPoint;

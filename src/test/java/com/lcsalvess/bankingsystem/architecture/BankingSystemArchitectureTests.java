@@ -58,4 +58,11 @@ public class BankingSystemArchitectureTests {
           .matching("com.lcsalvess.bankingsystem.(*)..")
           .should()
           .beFreeOfCycles();
+
+  @ArchTest
+  public static final ArchRule SERVICES_MUST_NOT_DEPEND_ON_WEB =
+      noClasses()
+          .that().resideInAPackage("..service..")
+          .should().dependOnClassesThat()
+          .resideInAPackage("..web..");
 }

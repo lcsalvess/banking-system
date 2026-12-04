@@ -1,5 +1,6 @@
 package com.lcsalvess.bankingsystem.controller.audit;
 
+import com.lcsalvess.bankingsystem.controller.audit.mapper.AuditEventQueryMapper;
 import com.lcsalvess.bankingsystem.dto.request.audit.AuditEventQueryRequestDto;
 import com.lcsalvess.bankingsystem.dto.response.audit.AuditEventResponseDto;
 import com.lcsalvess.bankingsystem.service.audit.contract.AuditEventPageResult;
@@ -155,7 +156,7 @@ public class AuditEventController {
     SortWhitelist.validate(pageable, SORTABLE_PROPERTIES);
 
     AuditEventPageResult result = auditEventQueryService.findAll(
-        request.toFilter(),
+        AuditEventQueryMapper.toFilter(request),
         pageable,
         snapshotToken
     );

@@ -3,7 +3,6 @@ package com.lcsalvess.bankingsystem.dto.request.audit;
 import com.lcsalvess.bankingsystem.entity.audit.AuditEntityType;
 import com.lcsalvess.bankingsystem.entity.audit.AuditEventType;
 import com.lcsalvess.bankingsystem.entity.audit.AuditOutcome;
-import com.lcsalvess.bankingsystem.service.audit.contract.AuditEventQueryFilter;
 import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -42,17 +41,4 @@ public record AuditEventQueryRequestDto(
     String entityId
 
 ) {
-
-  public AuditEventQueryFilter toFilter() {
-    return new AuditEventQueryFilter(
-        startDate,
-        endDate,
-        eventType,
-        outcome,
-        actorUserId,
-        actorUsername,
-        entityType,
-        entityId
-    );
-  }
 }

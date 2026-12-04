@@ -12,7 +12,7 @@ import com.lcsalvess.bankingsystem.audit.web.AuditRequestAttributes;
 import com.lcsalvess.bankingsystem.audit.web.AuditTrailFilter;
 import com.lcsalvess.bankingsystem.entity.user.User;
 import com.lcsalvess.bankingsystem.exception.transaction.InsufficientBalanceException;
-import com.lcsalvess.bankingsystem.external.address.exception.AddressProviderUnavailableException;
+import com.lcsalvess.bankingsystem.exception.address.AddressProviderUnavailableException;
 import com.lcsalvess.bankingsystem.filter.CorrelationIdFilter;
 import com.lcsalvess.bankingsystem.service.audit.recording.AuditTrailRecorder;
 import com.lcsalvess.bankingsystem.testsupport.UserTestFactory;

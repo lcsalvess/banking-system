@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.external.address.exception;
+package com.lcsalvess.bankingsystem.exception.address;
 
 import com.lcsalvess.bankingsystem.exception.base.BusinessException;
 import org.springframework.http.HttpStatus;

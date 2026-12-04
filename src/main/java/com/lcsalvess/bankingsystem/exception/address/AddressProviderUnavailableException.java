@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.external.address.exception;
+package com.lcsalvess.bankingsystem.exception.address;
 
 /**
  * Indicates that an external address provider is unavailable or cannot complete

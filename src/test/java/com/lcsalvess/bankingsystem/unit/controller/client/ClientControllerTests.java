@@ -28,8 +28,8 @@ import com.lcsalvess.bankingsystem.exception.client.ClientCpfAlreadyExistsExcept
 import com.lcsalvess.bankingsystem.exception.client.ClientEmailAlreadyExistsException;
 import com.lcsalvess.bankingsystem.exception.client.ClientNotFoundException;
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
-import com.lcsalvess.bankingsystem.external.address.exception.AddressProviderUnavailableException;
-import com.lcsalvess.bankingsystem.external.address.exception.PostalCodeNotFoundException;
+import com.lcsalvess.bankingsystem.exception.address.AddressProviderUnavailableException;
+import com.lcsalvess.bankingsystem.exception.address.PostalCodeNotFoundException;
 import com.lcsalvess.bankingsystem.service.client.ClientService;
 import com.lcsalvess.bankingsystem.unit.config.WebMvcTestSecurityConfig;
 import com.lcsalvess.bankingsystem.validation.messages.ValidationMessages;

@@ -1,10 +1,10 @@
 package com.lcsalvess.bankingsystem.external.address.brasilapi;
 
+import com.lcsalvess.bankingsystem.exception.address.AddressProviderUnavailableException;
+import com.lcsalvess.bankingsystem.exception.address.PostalCodeNotFoundException;
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
 import com.lcsalvess.bankingsystem.external.address.AddressProvider;
 import com.lcsalvess.bankingsystem.external.address.dto.AddressLookupResponse;
-import com.lcsalvess.bankingsystem.exception.address.AddressProviderUnavailableException;
-import com.lcsalvess.bankingsystem.exception.address.PostalCodeNotFoundException;
 import com.lcsalvess.bankingsystem.external.address.validation.AddressLookupResponseValidator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;

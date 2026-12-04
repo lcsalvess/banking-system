@@ -2,9 +2,9 @@ package com.lcsalvess.bankingsystem.controller.account;
 
 import com.lcsalvess.bankingsystem.dto.request.account.AccountRequestDto;
 import com.lcsalvess.bankingsystem.dto.response.account.AccountResponseDto;
+import com.lcsalvess.bankingsystem.pagination.SortWhitelist;
+import com.lcsalvess.bankingsystem.pagination.SortableBy;
 import com.lcsalvess.bankingsystem.service.account.AccountService;
-import com.lcsalvess.bankingsystem.util.pagination.SortWhitelist;
-import com.lcsalvess.bankingsystem.util.pagination.SortableBy;
 import com.lcsalvess.bankingsystem.validation.account.digit.ValidAccountDigit;
 import com.lcsalvess.bankingsystem.validation.account.number.ValidAccountNumber;
 import io.swagger.v3.oas.annotations.Operation;

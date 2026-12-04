@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.util.pagination;
+package com.lcsalvess.bankingsystem.pagination;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;

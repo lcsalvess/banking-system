@@ -6,11 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import com.lcsalvess.bankingsystem.exception.address.AddressProviderUnavailableException;
+import com.lcsalvess.bankingsystem.exception.address.PostalCodeNotFoundException;
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
 import com.lcsalvess.bankingsystem.external.address.brasilapi.BrasilApiClient;
 import com.lcsalvess.bankingsystem.external.address.dto.AddressLookupResponse;
-import com.lcsalvess.bankingsystem.exception.address.AddressProviderUnavailableException;
-import com.lcsalvess.bankingsystem.exception.address.PostalCodeNotFoundException;
 import com.lcsalvess.bankingsystem.external.address.validation.AddressLookupResponseValidator;
 import com.lcsalvess.bankingsystem.unit.external.address.FakeAddressServer;
 import jakarta.validation.Validation;

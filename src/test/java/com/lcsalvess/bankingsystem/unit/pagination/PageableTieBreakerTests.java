@@ -1,11 +1,11 @@
-package com.lcsalvess.bankingsystem.unit.util.pagination;
+package com.lcsalvess.bankingsystem.unit.pagination;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.lcsalvess.bankingsystem.util.pagination.PageableTieBreaker;
+import com.lcsalvess.bankingsystem.pagination.PageableTieBreaker;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
 import org.junit.jupiter.api.DisplayName;

@@ -1,11 +1,11 @@
 package com.lcsalvess.bankingsystem.web.handler;
 
 import com.lcsalvess.bankingsystem.dto.response.exception.ApiErrorResponse;
+import com.lcsalvess.bankingsystem.exception.address.AddressProviderUnavailableException;
 import com.lcsalvess.bankingsystem.exception.base.BusinessException;
 import com.lcsalvess.bankingsystem.exception.database.DatabaseConstraint;
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
 import com.lcsalvess.bankingsystem.exception.security.RateLimitExceededException;
-import com.lcsalvess.bankingsystem.exception.address.AddressProviderUnavailableException;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.util.HashSet;

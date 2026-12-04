@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.util.pagination;
+package com.lcsalvess.bankingsystem.pagination;
 
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
 import com.lcsalvess.bankingsystem.exception.pagination.InvalidSortPropertyException;

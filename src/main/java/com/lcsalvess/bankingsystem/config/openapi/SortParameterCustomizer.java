@@ -1,6 +1,6 @@
 package com.lcsalvess.bankingsystem.config.openapi;
 
-import com.lcsalvess.bankingsystem.util.pagination.SortableBy;
+import com.lcsalvess.bankingsystem.pagination.SortableBy;
 import io.swagger.v3.oas.models.Operation;
 import java.util.Arrays;
 import java.util.stream.Collectors;

@@ -7,12 +7,12 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import com.lcsalvess.bankingsystem.exception.address.AddressProviderUnavailableException;
+import com.lcsalvess.bankingsystem.exception.address.PostalCodeNotFoundException;
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
 import com.lcsalvess.bankingsystem.external.address.AddressLookupService;
 import com.lcsalvess.bankingsystem.external.address.AddressProvider;
 import com.lcsalvess.bankingsystem.external.address.dto.AddressLookupResponse;
-import com.lcsalvess.bankingsystem.external.address.exception.AddressProviderUnavailableException;
-import com.lcsalvess.bankingsystem.external.address.exception.PostalCodeNotFoundException;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;

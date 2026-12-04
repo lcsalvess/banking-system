@@ -1,8 +1,8 @@
 package com.lcsalvess.bankingsystem.external.address.validation;
 
+import com.lcsalvess.bankingsystem.exception.address.AddressProviderUnavailableException;
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
 import com.lcsalvess.bankingsystem.external.address.dto.AddressLookupResponse;
-import com.lcsalvess.bankingsystem.external.address.exception.AddressProviderUnavailableException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.util.Set;

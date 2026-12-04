@@ -1,5 +1,6 @@
 package com.lcsalvess.bankingsystem.config.security;
 
+import com.lcsalvess.bankingsystem.properties.security.JwtProperties;
 import com.lcsalvess.bankingsystem.service.security.JwtService;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;

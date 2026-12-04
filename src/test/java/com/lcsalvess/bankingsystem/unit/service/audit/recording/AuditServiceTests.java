@@ -7,13 +7,13 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import com.lcsalvess.bankingsystem.context.correlation.CorrelationIdContext;
 import com.lcsalvess.bankingsystem.entity.audit.AuditActorType;
 import com.lcsalvess.bankingsystem.entity.audit.AuditEntityType;
 import com.lcsalvess.bankingsystem.entity.audit.AuditEvent;
 import com.lcsalvess.bankingsystem.entity.audit.AuditEventType;
 import com.lcsalvess.bankingsystem.entity.audit.AuditOutcome;
 import com.lcsalvess.bankingsystem.entity.user.User;
-import com.lcsalvess.bankingsystem.filter.CorrelationIdFilter;
 import com.lcsalvess.bankingsystem.repository.audit.AuditEventRepository;
 import com.lcsalvess.bankingsystem.service.audit.recording.AuditService;
 import com.lcsalvess.bankingsystem.service.security.CurrentUserService;
@@ -32,7 +32,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.slf4j.MDC;
 
 @ExtendWith(MockitoExtension.class)
 class AuditServiceTests {
@@ -58,7 +57,8 @@ class AuditServiceTests {
 
   @BeforeEach
   void setUp() {
-    MDC.clear();
+    CorrelationIdContext.clear();
+
     auditService = new AuditService(
         auditEventRepository,
         currentUserService,
@@ -68,7 +68,7 @@ class AuditServiceTests {
 
   @AfterEach
   void tearDown() {
-    MDC.clear();
+    CorrelationIdContext.clear();
   }
 
   @Nested
@@ -155,9 +155,10 @@ class AuditServiceTests {
     }
 
     @Test
-    @DisplayName("Should store the correlation id from the MDC")
-    void shouldStoreCorrelationIdFromMdc() {
-      MDC.put(CorrelationIdFilter.CORRELATION_ID_MDC_KEY, CORRELATION_ID);
+    @DisplayName("Should store the correlation ID from the current context")
+    void shouldStoreCorrelationIdFromCurrentContext() {
+      CorrelationIdContext.set(UUID.fromString(CORRELATION_ID));
+
       when(currentUserService.findCurrentUser())
           .thenReturn(Optional.empty());
 
@@ -167,29 +168,15 @@ class AuditServiceTests {
           "abc"
       );
 
-      assertEquals(UUID.fromString(CORRELATION_ID),
-          savedEvent().getCorrelationId());
-    }
-
-    @Test
-    @DisplayName("Should store no correlation id when the MDC has none")
-    void shouldStoreNoCorrelationIdWhenMdcHasNone() {
-      when(currentUserService.findCurrentUser())
-          .thenReturn(Optional.empty());
-
-      auditService.recordSuccess(
-          AuditEventType.DEPOSIT,
-          AuditEntityType.TRANSACTION,
-          "abc"
+      assertEquals(
+          UUID.fromString(CORRELATION_ID),
+          savedEvent().getCorrelationId()
       );
-
-      assertNull(savedEvent().getCorrelationId());
     }
 
     @Test
-    @DisplayName("Should store no correlation id when the MDC value is not a UUID")
-    void shouldStoreNoCorrelationIdWhenMdcValueIsNotUuid() {
-      MDC.put(CorrelationIdFilter.CORRELATION_ID_MDC_KEY, "not-a-uuid");
+    @DisplayName("Should store no correlation ID when the context is empty")
+    void shouldStoreNoCorrelationIdWhenContextIsEmpty() {
       when(currentUserService.findCurrentUser())
           .thenReturn(Optional.empty());
 
@@ -232,9 +219,9 @@ class AuditServiceTests {
     }
 
     @Test
-    @DisplayName("Should store the correlation ID of the current run")
+    @DisplayName("Should store the correlation ID of the current context")
     void shouldStoreCorrelationId() {
-      MDC.put(CorrelationIdFilter.CORRELATION_ID_MDC_KEY, CORRELATION_ID);
+      CorrelationIdContext.set(UUID.fromString(CORRELATION_ID));
 
       auditService.recordSystemSuccess(
           AuditEventType.YIELD,

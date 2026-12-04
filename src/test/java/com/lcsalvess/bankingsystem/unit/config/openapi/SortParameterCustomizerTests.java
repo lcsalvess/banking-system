@@ -7,7 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.lcsalvess.bankingsystem.config.openapi.SortParameterCustomizer;
-import com.lcsalvess.bankingsystem.util.pagination.SortableBy;
+import com.lcsalvess.bankingsystem.pagination.SortableBy;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.parameters.Parameter;
 import java.util.ArrayList;

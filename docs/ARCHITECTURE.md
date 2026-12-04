@@ -6,58 +6,79 @@ The application follows a modular layered architecture, separating responsibilit
 
 ```text
 src/main/java/com/lcsalvess/bankingsystem
-├── audit/              # HTTP integration for audit tracking
-│   └── web/            # Audit filter, exception capture, and shared request attributes
 ├── bootstrap/          # Application startup and initial administrator creation
-├── config/             # Jackson, JWT, OpenAPI, pagination, clock, security, and executor configuration
-├── controller/         # REST endpoints for accounts, authentication, audit events, clients, transactions, and users
+├── config/             # Spring configuration and bean declarations
+├── context/            # Shared execution context
+│   └── correlation/    # Correlation ID context management
 ├── dto/                # Request and response DTOs, grouped by domain
-├── entity/             # Domain entities and enums, grouped by domain, including audit events
-├── event/              # Application events, post-commit log listeners, and the in-transaction audit listener
-├── exception/          # Business exceptions, database constraints, error messages, and global handling
+├── entity/             # Domain entities and enums, grouped by domain
+├── event/              # Application events and post-commit event listeners
+├── exception/          # Business exceptions, database constraints and error messages
+│   └── address/        # Address-related business exceptions
 ├── external/           # Integrations with external systems
 │   └── address/        # External address-provider clients and lookup orchestration
 │       ├── brasilapi/
 │       ├── config/
 │       ├── dto/
-│       ├── exception/
-│       ├── validation/
+│       ├── validation/ # External provider response validation
 │       └── viacep/
-├── filter/             # General-purpose HTTP filters, including correlation ID propagation
-├── repository/         # Persistence repositories, query specifications, and projections
+├── pagination/         # Pagination and sorting components
+├── properties/         # Typed application configuration properties
+│   ├── audit/
+│   └── security/
+├── repository/         # Persistence repositories, query specifications and projections
 │   ├── audit/          # Append-only audit event writing and read-only audit queries
 │   ├── idempotency/    # Transaction idempotency persistence
 │   ├── projection/     # Read-only query projections
 │   └── specification/  # Dynamic filters
-├── security/           # Security-specific HTTP infrastructure
-│   ├── filter/         # JWT authentication filter
-│   └── handler/        # JSON authentication entry point (401) and access-denied handler (403)
 ├── serialization/      # Custom JSON serialization
 ├── service/            # Business rules and application logic
-│   ├── audit/          # Audit recording (recording), audit queries and their snapshots (query), and shared query types (contract, policy)
-│   ├── account/        # Account operations, row locking, and account number generation
+│   ├── account/        # Account operations, row locking and account number generation
 │   ├── address/        # Address-resolution application logic
-│   ├── client/         # Client operations and persistence responsibilities
-│   ├── security/       # Authentication, JWT, password changes, and current user
+│   ├── audit/          # Audit recording, queries and snapshots
+│   │   ├── contract/   # Shared audit query contracts
+│   │   ├── listener/   # In-transaction audit event listener
+│   │   ├── policy/     # Audit policies
+│   │   ├── query/      # Audit queries and snapshots
+│   │   └── recording/  # Audit recording and pseudonymization
+│   ├── client/         # Client operations
+│   ├── security/       # Authentication, JWT, password changes and current user
 │   ├── transaction/    # Financial operations
-│   │   ├── idempotency/           # Idempotency handling, cleanup, and startup recovery
-│   │   ├── query/                 # Transaction history and lookup
-│   │   ├── reconciliation/        # Balance checks and startup recovery
-│   │   └── yield/                 # Daily yield processing and startup recovery
+│   │   ├── idempotency/
+│   │   ├── query/
+│   │   ├── reconciliation/
+│   │   └── yield/
 │   └── user/           # User operations
-├── util/               # Normalization, CPF masking, time-zone, and pagination utilities
-└── validation/         # Custom Bean Validation constraints and validators
-    ├── account/        # Account validation
-    │   ├── digit/      # Account check digit validation
-    │   └── number/     # Account number validation
-    ├── cpf/            # CPF validation
-    ├── fullname/       # Full name validation
-    ├── messages/       # Shared validation messages
-    ├── password/       # Password validation
-    │   ├── bytelength/ # BCrypt UTF-8 byte-size limit
-    │   └── strength/   # Password complexity requirements
-    └── username/       # Username validation
-        └── reserved/   # Reserved username validation
+├── util/               # Normalization, privacy and time utilities
+├── validation/         # Custom Bean Validation constraints and validators
+│   ├── account/
+│   │   ├── digit/
+│   │   └── number/
+│   ├── address/        # State validation
+│   ├── cpf/
+│   ├── daterange/
+│   ├── fullname/
+│   ├── messages/
+│   ├── password/
+│   │   ├── bytelength/
+│   │   └── strength/
+│   └── username/
+│       └── reserved/
+└── web/                # HTTP entry points and web infrastructure
+    ├── audit/          # Audit filters, exception capture and request attributes
+    ├── controller/    # REST endpoints and HTTP request mappers
+    │   ├── account/
+    │   ├── audit/
+    │   │   └── mapper/
+    │   ├── authentication/
+    │   ├── client/
+    │   ├── transaction/
+    │   └── user/
+    ├── filter/         # General-purpose HTTP filters, including correlation ID propagation
+    ├── handler/        # Global HTTP exception handling
+    └── security/       # HTTP security infrastructure
+        ├── filter/     # JWT authentication filter
+        └── handler/    # Authentication entry point (401) and access-denied handler (403)
 ```
 
 Startup recovery tasks for daily yield processing, transaction idempotency

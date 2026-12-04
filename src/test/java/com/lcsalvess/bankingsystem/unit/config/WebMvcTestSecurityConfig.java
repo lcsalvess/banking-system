@@ -1,9 +1,9 @@
 package com.lcsalvess.bankingsystem.unit.config;
 
 import com.lcsalvess.bankingsystem.config.time.ClockConfig;
-import com.lcsalvess.bankingsystem.security.handler.RestAuthenticationEntryPoint;
 import com.lcsalvess.bankingsystem.service.security.CustomUserDetailsService;
 import com.lcsalvess.bankingsystem.service.security.JwtService;
+import com.lcsalvess.bankingsystem.web.security.handler.RestAuthenticationEntryPoint;
 import org.mockito.Mockito;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;

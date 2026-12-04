@@ -16,6 +16,7 @@ import com.lcsalvess.bankingsystem.exception.user.SelfRoleChangeNotAllowedExcept
 import com.lcsalvess.bankingsystem.exception.user.UserEmailAlreadyExistsException;
 import com.lcsalvess.bankingsystem.exception.user.UserNotFoundException;
 import com.lcsalvess.bankingsystem.exception.user.UsernameAlreadyExistsException;
+import com.lcsalvess.bankingsystem.pagination.PageableTieBreaker;
 import com.lcsalvess.bankingsystem.repository.UserRepository;
 import com.lcsalvess.bankingsystem.repository.specification.UserSpecifications;
 import com.lcsalvess.bankingsystem.service.security.CurrentUserService;
@@ -23,7 +24,6 @@ import com.lcsalvess.bankingsystem.service.user.generator.EmployeeIdGenerator;
 import com.lcsalvess.bankingsystem.util.normalization.EmailNormalizer;
 import com.lcsalvess.bankingsystem.util.normalization.OptionalTextNormalizer;
 import com.lcsalvess.bankingsystem.util.normalization.UsernameNormalizer;
-import com.lcsalvess.bankingsystem.util.pagination.PageableTieBreaker;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.context.ApplicationEventPublisher;

@@ -4,13 +4,13 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.lcsalvess.bankingsystem.config.security.JwtProperties;
 import com.lcsalvess.bankingsystem.config.security.JwtServiceConfiguration;
 import com.lcsalvess.bankingsystem.config.security.SecurityConfig;
 import com.lcsalvess.bankingsystem.config.time.ClockConfig;
-import com.lcsalvess.bankingsystem.security.handler.RestAccessDeniedHandler;
-import com.lcsalvess.bankingsystem.security.handler.RestAuthenticationEntryPoint;
+import com.lcsalvess.bankingsystem.properties.security.JwtProperties;
 import com.lcsalvess.bankingsystem.service.security.CustomUserDetailsService;
+import com.lcsalvess.bankingsystem.web.security.handler.RestAccessDeniedHandler;
+import com.lcsalvess.bankingsystem.web.security.handler.RestAuthenticationEntryPoint;
 import com.lcsalvess.securityprobetest.SecurityProbeController;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.BeforeEach;

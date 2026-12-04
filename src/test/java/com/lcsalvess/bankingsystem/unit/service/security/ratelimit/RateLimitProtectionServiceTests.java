@@ -4,10 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import com.lcsalvess.bankingsystem.config.security.LoginRateLimitProperties;
 import com.lcsalvess.bankingsystem.exception.security.RateLimitExceededException;
 import com.lcsalvess.bankingsystem.exception.security.RateLimitOperation;
 import com.lcsalvess.bankingsystem.exception.security.RateLimitScope;
+import com.lcsalvess.bankingsystem.properties.security.LoginRateLimitProperties;
 import com.lcsalvess.bankingsystem.service.security.ratelimit.LoginAttempt;
 import com.lcsalvess.bankingsystem.service.security.ratelimit.PasswordChangeAttempt;
 import com.lcsalvess.bankingsystem.service.security.ratelimit.RateLimitProtectionService;

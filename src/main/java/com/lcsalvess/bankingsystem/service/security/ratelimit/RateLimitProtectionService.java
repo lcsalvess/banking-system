@@ -2,10 +2,10 @@ package com.lcsalvess.bankingsystem.service.security.ratelimit;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.lcsalvess.bankingsystem.config.security.LoginRateLimitProperties;
 import com.lcsalvess.bankingsystem.exception.security.RateLimitExceededException;
 import com.lcsalvess.bankingsystem.exception.security.RateLimitOperation;
 import com.lcsalvess.bankingsystem.exception.security.RateLimitScope;
+import com.lcsalvess.bankingsystem.properties.security.LoginRateLimitProperties;
 import com.lcsalvess.bankingsystem.util.normalization.UsernameNormalizer;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;

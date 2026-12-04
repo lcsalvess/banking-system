@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.lcsalvess.bankingsystem.config.audit.AuditPseudonymizationProperties;
+import com.lcsalvess.bankingsystem.properties.audit.AuditPseudonymizationProperties;
 import com.lcsalvess.bankingsystem.service.audit.recording.AuditUsernamePseudonymizer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

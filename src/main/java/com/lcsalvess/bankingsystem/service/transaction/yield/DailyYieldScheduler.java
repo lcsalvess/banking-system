@@ -1,9 +1,9 @@
 package com.lcsalvess.bankingsystem.service.transaction.yield;
 
+import com.lcsalvess.bankingsystem.context.correlation.CorrelationIdContext;
 import com.lcsalvess.bankingsystem.entity.account.AccountStatus;
 import com.lcsalvess.bankingsystem.entity.account.SavingsAccount;
 import com.lcsalvess.bankingsystem.exception.account.AccountIsNotActiveException;
-import com.lcsalvess.bankingsystem.filter.CorrelationIdFilter;
 import com.lcsalvess.bankingsystem.repository.AccountRepository;
 import com.lcsalvess.bankingsystem.service.audit.recording.AuditTrailRecorder;
 import com.lcsalvess.bankingsystem.util.time.AppTimeZone;
@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.data.domain.PageRequest;
@@ -58,7 +57,8 @@ public class DailyYieldScheduler {
    * Processes pending yield dates for active savings accounts and records the run outcome.
    *
    * <p>Accounts are retrieved in batches using their database identifiers as pagination
-   * cursors. The execution also preserves and restores the previous correlation ID.
+   * cursors. A dedicated correlation context is maintained throughout the execution,
+   * including metrics logging and audit recording.
    */
   @Scheduled(
       cron = "${banking.yield.cron}",
@@ -66,80 +66,66 @@ public class DailyYieldScheduler {
   )
   public void processDailyYields() {
     LocalDate referenceDate = LocalDate.now(clock);
-    long lastId = 0L;
 
-    YieldMetrics metrics = new YieldMetrics();
-    boolean aborted = false;
+    try (CorrelationIdContext.Scope ignored =
+             CorrelationIdContext.open(UUID.randomUUID())) {
 
-    String previousCorrelationId =
-        MDC.get(CorrelationIdFilter.CORRELATION_ID_MDC_KEY);
+      long lastId = 0L;
 
-    MDC.put(
-        CorrelationIdFilter.CORRELATION_ID_MDC_KEY,
-        UUID.randomUUID().toString()
-    );
+      YieldMetrics metrics = new YieldMetrics();
+      boolean aborted = false;
 
-    try {
-      log.info(
-          "Starting daily yield processing for {}",
-          referenceDate
-      );
-
-      while (true) {
-        List<SavingsAccount> batch =
-            accountRepository.findNextSavingsAccountsByStatus(
-                AccountStatus.ACTIVE,
-                lastId,
-                PageRequest.of(0, BATCH_SIZE)
-            );
-
-        if (batch.isEmpty()) {
-          break;
-        }
-
-        for (SavingsAccount account : batch) {
-          lastId = account.getId();
-
-          processAccountYields(
-              account,
-              referenceDate,
-              metrics
-          );
-        }
-      }
-
-    } catch (InterruptedException ex) {
-      Thread.currentThread().interrupt();
-      aborted = true;
-
-      log.warn(
-          "Daily yield processing was interrupted after account ID {}",
-          lastId,
-          ex
-      );
-
-    } catch (RuntimeException ex) {
-      aborted = true;
-
-      log.error(
-          "Daily yield processing stopped while retrieving accounts after ID {}",
-          lastId,
-          ex
-      );
-
-    } finally {
       try {
+        log.info(
+            "Starting daily yield processing for {}",
+            referenceDate
+        );
+
+        while (true) {
+          List<SavingsAccount> batch =
+              accountRepository.findNextSavingsAccountsByStatus(
+                  AccountStatus.ACTIVE,
+                  lastId,
+                  PageRequest.of(0, BATCH_SIZE)
+              );
+
+          if (batch.isEmpty()) {
+            break;
+          }
+
+          for (SavingsAccount account : batch) {
+            lastId = account.getId();
+
+            processAccountYields(
+                account,
+                referenceDate,
+                metrics
+            );
+          }
+        }
+
+      } catch (InterruptedException ex) {
+        Thread.currentThread().interrupt();
+        aborted = true;
+
+        log.warn(
+            "Daily yield processing was interrupted after account ID {}",
+            lastId,
+            ex
+        );
+
+      } catch (RuntimeException ex) {
+        aborted = true;
+
+        log.error(
+            "Daily yield processing stopped while retrieving accounts after ID {}",
+            lastId,
+            ex
+        );
+
+      } finally {
         logMetrics(referenceDate, aborted, metrics);
         recordRun(referenceDate, runStatus(aborted, metrics), metrics);
-      } finally {
-        if (previousCorrelationId == null) {
-          MDC.remove(CorrelationIdFilter.CORRELATION_ID_MDC_KEY);
-        } else {
-          MDC.put(
-              CorrelationIdFilter.CORRELATION_ID_MDC_KEY,
-              previousCorrelationId
-          );
-        }
       }
     }
   }

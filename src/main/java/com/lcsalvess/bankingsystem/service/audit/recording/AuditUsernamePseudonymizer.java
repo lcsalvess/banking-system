@@ -1,6 +1,6 @@
 package com.lcsalvess.bankingsystem.service.audit.recording;
 
-import com.lcsalvess.bankingsystem.config.audit.AuditPseudonymizationProperties;
+import com.lcsalvess.bankingsystem.properties.audit.AuditPseudonymizationProperties;
 import com.lcsalvess.bankingsystem.util.normalization.UsernameNormalizer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;

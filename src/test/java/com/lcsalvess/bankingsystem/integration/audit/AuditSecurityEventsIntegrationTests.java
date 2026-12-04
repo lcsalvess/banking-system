@@ -10,12 +10,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.lcsalvess.bankingsystem.config.security.LoginRateLimitProperties;
 import com.lcsalvess.bankingsystem.entity.user.User;
-import com.lcsalvess.bankingsystem.filter.CorrelationIdFilter;
+import com.lcsalvess.bankingsystem.properties.security.LoginRateLimitProperties;
 import com.lcsalvess.bankingsystem.repository.UserRepository;
 import com.lcsalvess.bankingsystem.service.audit.recording.AuditUsernamePseudonymizer;
 import com.lcsalvess.bankingsystem.testsupport.UserTestFactory;
+import com.lcsalvess.bankingsystem.web.filter.CorrelationIdFilter;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;

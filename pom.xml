@@ -16,6 +16,7 @@
     <name>Banking System</name>
     <description>RESTful banking system developed with Java and Spring Boot</description>
     <url>https://github.com/lcsalvess/banking-system</url>
+
     <licenses>
         <license>
             <name>MIT License</name>
@@ -23,6 +24,7 @@
             <distribution>repo</distribution>
         </license>
     </licenses>
+
     <developers>
         <developer>
             <id>lcsalvess</id>
@@ -33,6 +35,7 @@
             </roles>
         </developer>
     </developers>
+
     <scm>
         <connection>scm:git:https://github.com/lcsalvess/banking-system.git</connection>
         <developerConnection>scm:git:ssh://git@github.com/lcsalvess/banking-system.git</developerConnection>
@@ -41,13 +44,18 @@
     </scm>
 
     <properties>
+        <!-- Platform -->
         <java.version>21</java.version>
+
+        <!-- Security overrides of Spring Boot-managed versions -->
         <!-- Override the managed Hibernate ORM version to address CVE-2026-133442. -->
         <hibernate.version>7.4.17.Final</hibernate.version>
         <!-- Override Spring Boot's managed Logback version to address security advisory WS-2026-0188. -->
         <logback.version>1.6.8</logback.version>
         <tomcat.version>11.0.29</tomcat.version>
         <asm.version>9.11.1</asm.version>
+
+        <!-- Application libraries -->
         <jjwt.version>0.13.0</jjwt.version>
         <springdoc-openapi.version>3.2.1</springdoc-openapi.version>
         <postgresql.version>42.7.15</postgresql.version>
@@ -55,7 +63,11 @@
         <flyway.version>13.13.0</flyway.version>
         <bucket4j.version>8.23.0</bucket4j.version>
         <caffeine.version>3.3.1</caffeine.version>
+
+        <!-- Quality and test tooling -->
         <error-prone.version>2.53.0</error-prone.version>
+        <archunit.version>1.5.1</archunit.version>
+
         <!-- Allows Maven Surefire to replace argLine during late configuration. -->
         <argLine/>
     </properties>
@@ -124,17 +136,14 @@
     </dependencyManagement>
 
     <dependencies>
+        <!-- Spring Boot starters -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-jpa</artifactId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -150,27 +159,43 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-configuration-processor</artifactId>
-            <optional>true</optional>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-flyway</artifactId>
         </dependency>
 
+        <!-- Persistence and migrations -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+            <version>${flyway.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>${postgresql.version}</version>
+        </dependency>
+        <!-- Checker Framework qualifier annotations required by PostgreSQL JDBC API -->
+        <dependency>
+            <groupId>org.checkerframework</groupId>
+            <artifactId>checker-qual</artifactId>
+            <version>${checkerframework.version}</version>
+        </dependency>
+
+        <!-- JWT -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-api</artifactId>
             <version>${jjwt.version}</version>
         </dependency>
-
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-impl</artifactId>
             <version>${jjwt.version}</version>
             <scope>runtime</scope>
         </dependency>
-
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-jackson</artifactId>
@@ -178,29 +203,11 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- API documentation -->
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>${springdoc-openapi.version}</version>
-        </dependency>
-
-        <dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-database-postgresql</artifactId>
-            <version>${flyway.version}</version>
-        </dependency>
-
-        <dependency>
-            <groupId>org.postgresql</groupId>
-            <artifactId>postgresql</artifactId>
-            <version>${postgresql.version}</version>
-        </dependency>
-
-        <!-- Checker Framework qualifier annotations required by PostgreSQL JDBC API -->
-        <dependency>
-            <groupId>org.checkerframework</groupId>
-            <artifactId>checker-qual</artifactId>
-            <version>${checkerframework.version}</version>
         </dependency>
 
         <!-- Rate limiting with Bucket4j and Caffeine -->
@@ -209,7 +216,6 @@
             <artifactId>bucket4j_jdk17-caffeine</artifactId>
             <version>${bucket4j.version}</version>
         </dependency>
-
         <!-- In-memory cache for rate-limiting buckets -->
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>
@@ -217,6 +223,14 @@
             <version>${caffeine.version}</version>
         </dependency>
 
+        <!-- Annotation processing -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- Test -->
         <!--
             Exclude android-json from the JPA test starter's
             transitive dependencies to address CVE-2026-110974.
@@ -245,6 +259,13 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-restclient-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Architecture tests (JUnit 6 integration: API + engine) -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit6</artifactId>
+            <version>${archunit.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -277,6 +298,73 @@
                         </configuration>
                     </execution>
                 </executions>
+            </plugin>
+
+            <!--
+                Generates Maven properties containing the resolved paths
+                of dependency JARs, including transitive test dependencies.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.11.0</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>properties</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--
+                Runs Google Error Prone during Java compilation to detect
+                common programming mistakes and potentially problematic
+                code patterns.
+                Fails compilation when error-level findings are reported.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.16.0</version>
+                <configuration>
+                    <showWarnings>true</showWarnings>
+
+                    <compilerArgs>
+                        <arg>-XDcompilePolicy=simple</arg>
+                        <arg>--should-stop=ifError=FLOW</arg>
+                        <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
+                        <arg>-Xplugin:ErrorProne</arg>
+                    </compilerArgs>
+
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.springframework.boot</groupId>
+                            <artifactId>spring-boot-configuration-processor</artifactId>
+                        </path>
+                        <path>
+                            <groupId>com.google.errorprone</groupId>
+                            <artifactId>error_prone_core</artifactId>
+                            <version>${error-prone.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+
+            <!--
+                Loads Mockito as a Java agent before test execution to
+                avoid dynamic self-attachment and prepare for future
+                JDK restrictions on dynamic agent loading.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.6.1</version>
+                <configuration>
+                    <!--suppress UnresolvedMavenProperty -->
+                    <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Dspring.profiles.active=test
+                    </argLine>
+                </configuration>
             </plugin>
 
             <!--
@@ -322,41 +410,6 @@
                         </goals>
                     </execution>
                 </executions>
-            </plugin>
-
-            <!--
-                Runs Google Error Prone during Java compilation to detect
-                common programming mistakes and potentially problematic
-                code patterns.
-                Fails compilation when error-level findings are reported.
-            -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.16.0</version>
-
-                <configuration>
-                    <showWarnings>true</showWarnings>
-
-                    <compilerArgs>
-                        <arg>-XDcompilePolicy=simple</arg>
-                        <arg>--should-stop=ifError=FLOW</arg>
-                        <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
-                        <arg>-Xplugin:ErrorProne</arg>
-                    </compilerArgs>
-
-                    <annotationProcessorPaths>
-                        <path>
-                            <groupId>org.springframework.boot</groupId>
-                            <artifactId>spring-boot-configuration-processor</artifactId>
-                        </path>
-                        <path>
-                            <groupId>com.google.errorprone</groupId>
-                            <artifactId>error_prone_core</artifactId>
-                            <version>${error-prone.version}</version>
-                        </path>
-                    </annotationProcessorPaths>
-                </configuration>
             </plugin>
 
             <plugin>
@@ -484,38 +537,6 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
-            </plugin>
-
-            <!--
-                Generates Maven properties containing the resolved paths
-                of dependency JARs, including transitive test dependencies.
-            -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-dependency-plugin</artifactId>
-                <version>3.11.0</version>
-                <executions>
-                    <execution>
-                        <goals>
-                            <goal>properties</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-
-            <!--
-                Loads Mockito as a Java agent before test execution to
-                avoid dynamic self-attachment and prepare for future
-                JDK restrictions on dynamic agent loading.
-            -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.6.1</version>
-                <configuration>
-                    <!--suppress UnresolvedMavenProperty -->
-                    <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Dspring.profiles.active=test</argLine>
-                </configuration>
             </plugin>
         </plugins>
     </build>

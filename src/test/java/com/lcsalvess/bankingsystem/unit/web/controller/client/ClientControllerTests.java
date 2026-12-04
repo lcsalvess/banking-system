@@ -67,7 +67,7 @@ import tools.jackson.databind.ObjectMapper;
 public class ClientControllerTests {
 
   private static final String PROVIDER =
-      "com.lcsalvess.bankingsystem.unit.controller.client.ClientControllerTests#";
+      "com.lcsalvess.bankingsystem.unit.web.controller.client.ClientControllerTests#";
   private static final String CLIENTS_URL = "/api/v1/clients";
   private static final String CLIENT_URL = "/api/v1/clients/{clientId}";
 

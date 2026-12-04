@@ -66,7 +66,7 @@ import tools.jackson.databind.ObjectMapper;
 public class AccountControllerTests {
 
   private static final String PROVIDER =
-      "com.lcsalvess.bankingsystem.unit.controller.account.AccountControllerTests#";
+      "com.lcsalvess.bankingsystem.unit.web.controller.account.AccountControllerTests#";
 
   @Autowired
   private MockMvc mockMvc;

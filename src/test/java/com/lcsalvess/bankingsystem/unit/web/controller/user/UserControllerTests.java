@@ -67,7 +67,7 @@ import tools.jackson.databind.ObjectMapper;
 public class UserControllerTests {
 
   private static final String PROVIDER =
-      "com.lcsalvess.bankingsystem.unit.controller.user.UserControllerTests#";
+      "com.lcsalvess.bankingsystem.unit.web.controller.user.UserControllerTests#";
 
   private static final String USERS_URL = "/api/v1/users";
   private static final String REACTIVATE_URL = USERS_URL + "/{employeeId}/reactivate";

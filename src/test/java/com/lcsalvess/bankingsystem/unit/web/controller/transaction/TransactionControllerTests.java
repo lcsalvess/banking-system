@@ -59,7 +59,7 @@ import tools.jackson.databind.ObjectMapper;
 public class TransactionControllerTests {
 
   private static final String PROVIDER =
-      "com.lcsalvess.bankingsystem.unit.controller.transaction.TransactionControllerTests#";
+      "com.lcsalvess.bankingsystem.unit.web.controller.transaction.TransactionControllerTests#";
 
   private static final String IDEMPOTENCY_HEADER = "Idempotency-Key";
 

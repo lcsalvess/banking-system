@@ -66,7 +66,8 @@ import tools.jackson.databind.ObjectMapper;
 class AccountTransactionControllerTests {
 
   private static final String PROVIDER =
-      "com.lcsalvess.bankingsystem.unit.controller.transaction.AccountTransactionControllerTests#";
+      "com.lcsalvess.bankingsystem.unit.web.controller.transaction."
+          + "AccountTransactionControllerTests#";
 
   private static final String SNAPSHOT_HEADER = "X-Transaction-Snapshot";
 

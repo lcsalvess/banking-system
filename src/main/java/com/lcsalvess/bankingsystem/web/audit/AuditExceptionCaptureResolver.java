@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.audit.web;
+package com.lcsalvess.bankingsystem.web.audit;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

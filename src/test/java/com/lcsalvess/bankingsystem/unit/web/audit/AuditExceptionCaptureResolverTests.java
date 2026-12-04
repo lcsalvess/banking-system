@@ -1,11 +1,11 @@
-package com.lcsalvess.bankingsystem.unit.audit.web;
+package com.lcsalvess.bankingsystem.unit.web.audit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-import com.lcsalvess.bankingsystem.audit.web.AuditExceptionCaptureResolver;
-import com.lcsalvess.bankingsystem.audit.web.AuditRequestAttributes;
+import com.lcsalvess.bankingsystem.web.audit.AuditExceptionCaptureResolver;
+import com.lcsalvess.bankingsystem.web.audit.AuditRequestAttributes;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.Ordered;

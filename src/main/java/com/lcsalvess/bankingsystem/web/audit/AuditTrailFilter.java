@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.audit.web;
+package com.lcsalvess.bankingsystem.web.audit;
 
 import com.lcsalvess.bankingsystem.entity.user.User;
 import com.lcsalvess.bankingsystem.exception.address.AddressProviderUnavailableException;

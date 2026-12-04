@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.audit.web;
+package com.lcsalvess.bankingsystem.web.audit;
 
 /**
  * Request attributes used to pass information from the security filter chain

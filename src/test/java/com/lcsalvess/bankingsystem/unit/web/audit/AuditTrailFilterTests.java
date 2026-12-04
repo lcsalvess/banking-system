@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.unit.audit.web;
+package com.lcsalvess.bankingsystem.unit.web.audit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -8,14 +8,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
-import com.lcsalvess.bankingsystem.audit.web.AuditRequestAttributes;
-import com.lcsalvess.bankingsystem.audit.web.AuditTrailFilter;
 import com.lcsalvess.bankingsystem.entity.user.User;
 import com.lcsalvess.bankingsystem.exception.address.AddressProviderUnavailableException;
 import com.lcsalvess.bankingsystem.exception.transaction.InsufficientBalanceException;
 import com.lcsalvess.bankingsystem.filter.CorrelationIdFilter;
 import com.lcsalvess.bankingsystem.service.audit.recording.AuditTrailRecorder;
 import com.lcsalvess.bankingsystem.testsupport.UserTestFactory;
+import com.lcsalvess.bankingsystem.web.audit.AuditRequestAttributes;
+import com.lcsalvess.bankingsystem.web.audit.AuditTrailFilter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.UUID;

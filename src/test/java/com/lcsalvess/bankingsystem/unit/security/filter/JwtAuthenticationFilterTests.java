@@ -12,7 +12,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.lcsalvess.bankingsystem.audit.web.AuditRequestAttributes;
 import com.lcsalvess.bankingsystem.entity.user.User;
 import com.lcsalvess.bankingsystem.security.filter.JwtAuthenticationFilter;
 import com.lcsalvess.bankingsystem.security.handler.RestAuthenticationEntryPoint;
@@ -20,6 +19,7 @@ import com.lcsalvess.bankingsystem.service.security.CustomUserDetailsService;
 import com.lcsalvess.bankingsystem.service.security.JwtClaims;
 import com.lcsalvess.bankingsystem.service.security.JwtService;
 import com.lcsalvess.bankingsystem.testsupport.UserTestFactory;
+import com.lcsalvess.bankingsystem.web.audit.AuditRequestAttributes;
 import io.jsonwebtoken.MalformedJwtException;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.AfterEach;

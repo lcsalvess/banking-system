@@ -30,7 +30,7 @@ import com.lcsalvess.bankingsystem.exception.user.UserNotFoundException;
 import com.lcsalvess.bankingsystem.exception.user.UsernameAlreadyExistsException;
 import com.lcsalvess.bankingsystem.service.user.UserService;
 import com.lcsalvess.bankingsystem.unit.config.WebMvcTestSecurityConfig;
-import com.lcsalvess.bankingsystem.validation.ValidationMessages;
+import com.lcsalvess.bankingsystem.validation.messages.ValidationMessages;
 import java.time.Instant;
 import java.util.List;
 import java.util.stream.Stream;

@@ -1,7 +1,7 @@
 package com.lcsalvess.bankingsystem.dto.request.client;
 
 import com.lcsalvess.bankingsystem.dto.request.address.AddressUpdateRequestDto;
-import com.lcsalvess.bankingsystem.validation.ValidationMessages;
+import com.lcsalvess.bankingsystem.validation.messages.ValidationMessages;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;

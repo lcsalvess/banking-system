@@ -1,8 +1,8 @@
 package com.lcsalvess.bankingsystem.dto.request.transaction;
 
-import com.lcsalvess.bankingsystem.validation.ValidationMessages;
-import com.lcsalvess.bankingsystem.validation.accountnumber.ValidAccountDigit;
-import com.lcsalvess.bankingsystem.validation.accountnumber.ValidAccountNumber;
+import com.lcsalvess.bankingsystem.validation.account.digit.ValidAccountDigit;
+import com.lcsalvess.bankingsystem.validation.account.number.ValidAccountNumber;
+import com.lcsalvess.bankingsystem.validation.messages.ValidationMessages;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;

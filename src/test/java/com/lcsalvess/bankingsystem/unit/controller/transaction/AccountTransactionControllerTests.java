@@ -25,7 +25,7 @@ import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
 import com.lcsalvess.bankingsystem.service.transaction.query.TransactionPageResult;
 import com.lcsalvess.bankingsystem.service.transaction.query.TransactionQueryService;
 import com.lcsalvess.bankingsystem.unit.config.WebMvcTestSecurityConfig;
-import com.lcsalvess.bankingsystem.validation.ValidationMessages;
+import com.lcsalvess.bankingsystem.validation.messages.ValidationMessages;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;

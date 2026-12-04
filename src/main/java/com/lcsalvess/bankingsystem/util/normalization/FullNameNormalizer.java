@@ -1,6 +1,6 @@
 package com.lcsalvess.bankingsystem.util.normalization;
 
-import com.lcsalvess.bankingsystem.validation.ValidationMessages;
+import com.lcsalvess.bankingsystem.validation.messages.ValidationMessages;
 import java.text.Normalizer;
 import java.util.regex.Pattern;
 

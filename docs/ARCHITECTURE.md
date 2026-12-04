@@ -40,18 +40,24 @@ src/main/java/com/lcsalvess/bankingsystem
 │   ├── client/         # Client operations and persistence responsibilities
 │   ├── security/       # Authentication, JWT, password changes, and current user
 │   ├── transaction/    # Financial operations
-│   │   ├── balancereconciliation/ # Balance checks and startup recovery
 │   │   ├── idempotency/           # Idempotency handling, cleanup, and startup recovery
+│   │   ├── query/                 # Transaction history and lookup
+│   │   ├── reconciliation/        # Balance checks and startup recovery
 │   │   └── yield/                 # Daily yield processing and startup recovery
 │   └── user/           # User operations
 ├── util/               # Normalization, CPF masking, time-zone, and pagination utilities
-└── validation/             # Custom Bean Validation constraints and validators
-    ├── accountnumber/      # Account number and check digit validation
-    ├── cpf/                # CPF validation
-    ├── fullname/           # Full name validation
-    ├── passwordbytelength/ # BCrypt UTF-8 byte-size limit
-    ├── passwordstrength/   # Password complexity requirements
-    └── reservedusername/   # Reserved username validation
+└── validation/         # Custom Bean Validation constraints and validators
+    ├── account/        # Account validation
+    │   ├── digit/      # Account check digit validation
+    │   └── number/     # Account number validation
+    ├── cpf/            # CPF validation
+    ├── fullname/       # Full name validation
+    ├── messages/       # Shared validation messages
+    ├── password/       # Password validation
+    │   ├── bytelength/ # BCrypt UTF-8 byte-size limit
+    │   └── strength/   # Password complexity requirements
+    └── username/       # Username validation
+        └── reserved/   # Reserved username validation
 ```
 
 Startup recovery tasks for daily yield processing, transaction idempotency

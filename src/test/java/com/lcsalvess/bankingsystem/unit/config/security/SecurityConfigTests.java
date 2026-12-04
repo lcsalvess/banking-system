@@ -22,7 +22,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.lcsalvess.bankingsystem.config.security.JwtProperties;
 import com.lcsalvess.bankingsystem.config.security.JwtServiceConfiguration;
 import com.lcsalvess.bankingsystem.config.security.SecurityConfig;
 import com.lcsalvess.bankingsystem.config.time.ClockConfig;
@@ -30,6 +29,7 @@ import com.lcsalvess.bankingsystem.entity.user.Role;
 import com.lcsalvess.bankingsystem.entity.user.User;
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
 import com.lcsalvess.bankingsystem.filter.CorrelationIdFilter;
+import com.lcsalvess.bankingsystem.properties.security.JwtProperties;
 import com.lcsalvess.bankingsystem.security.handler.RestAccessDeniedHandler;
 import com.lcsalvess.bankingsystem.security.handler.RestAuthenticationEntryPoint;
 import com.lcsalvess.bankingsystem.service.security.CustomUserDetailsService;

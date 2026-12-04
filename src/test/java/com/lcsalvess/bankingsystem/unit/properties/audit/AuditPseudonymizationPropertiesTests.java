@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.unit.config.audit;
+package com.lcsalvess.bankingsystem.unit.properties.audit;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.lcsalvess.bankingsystem.config.audit.AuditPseudonymizationProperties;
+import com.lcsalvess.bankingsystem.properties.audit.AuditPseudonymizationProperties;
 import java.util.Base64;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

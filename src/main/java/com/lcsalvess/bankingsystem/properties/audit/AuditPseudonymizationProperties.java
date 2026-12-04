@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.config.audit;
+package com.lcsalvess.bankingsystem.properties.audit;
 
 import java.util.Base64;
 import org.jspecify.annotations.NonNull;

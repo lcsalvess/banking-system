@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.config.security;
+package com.lcsalvess.bankingsystem.properties.security;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 

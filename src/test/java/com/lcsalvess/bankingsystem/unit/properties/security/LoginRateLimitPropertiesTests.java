@@ -1,9 +1,9 @@
-package com.lcsalvess.bankingsystem.unit.config.security;
+package com.lcsalvess.bankingsystem.unit.properties.security;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import com.lcsalvess.bankingsystem.config.security.LoginRateLimitProperties;
+import com.lcsalvess.bankingsystem.properties.security.LoginRateLimitProperties;
 import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

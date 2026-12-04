@@ -1,6 +1,6 @@
-package com.lcsalvess.bankingsystem.unit.address;
+package com.lcsalvess.bankingsystem.unit.external.address;
 
-import com.lcsalvess.bankingsystem.integration.address.config.AddressHttpClientConfig;
+import com.lcsalvess.bankingsystem.external.address.config.AddressHttpClientConfig;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;

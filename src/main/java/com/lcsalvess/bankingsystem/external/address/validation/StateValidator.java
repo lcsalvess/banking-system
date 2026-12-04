@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.integration.address.validation;
+package com.lcsalvess.bankingsystem.external.address.validation;
 
 import com.lcsalvess.bankingsystem.entity.address.State;
 import jakarta.validation.ConstraintValidator;

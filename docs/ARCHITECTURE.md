@@ -15,8 +15,7 @@ src/main/java/com/lcsalvess/bankingsystem
 ├── entity/             # Domain entities and enums, grouped by domain, including audit events
 ├── event/              # Application events, post-commit log listeners, and the in-transaction audit listener
 ├── exception/          # Business exceptions, database constraints, error messages, and global handling
-├── filter/             # General-purpose HTTP filters, including correlation ID propagation
-├── integration/
+├── external/           # Integrations with external systems
 │   └── address/        # External address-provider clients and lookup orchestration
 │       ├── brasilapi/
 │       ├── config/
@@ -24,6 +23,7 @@ src/main/java/com/lcsalvess/bankingsystem
 │       ├── exception/
 │       ├── validation/
 │       └── viacep/
+├── filter/             # General-purpose HTTP filters, including correlation ID propagation
 ├── repository/         # Persistence repositories, query specifications, and projections
 │   ├── audit/          # Append-only audit event writing and read-only audit queries
 │   ├── idempotency/    # Transaction idempotency persistence
@@ -33,7 +33,6 @@ src/main/java/com/lcsalvess/bankingsystem
 │   ├── filter/         # JWT authentication filter
 │   └── handler/        # JSON authentication entry point (401) and access-denied handler (403)
 ├── serialization/      # Custom JSON serialization
-├── util/               # Normalization, CPF masking, time-zone, and pagination utilities
 ├── service/            # Business rules and application logic
 │   ├── audit/          # Audit recording (recording), audit queries and their snapshots (query), and shared query types (contract, policy)
 │   ├── account/        # Account operations, row locking, and account number generation
@@ -45,6 +44,7 @@ src/main/java/com/lcsalvess/bankingsystem
 │   │   ├── idempotency/           # Idempotency handling, cleanup, and startup recovery
 │   │   └── yield/                 # Daily yield processing and startup recovery
 │   └── user/           # User operations
+├── util/               # Normalization, CPF masking, time-zone, and pagination utilities
 └── validation/             # Custom Bean Validation constraints and validators
     ├── accountnumber/      # Account number and check digit validation
     ├── cpf/                # CPF validation

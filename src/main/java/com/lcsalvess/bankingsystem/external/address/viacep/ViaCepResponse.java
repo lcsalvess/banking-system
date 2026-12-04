@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.integration.address.viacep;
+package com.lcsalvess.bankingsystem.external.address.viacep;
 
 /**
  * Represents the address data returned by the ViaCEP API.

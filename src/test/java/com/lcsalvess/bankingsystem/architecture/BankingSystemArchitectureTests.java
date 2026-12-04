@@ -1,6 +1,7 @@
 package com.lcsalvess.bankingsystem.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.lcsalvess.bankingsystem.BankingSystemApplication;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -38,4 +39,16 @@ public class BankingSystemArchitectureTests {
           .that().resideInAPackage("..repository..")
           .should().dependOnClassesThat()
           .resideInAPackage("..service..");
+
+  @ArchTest
+  public static final ArchRule ENTITIES_MUST_NOT_DEPEND_ON_APPLICATION_LAYERS =
+      noClasses()
+          .that().resideInAPackage("..entity..")
+          .should().dependOnClassesThat()
+          .resideInAnyPackage(
+              "..controller..",
+              "..service..",
+              "..repository..",
+              "..dto.."
+          );
 }

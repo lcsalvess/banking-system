@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.unit.security.handler;
+package com.lcsalvess.bankingsystem.unit.web.security.handler;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.lcsalvess.bankingsystem.dto.response.exception.ApiErrorResponse;
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
-import com.lcsalvess.bankingsystem.security.handler.RestAuthenticationEntryPoint;
+import com.lcsalvess.bankingsystem.web.security.handler.RestAuthenticationEntryPoint;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;

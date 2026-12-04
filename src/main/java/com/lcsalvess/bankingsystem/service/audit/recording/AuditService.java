@@ -1,5 +1,6 @@
 package com.lcsalvess.bankingsystem.service.audit.recording;
 
+import com.lcsalvess.bankingsystem.context.correlation.CorrelationIdContext;
 import com.lcsalvess.bankingsystem.entity.audit.AuditActorType;
 import com.lcsalvess.bankingsystem.entity.audit.AuditEntityType;
 import com.lcsalvess.bankingsystem.entity.audit.AuditEvent;
@@ -8,11 +9,9 @@ import com.lcsalvess.bankingsystem.entity.audit.AuditOutcome;
 import com.lcsalvess.bankingsystem.entity.user.User;
 import com.lcsalvess.bankingsystem.repository.audit.AuditEventRepository;
 import com.lcsalvess.bankingsystem.service.security.CurrentUserService;
-import com.lcsalvess.bankingsystem.web.filter.CorrelationIdFilter;
 import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
-import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,9 +43,9 @@ public class AuditService {
    * the entire operation: a committed operation can never exist without
    * its corresponding audit record.
    *
-   * @param eventType the type of the audited event
+   * @param eventType  the type of the audited event
    * @param entityType the type of the affected entity
-   * @param entityId the identifier of the affected entity
+   * @param entityId   the identifier of the affected entity
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void recordSuccess(
@@ -64,11 +63,11 @@ public class AuditService {
    * The reason must match {@code ck_audit_events_reason}: uppercase letters,
    * digits, and underscores, with a maximum length of 60 characters.
    *
-   * @param eventType the type of the audited event
+   * @param eventType  the type of the audited event
    * @param entityType the type of the affected entity
-   * @param entityId the identifier of the affected entity
-   * @param reason the reason code describing the change, or {@code null}
-   *               when no additional reason is required
+   * @param entityId   the identifier of the affected entity
+   * @param reason     the reason code describing the change, or {@code null}
+   *                   when no additional reason is required
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void recordSuccess(
@@ -107,9 +106,9 @@ public class AuditService {
    * Consulting the current user in this context would record the event as
    * ANONYMOUS.
    *
-   * @param eventType the type of the audited event
+   * @param eventType  the type of the audited event
    * @param entityType the type of the affected entity
-   * @param entityId the identifier of the affected entity
+   * @param entityId   the identifier of the affected entity
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void recordSystemSuccess(
@@ -172,17 +171,6 @@ public class AuditService {
   }
 
   private UUID currentCorrelationId() {
-    String correlationId =
-        MDC.get(CorrelationIdFilter.CORRELATION_ID_MDC_KEY);
-
-    if (correlationId == null) {
-      return null;
-    }
-
-    try {
-      return UUID.fromString(correlationId);
-    } catch (IllegalArgumentException exception) {
-      return null;
-    }
+    return CorrelationIdContext.current();
   }
 }

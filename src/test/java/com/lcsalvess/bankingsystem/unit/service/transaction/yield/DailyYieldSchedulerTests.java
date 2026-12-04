@@ -1,9 +1,8 @@
 package com.lcsalvess.bankingsystem.unit.service.transaction.yield;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -18,6 +17,7 @@ import static org.mockito.Mockito.when;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.lcsalvess.bankingsystem.context.correlation.CorrelationIdContext;
 import com.lcsalvess.bankingsystem.entity.account.AccountStatus;
 import com.lcsalvess.bankingsystem.entity.account.SavingsAccount;
 import com.lcsalvess.bankingsystem.entity.audit.AuditOutcome;
@@ -27,7 +27,6 @@ import com.lcsalvess.bankingsystem.service.transaction.yield.DailyYieldProcessin
 import com.lcsalvess.bankingsystem.service.transaction.yield.DailyYieldRunStatus;
 import com.lcsalvess.bankingsystem.service.transaction.yield.DailyYieldScheduler;
 import com.lcsalvess.bankingsystem.service.transaction.yield.DailyYieldService;
-import com.lcsalvess.bankingsystem.web.filter.CorrelationIdFilter;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -35,6 +34,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -44,7 +44,6 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -84,6 +83,11 @@ class DailyYieldSchedulerTests {
         auditTrailRecorder,
         CLOCK
     );
+  }
+
+  @AfterEach
+  void tearDown() {
+    CorrelationIdContext.clear();
   }
 
   @Nested
@@ -541,10 +545,13 @@ class DailyYieldSchedulerTests {
 
       givenAccounts(account);
 
-      AtomicReference<String> processingCorrelationId =
+      UUID previousCorrelationId = UUID.randomUUID();
+      CorrelationIdContext.set(previousCorrelationId);
+
+      AtomicReference<UUID> processingCorrelationId =
           new AtomicReference<>();
 
-      AtomicReference<String> runAuditCorrelationId =
+      AtomicReference<UUID> runAuditCorrelationId =
           new AtomicReference<>();
 
       when(dailyYieldService.processDailyYieldForDate(
@@ -553,7 +560,7 @@ class DailyYieldSchedulerTests {
           TODAY
       )).thenAnswer(invocation -> {
         processingCorrelationId.set(
-            MDC.get(CorrelationIdFilter.CORRELATION_ID_MDC_KEY)
+            CorrelationIdContext.current()
         );
 
         return DailyYieldProcessingResult.APPLIED;
@@ -561,7 +568,7 @@ class DailyYieldSchedulerTests {
 
       doAnswer(invocation -> {
         runAuditCorrelationId.set(
-            MDC.get(CorrelationIdFilter.CORRELATION_ID_MDC_KEY)
+            CorrelationIdContext.current()
         );
 
         return null;
@@ -573,16 +580,17 @@ class DailyYieldSchedulerTests {
 
       scheduler.processDailyYields();
 
-      String correlationId = processingCorrelationId.get();
+      UUID correlationId = processingCorrelationId.get();
 
       assertNotNull(
           correlationId,
           "The scheduler should set a correlation ID before processing yields."
       );
 
-      assertDoesNotThrow(
-          () -> UUID.fromString(correlationId),
-          "The correlation ID should be a valid UUID."
+      assertNotEquals(
+          previousCorrelationId,
+          correlationId,
+          "The scheduler should generate its own correlation ID."
       );
 
       assertEquals(
@@ -591,9 +599,10 @@ class DailyYieldSchedulerTests {
           "The run audit event should use the same correlation ID."
       );
 
-      assertNull(
-          MDC.get(CorrelationIdFilter.CORRELATION_ID_MDC_KEY),
-          "The scheduler should clear the correlation ID after processing."
+      assertEquals(
+          previousCorrelationId,
+          CorrelationIdContext.current(),
+          "The scheduler should restore the previous correlation ID."
       );
     }
   }

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.lcsalvess.bankingsystem.context.correlation.CorrelationIdContext;
 import com.lcsalvess.bankingsystem.entity.audit.AuditActorType;
 import com.lcsalvess.bankingsystem.entity.audit.AuditEntityType;
 import com.lcsalvess.bankingsystem.entity.audit.AuditEvent;
@@ -14,7 +15,6 @@ import com.lcsalvess.bankingsystem.repository.audit.AuditEventRepository;
 import com.lcsalvess.bankingsystem.service.audit.recording.AuditService;
 import com.lcsalvess.bankingsystem.service.audit.recording.DetachedAuditRecord;
 import com.lcsalvess.bankingsystem.service.security.CurrentUserService;
-import com.lcsalvess.bankingsystem.web.filter.CorrelationIdFilter;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Clock;
@@ -29,7 +29,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.slf4j.MDC;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("AuditService.recordDetached")
@@ -52,7 +51,8 @@ class AuditServiceRecordDetachedTests {
 
   @BeforeEach
   void setUp() {
-    MDC.clear();
+    CorrelationIdContext.clear();
+
     auditService = new AuditService(
         auditEventRepository,
         currentUserService,
@@ -62,7 +62,7 @@ class AuditServiceRecordDetachedTests {
 
   @AfterEach
   void tearDown() {
-    MDC.clear();
+    CorrelationIdContext.clear();
   }
 
   private static InetAddress ipv4Address() {
@@ -142,14 +142,11 @@ class AuditServiceRecordDetachedTests {
   }
 
   @Test
-  @DisplayName("Should prefer the correlation id of the record over the MDC")
+  @DisplayName("Should prefer the correlation ID of the record over the current context")
   void shouldPreferRecordCorrelationId() {
     UUID fromRecord = UUID.randomUUID();
 
-    MDC.put(
-        CorrelationIdFilter.CORRELATION_ID_MDC_KEY,
-        UUID.randomUUID().toString()
-    );
+    CorrelationIdContext.set(UUID.randomUUID());
 
     auditService.recordDetached(record(fromRecord));
 
@@ -157,18 +154,15 @@ class AuditServiceRecordDetachedTests {
   }
 
   @Test
-  @DisplayName("Should fall back to the correlation id in the MDC")
-  void shouldFallBackToMdc() {
-    UUID fromMdc = UUID.randomUUID();
+  @DisplayName("Should fall back to the current correlation context")
+  void shouldFallBackToCorrelationContext() {
+    UUID fromContext = UUID.randomUUID();
 
-    MDC.put(
-        CorrelationIdFilter.CORRELATION_ID_MDC_KEY,
-        fromMdc.toString()
-    );
+    CorrelationIdContext.set(fromContext);
 
     auditService.recordDetached(record(null));
 
-    assertEquals(fromMdc, saved().getCorrelationId());
+    assertEquals(fromContext, saved().getCorrelationId());
   }
 
   @Test

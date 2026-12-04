@@ -1,6 +1,7 @@
 package com.lcsalvess.bankingsystem.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.lcsalvess.bankingsystem.BankingSystemApplication;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -50,4 +51,11 @@ public class BankingSystemArchitectureTests {
               "..repository..",
               "..dto.."
           );
+
+  @ArchTest
+  public static final ArchRule PACKAGES_MUST_BE_FREE_OF_CYCLES =
+      slices()
+          .matching("com.lcsalvess.bankingsystem.(*)..")
+          .should()
+          .beFreeOfCycles();
 }

@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.integration.address.config;
+package com.lcsalvess.bankingsystem.external.address.config;
 
 import java.net.http.HttpClient;
 import java.time.Duration;

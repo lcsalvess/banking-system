@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.integration.address.brasilapi;
+package com.lcsalvess.bankingsystem.external.address.brasilapi;
 
 /**
  * Represents the address information returned by BrasilAPI for a postal code lookup.

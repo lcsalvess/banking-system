@@ -1,6 +1,6 @@
-package com.lcsalvess.bankingsystem.integration.address.dto;
+package com.lcsalvess.bankingsystem.external.address.dto;
 
-import com.lcsalvess.bankingsystem.integration.address.validation.ValidState;
+import com.lcsalvess.bankingsystem.external.address.validation.ValidState;
 import com.lcsalvess.bankingsystem.validation.ValidationMessages;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;

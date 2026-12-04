@@ -23,7 +23,7 @@ import com.lcsalvess.bankingsystem.exception.security.RateLimitOperation;
 import com.lcsalvess.bankingsystem.exception.security.RateLimitScope;
 import com.lcsalvess.bankingsystem.exception.user.InvalidCurrentPasswordException;
 import com.lcsalvess.bankingsystem.exception.user.PasswordUnchangedException;
-import com.lcsalvess.bankingsystem.integration.address.exception.AddressProviderUnavailableException;
+import com.lcsalvess.bankingsystem.external.address.exception.AddressProviderUnavailableException;
 import com.lcsalvess.bankingsystem.unit.config.WebMvcTestSecurityConfig;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;

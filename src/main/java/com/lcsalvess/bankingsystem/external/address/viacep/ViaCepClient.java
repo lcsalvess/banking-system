@@ -1,11 +1,11 @@
-package com.lcsalvess.bankingsystem.integration.address.viacep;
+package com.lcsalvess.bankingsystem.external.address.viacep;
 
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
-import com.lcsalvess.bankingsystem.integration.address.AddressProvider;
-import com.lcsalvess.bankingsystem.integration.address.dto.AddressLookupResponse;
-import com.lcsalvess.bankingsystem.integration.address.exception.AddressProviderUnavailableException;
-import com.lcsalvess.bankingsystem.integration.address.exception.PostalCodeNotFoundException;
-import com.lcsalvess.bankingsystem.integration.address.validation.AddressLookupResponseValidator;
+import com.lcsalvess.bankingsystem.external.address.AddressProvider;
+import com.lcsalvess.bankingsystem.external.address.dto.AddressLookupResponse;
+import com.lcsalvess.bankingsystem.external.address.exception.AddressProviderUnavailableException;
+import com.lcsalvess.bankingsystem.external.address.exception.PostalCodeNotFoundException;
+import com.lcsalvess.bankingsystem.external.address.validation.AddressLookupResponseValidator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.client.JdkClientHttpRequestFactory;

@@ -1,6 +1,6 @@
-package com.lcsalvess.bankingsystem.integration.address;
+package com.lcsalvess.bankingsystem.external.address;
 
-import com.lcsalvess.bankingsystem.integration.address.dto.AddressLookupResponse;
+import com.lcsalvess.bankingsystem.external.address.dto.AddressLookupResponse;
 
 /**
  * Defines the contract for external address lookup providers.

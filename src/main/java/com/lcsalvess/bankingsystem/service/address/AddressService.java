@@ -3,8 +3,8 @@ package com.lcsalvess.bankingsystem.service.address;
 import com.lcsalvess.bankingsystem.dto.request.address.AddressRequestDto;
 import com.lcsalvess.bankingsystem.entity.address.Address;
 import com.lcsalvess.bankingsystem.entity.address.State;
-import com.lcsalvess.bankingsystem.integration.address.AddressLookupService;
-import com.lcsalvess.bankingsystem.integration.address.dto.AddressLookupResponse;
+import com.lcsalvess.bankingsystem.external.address.AddressLookupService;
+import com.lcsalvess.bankingsystem.external.address.dto.AddressLookupResponse;
 import org.springframework.stereotype.Service;
 
 /**

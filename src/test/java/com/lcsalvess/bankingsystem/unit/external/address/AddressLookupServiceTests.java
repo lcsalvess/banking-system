@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.unit.address;
+package com.lcsalvess.bankingsystem.unit.external.address;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -8,11 +8,11 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
-import com.lcsalvess.bankingsystem.integration.address.AddressLookupService;
-import com.lcsalvess.bankingsystem.integration.address.AddressProvider;
-import com.lcsalvess.bankingsystem.integration.address.dto.AddressLookupResponse;
-import com.lcsalvess.bankingsystem.integration.address.exception.AddressProviderUnavailableException;
-import com.lcsalvess.bankingsystem.integration.address.exception.PostalCodeNotFoundException;
+import com.lcsalvess.bankingsystem.external.address.AddressLookupService;
+import com.lcsalvess.bankingsystem.external.address.AddressProvider;
+import com.lcsalvess.bankingsystem.external.address.dto.AddressLookupResponse;
+import com.lcsalvess.bankingsystem.external.address.exception.AddressProviderUnavailableException;
+import com.lcsalvess.bankingsystem.external.address.exception.PostalCodeNotFoundException;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;

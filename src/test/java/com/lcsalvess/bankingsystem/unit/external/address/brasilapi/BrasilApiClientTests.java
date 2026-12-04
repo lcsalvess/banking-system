@@ -1,4 +1,4 @@
-package com.lcsalvess.bankingsystem.unit.address.brasilapi;
+package com.lcsalvess.bankingsystem.unit.external.address.brasilapi;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -7,12 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
-import com.lcsalvess.bankingsystem.integration.address.brasilapi.BrasilApiClient;
-import com.lcsalvess.bankingsystem.integration.address.dto.AddressLookupResponse;
-import com.lcsalvess.bankingsystem.integration.address.exception.AddressProviderUnavailableException;
-import com.lcsalvess.bankingsystem.integration.address.exception.PostalCodeNotFoundException;
-import com.lcsalvess.bankingsystem.integration.address.validation.AddressLookupResponseValidator;
-import com.lcsalvess.bankingsystem.unit.address.FakeAddressServer;
+import com.lcsalvess.bankingsystem.external.address.brasilapi.BrasilApiClient;
+import com.lcsalvess.bankingsystem.external.address.dto.AddressLookupResponse;
+import com.lcsalvess.bankingsystem.external.address.exception.AddressProviderUnavailableException;
+import com.lcsalvess.bankingsystem.external.address.exception.PostalCodeNotFoundException;
+import com.lcsalvess.bankingsystem.external.address.validation.AddressLookupResponseValidator;
+import com.lcsalvess.bankingsystem.unit.external.address.FakeAddressServer;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;

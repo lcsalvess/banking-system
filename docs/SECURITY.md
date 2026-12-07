@@ -149,20 +149,20 @@ How it behaves:
 - **Why the lock includes the IP.** A lock keyed only by username lets anyone who knows a username (for example `admin`) lock that user out indefinitely. Keyed by username and IP, a wrong-password attacker only locks their own address, and the legitimate user can still sign in from another one. The higher per-username limit still stops distributed guessing. An attacker with many addresses can reach it and lock a username for 15 minutes, which is the accepted cost; the `username` rejection metric makes this visible.
 - **Client IP.** The limiter uses `request.getRemoteAddr()`. Behind a reverse proxy or load balancer, every client appears with the proxy's address and they all share one IP bucket (20 requests per minute in total). To use the original address, set `PROXY_IP_HEADER` (for example `X-Forwarded-For`) and `TRUSTED_PROXIES` (a regular expression with the proxy IPs). The header is only honored for requests coming from a trusted proxy; without `TRUSTED_PROXIES` it is ignored. Never trust the header without restricting the proxies, or any client can forge its address.
 - **IPv6.** Each address is limited individually, so a client holding a whole IPv6 prefix can rotate addresses. The per-username limit still applies. The limiter checks an allowed-character pattern rather than fully parsing an IP address: blank values use the `unknown` bucket, while strings containing disallowed characters share the `invalid` bucket.
-- **Memory and eviction.** State is kept in Caffeine caches limited to `banking.security.login.maximum-tracked-keys` entries (100000 by default). When a cache is full, Caffeine may evict entries, which ends a lock earlier than expected. This needs a flood of distinct usernames or addresses; size the limit accordingly and rate-limit at the edge when the API is exposed to the internet.
+- **Memory and eviction.** State is kept in Caffeine caches limited to `core.security.login.maximum-tracked-keys` entries (100000 by default). When a cache is full, Caffeine may evict entries, which ends a lock earlier than expected. This needs a flood of distinct usernames or addresses; size the limit accordingly and rate-limit at the edge when the API is exposed to the internet.
 - **Local state.** The state is not shared between application instances and is cleared when the application restarts.
 
 ### Configuration
 
 | Property                                                    | Default  | Description                                                                              |
 |-------------------------------------------------------------|----------|------------------------------------------------------------------------------------------|
-| `banking.security.login.ip-capacity`                        | `20`     | Capacity of the IP bucket                                                                |
-| `banking.security.login.ip-refill-period`                   | `1m`     | Period in which the IP bucket is fully refilled                                          |
-| `banking.security.login.max-failed-attempts`                | `5`      | Attempts per username and IP before the lock                                             |
-| `banking.security.login.max-failed-attempts-per-username`   | `50`     | Attempts per username, all IPs, before the lock (must be at least `max-failed-attempts`) |
-| `banking.security.login.failure-window`                     | `15m`    | Window in which attempts are added up                                                    |
-| `banking.security.login.lock-duration`                      | `15m`    | Duration of a lock                                                                       |
-| `banking.security.login.maximum-tracked-keys`               | `100000` | Maximum entries kept per cache                                                           |
+| `core.security.login.ip-capacity`                           | `20`     | Capacity of the IP bucket                                                                |
+| `core.security.login.ip-refill-period`                      | `1m`     | Period in which the IP bucket is fully refilled                                          |
+| `core.security.login.max-failed-attempts`                   | `5`      | Attempts per username and IP before the lock                                             |
+| `core.security.login.max-failed-attempts-per-username`      | `50`     | Attempts per username, all IPs, before the lock (must be at least `max-failed-attempts`) |
+| `core.security.login.failure-window`                        | `15m`    | Window in which attempts are added up                                                    |
+| `core.security.login.lock-duration`                         | `15m`    | Duration of a lock                                                                       |
+| `core.security.login.maximum-tracked-keys`                  | `100000` | Maximum entries kept per cache                                                           |
 
 Invalid values stop the application at startup.
 

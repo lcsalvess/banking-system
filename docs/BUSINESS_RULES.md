@@ -33,7 +33,7 @@
 - Each deposit, withdrawal, and transfer request must include an `Idempotency-Key` header containing a UUID. The key is scoped to the authenticated user.
 - Reusing the same key with the same operation and request data returns the original transaction result without applying the financial operation again. Reusing a key with a different operation or request payload returns `409 Conflict`.
 - The idempotency reservation, financial operation, and stored transaction reference participate in the same database transaction. If the operation rolls back, the reservation rolls back too, allowing a retry.
-- Idempotency records older than the configured retention period are deleted by a scheduled job. The default retention is 7 days (`banking.idempotency.retention-days`), and the cleanup runs daily at 03:30 in `America/Sao_Paulo`. After a record is deleted, reusing its key can execute a new operation.
+- Idempotency records older than the configured retention period are deleted by a scheduled job. The default retention is 7 days (`core.transaction.idempotency.retention-days`), and the cleanup runs daily at 03:30 in `America/Sao_Paulo`. After a record is deleted, reusing its key can execute a new operation.
 - Amounts accept at most 13 integer digits and 2 decimal places. An account balance cannot exceed `9999999999999.99` (also enforced by the `ck_accounts_balance_max` constraint); a deposit or transfer that would exceed it is rejected with `409 Conflict`. A yield that would exceed it is skipped for that day (see [Savings Yield](#savings-yield)). The database also enforces the maximum transaction amount through `ck_transactions_amount_max`.
 - Withdrawals and transfers require sufficient balance.
 - A transfer requires distinct and active source and destination accounts, and records one `TRANSFER_SENT` and one `TRANSFER_RECEIVED` transaction. Both share the same `transferCode` (UUID), which is returned only for transfer transactions. The database requires a non-null `transfer_code` for both transfer transaction types and rejects it for other transaction types through `ck_transactions_transfer_code`. The partial unique index `uk_transactions_transfer_code_type` prevents duplicate transactions of the same direction for a given transfer code.
@@ -49,7 +49,7 @@
 ## Savings Yield
 
 - Yield is credited automatically by a scheduled job (`DailyYieldScheduler`). It cannot be applied manually through the API.
-- The job runs every day at 00:05 (`America/Sao_Paulo`). The schedule can be changed through `banking.yield.cron` (see [Configuration](DEVELOPMENT.md#configuration)).
+- The job runs every day at 00:05 (`America/Sao_Paulo`). The schedule can be changed through `core.transaction.yield.cron` (see [Configuration](DEVELOPMENT.md#configuration)).
 - The daily rate is equivalent to 0.5% per month compounded over 30 days, `(1 + 0.005)^(1/30) - 1`, about 0.0166% per day. It is stored as the decimal constant `0.000166265204228477063643`, so the credited value does not depend on floating-point arithmetic. The yield is the rate applied to the balance at the start of the reference date, rounded to 2 decimal places (`HALF_UP`).
 - The balance is rebuilt from the transaction history as it stood at 00:00 of the reference date, not read from the current balance. A deposit made on the same day does not earn yield that day, and each day of a catch-up is calculated on its own historical balance, so previous yields compound.
 - Every yield transaction carries a `yield_date`, the date it refers to. An account becomes eligible on the day after its creation or after its last yield date.
@@ -65,7 +65,7 @@
 
 - A scheduled job compares account balances with the `balance_after` snapshot of the latest transaction and logs any mismatches, including the first transaction where the balance chain diverges when it can be identified.
 - Reconciliation is diagnostic only: it does not modify account balances or transaction history automatically.
-- The job runs daily at 03:00 by default in `America/Sao_Paulo`; its schedule can be configured with `banking.reconciliation.cron`.
+- The job runs daily at 03:00 by default in `America/Sao_Paulo`; its schedule can be configured with `core.transaction.reconciliation.cron`.
 - The diagnostic check also runs asynchronously after application startup, except in the `test` profile. Startup execution makes up to three total attempts if an execution error occurs; persistent errors are logged, and the next scheduled run may try again.
 
 ## Users

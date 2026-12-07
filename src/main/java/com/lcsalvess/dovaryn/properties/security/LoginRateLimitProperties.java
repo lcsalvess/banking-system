@@ -15,7 +15,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param lockDuration                 duration of the lockout
  * @param maximumTrackedKeys           maximum number of keys retained in memory by each cache
  */
-@ConfigurationProperties(prefix = "banking.security.login")
+@ConfigurationProperties(prefix = "core.security.login")
 public record LoginRateLimitProperties(
     int ipCapacity,
     Duration ipRefillPeriod,

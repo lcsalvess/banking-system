@@ -69,7 +69,7 @@ public class AuditEventQuerySnapshotCleanupJob {
    * the ON DELETE CASCADE foreign key.
    */
   @Scheduled(
-      cron = "${banking.audit.snapshot.cleanup-cron:0 */5 * * * *}",
+      cron = "${core.audit.snapshot.cleanup-cron:0 */5 * * * *}",
       zone = "America/Sao_Paulo"
   )
   @Transactional

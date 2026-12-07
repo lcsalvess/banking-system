@@ -168,17 +168,17 @@ Store the generated value in the environment-specific secret configuration.
 
 ### 4. Additional configuration
 
-The daily yield job runs at 00:05 by default, using the cron expression `0 5 0 * * *`. To change the schedule, configure `banking.yield.cron` with a Spring cron expression.
+The daily yield job runs at 00:05 by default, using the cron expression `0 5 0 * * *`. To change the schedule, configure `core.transaction.yield.cron` with a Spring cron expression.
 
 The job uses the `America/Sao_Paulo` time zone.
 
-The transaction idempotency cleanup runs daily at 03:30 by default, using the Spring cron expression configured by `banking.idempotency.cleanup-cron`. Its time zone is `America/Sao_Paulo`.
+The transaction idempotency cleanup runs daily at 03:30 by default, using the Spring cron expression configured by `core.transaction.idempotency.cleanup-cron`. Its time zone is `America/Sao_Paulo`.
 
-The retention period is configured by `banking.idempotency.retention-days` and defaults to 7 days. Expired records are also cleaned up asynchronously after application startup, so cleanup missed while the application was offline does not have to wait until the next scheduled run.
+The retention period is configured by `core.transaction.idempotency.retention-days` and defaults to 7 days. Expired records are also cleaned up asynchronously after application startup, so cleanup missed while the application was offline does not have to wait until the next scheduled run.
 
-Balance reconciliation runs daily at 03:00 by default, using the Spring cron expression configured by `banking.reconciliation.cron`. Its time zone is `America/Sao_Paulo`. The job checks account balances against the latest transaction snapshots and detects breaks in the historical balance chain. It is diagnostic only and does not modify balances or transaction history. It also runs asynchronously after application startup, except in the `test` profile.
+Balance reconciliation runs daily at 03:00 by default, using the Spring cron expression configured by `core.transaction.reconciliation.cron`. Its time zone is `America/Sao_Paulo`. The job checks account balances against the latest transaction snapshots and detects breaks in the historical balance chain. It is diagnostic only and does not modify balances or transaction history. It also runs asynchronously after application startup, except in the `test` profile.
 
-Expired audit query snapshots are deleted every 5 minutes by default, using the Spring cron expression configured by `banking.audit.snapshot.cleanup-cron`. Its time zone is `America/Sao_Paulo`. A snapshot expires 15 minutes after its creation, and queries ignore expired snapshots even before the cleanup removes them. The `test` profile disables the schedule (`-`).
+Expired audit query snapshots are deleted every 5 minutes by default, using the Spring cron expression configured by `core.audit.snapshot.cleanup-cron`. Its time zone is `America/Sao_Paulo`. A snapshot expires 15 minutes after its creation, and queries ignore expired snapshots even before the cleanup removes them. The `test` profile disables the schedule (`-`).
 
 The base URLs for the address lookup providers are defined in `application.properties`:
 

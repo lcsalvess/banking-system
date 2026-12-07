@@ -108,7 +108,7 @@ class RuntimePrivilegesEndToEndTests {
     registry.add("jwt.secret", () -> JWT_SECRET);
     registry.add("app.admin.bootstrap.required", () -> "false");
     registry.add(
-        "banking.audit.pseudonymization.key",
+        "core.audit.pseudonymization.key",
         () -> System.getenv("AUDIT_PSEUDONYMIZATION_KEY_TEST")
     );
   }

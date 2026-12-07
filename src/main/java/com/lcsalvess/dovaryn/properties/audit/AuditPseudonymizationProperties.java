@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * @param key the Base64-encoded secret key used for HMAC generation
  */
-@ConfigurationProperties(prefix = "banking.audit.pseudonymization")
+@ConfigurationProperties(prefix = "core.audit.pseudonymization")
 public record AuditPseudonymizationProperties(
     String key
 ) {

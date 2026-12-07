@@ -115,7 +115,7 @@ class AuditEventQuerySnapshotCleanupJobTests {
         .getAnnotation(Scheduled.class);
 
     assertEquals(
-        "${banking.audit.snapshot.cleanup-cron:0 */5 * * * *}",
+        "${core.audit.snapshot.cleanup-cron:0 */5 * * * *}",
         scheduled.cron()
     );
 

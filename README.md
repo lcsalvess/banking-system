@@ -173,7 +173,7 @@ The [Development Guide](docs/DEVELOPMENT.md) explains how to configure environme
    cd banking-system
    ```
 
-2. Create the `banking_system` and `banking_system_test` databases, then provision the PostgreSQL roles and schema permissions using [`scripts/db/bootstrap-roles.sql`](scripts/db/bootstrap-roles.sql) against the `banking_system` database as a PostgreSQL administrator.
+2. Create the `dovaryn_local` and `dovaryn_test` databases, then provision the PostgreSQL roles and schema permissions using [`scripts/db/bootstrap-roles.sql`](scripts/db/bootstrap-roles.sql) against the `dovaryn_local` database as a PostgreSQL administrator.
 
    Configure the following environment variables for the `local` profile:
 

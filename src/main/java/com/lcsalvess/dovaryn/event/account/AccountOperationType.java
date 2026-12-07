@@ -1,0 +1,9 @@
+package com.lcsalvess.dovaryn.event.account;
+
+/**
+ * Defines the types of account lifecycle operations that can be recorded.
+ */
+public enum AccountOperationType {
+  CREATED,
+  CANCELLED
+}

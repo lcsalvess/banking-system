@@ -1,0 +1,24 @@
+package com.lcsalvess.dovaryn;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
+import org.springframework.scheduling.annotation.EnableScheduling;
+
+/**
+ * Main entry point for the Dovaryn application.
+ */
+@ConfigurationPropertiesScan
+@EnableScheduling
+@SpringBootApplication
+public class DovarynApplication {
+
+  /**
+   * Starts the Dovaryn application.
+   *
+   * @param args command-line arguments passed to the application
+   */
+  public static void main(String[] args) {
+    SpringApplication.run(DovarynApplication.class, args);
+  }
+}

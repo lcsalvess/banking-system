@@ -1,9 +1,12 @@
 package com.lcsalvess.bankingsystem.external.address;
 
+import com.lcsalvess.bankingsystem.entity.address.State;
 import com.lcsalvess.bankingsystem.exception.address.AddressProviderUnavailableException;
 import com.lcsalvess.bankingsystem.exception.address.PostalCodeNotFoundException;
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
 import com.lcsalvess.bankingsystem.external.address.dto.AddressLookupResponse;
+import com.lcsalvess.bankingsystem.service.address.AddressData;
+import com.lcsalvess.bankingsystem.service.address.AddressLookupPort;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.util.List;
@@ -12,25 +15,25 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 
 /**
- * Coordinates address lookups across configured providers and records lookup metrics.
+ * Adapts external address providers to the application's address lookup port.
  *
- * <p>Falls back to subsequent providers when an earlier provider is unavailable
- * or cannot find the requested postal code.
+ * <p>Coordinates provider fallback, records lookup metrics, and maps validated
+ * provider responses to the application's address data representation.
  */
-@Service
-public class AddressLookupService {
+@Component
+public class AddressLookupAdapter implements AddressLookupPort {
 
   private static final Logger log =
-      LoggerFactory.getLogger(AddressLookupService.class);
+      LoggerFactory.getLogger(AddressLookupAdapter.class);
 
   private final List<AddressProvider> providers;
   private final Timer addressLookupTimer;
   private final Map<AddressProvider, Timer> providerTimers;
 
-  public AddressLookupService(
+  public AddressLookupAdapter(
       List<AddressProvider> providers,
       MeterRegistry meterRegistry
   ) {
@@ -51,19 +54,20 @@ public class AddressLookupService {
   }
 
   /**
-   * Retrieves address information using the configured providers.
+   * Retrieves normalized address information using the configured providers.
    *
    * <p>Returns the first successful response. If all providers fail or cannot
    * find the postal code, the corresponding exception is propagated.
    *
    * @param postalCode postal code used to search for address information
-   * @return address information retrieved from a provider
+   * @return normalized address information retrieved from a provider
    * @throws AddressProviderUnavailableException if no available provider can complete the lookup
-   * @throws PostalCodeNotFoundException if no provider finds the requested postal code
+   * @throws PostalCodeNotFoundException         if no provider finds the requested postal code
    */
-  public AddressLookupResponse findByPostalCode(String postalCode) {
+  @Override
+  public AddressData findByPostalCode(String postalCode) {
     return addressLookupTimer.record(
-        () -> findAddress(postalCode)
+        () -> toAddressData(findAddress(postalCode))
     );
   }
 
@@ -103,6 +107,16 @@ public class AddressLookupService {
 
     throw new PostalCodeNotFoundException(
         ApiErrorMessages.POSTAL_CODE_NOT_FOUND
+    );
+  }
+
+  private AddressData toAddressData(AddressLookupResponse response) {
+    return new AddressData(
+        response.streetName(),
+        response.neighborhood(),
+        response.city(),
+        State.valueOf(response.state()),
+        response.postalCode()
     );
   }
 }

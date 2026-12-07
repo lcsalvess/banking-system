@@ -65,4 +65,11 @@ public class BankingSystemArchitectureTests {
           .that().resideInAPackage("..service..")
           .should().dependOnClassesThat()
           .resideInAPackage("..web..");
+
+  @ArchTest
+  public static final ArchRule SERVICES_MUST_NOT_DEPEND_ON_EXTERNAL_INTEGRATIONS =
+      noClasses()
+          .that().resideInAPackage("..service..")
+          .should().dependOnClassesThat()
+          .resideInAPackage("..external..");
 }

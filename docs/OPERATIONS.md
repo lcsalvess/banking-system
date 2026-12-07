@@ -51,7 +51,7 @@ Operations are logged through Spring application events:
 - Audit trail writes for security and HTTP events are best-effort. A failed write is logged at `ERROR` with the event type and outcome, and counted in `audit.detached.write.failures`. While the 5-second pause after a database availability failure is active, skipped events are counted and logged at `DEBUG` only (see [Audit of Security Events](SECURITY.md#audit-of-security-events)).
 - The audit query snapshot cleanup logs the number of deleted snapshots at `INFO` when it removes any, and at `DEBUG` otherwise.
 - The global exception handler logs business errors, authentication and authorization failures, data integrity violations, address provider failures, and unexpected errors.
-- The application log level is controlled by `logging.level.com.lcsalvess.bankingsystem` (`INFO` by default). SQL logging is disabled.
+- The application log level is controlled by `logging.level.com.lcsalvess.dovaryn` (`INFO` by default). SQL logging is disabled.
 
 ### Correlation ID
 

@@ -5,7 +5,7 @@ The application follows a modular layered architecture, separating responsibilit
 ## Package Structure
 
 ```text
-src/main/java/com/lcsalvess/bankingsystem
+src/main/java/com/lcsalvess/dovaryn
 ├── bootstrap/          # Application startup and initial administrator creation
 ├── config/             # Spring configuration and bean declarations
 ├── context/            # Shared execution context

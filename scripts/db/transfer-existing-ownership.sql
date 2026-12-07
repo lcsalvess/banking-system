@@ -4,13 +4,13 @@
 --
 -- Preconditions:
 -- - V19 is successfully applied.
--- - The banking_migrator role exists.
--- - banking_migrator has CREATE on schema public.
+-- - The dovaryn_migrator role exists.
+-- - dovaryn_migrator has CREATE on schema public.
 --
 -- This script can run before V20 or after later migrations.
 -- Objects introduced by later migrations are transferred only when they exist.
 --
--- It is idempotent: objects already owned by banking_migrator remain owned
+-- It is idempotent: objects already owned by dovaryn_migrator remain owned
 -- by that role.
 --
 -- Do not run this script against dovaryn_test,
@@ -31,20 +31,22 @@ $$
                 current_database();
         END IF;
 
-        IF NOT EXISTS (SELECT 1
-                       FROM pg_roles
-                       WHERE rolname = 'banking_migrator') THEN
+        IF NOT EXISTS (
+            SELECT 1
+            FROM pg_roles
+            WHERE rolname = 'dovaryn_migrator'
+        ) THEN
             RAISE EXCEPTION
-                'Role banking_migrator does not exist; run scripts/db/bootstrap-roles.sql first';
+                'Role dovaryn_migrator does not exist; run scripts/db/bootstrap-roles.sql first';
         END IF;
 
         IF NOT has_schema_privilege(
-                'banking_migrator',
+                'dovaryn_migrator',
                 'public',
                 'CREATE'
                ) THEN
             RAISE EXCEPTION
-                'banking_migrator lacks CREATE on schema public; run scripts/db/bootstrap-roles.sql first';
+                'dovaryn_migrator lacks CREATE on schema public; run scripts/db/bootstrap-roles.sql first';
         END IF;
 
         IF to_regclass('public.flyway_schema_history') IS NULL THEN
@@ -52,10 +54,12 @@ $$
                 'flyway_schema_history was not found; this script requires an existing database migrated through at least V19';
         END IF;
 
-        IF NOT EXISTS (SELECT 1
-                       FROM public.flyway_schema_history
-                       WHERE version = '19'
-                         AND success) THEN
+        IF NOT EXISTS (
+            SELECT 1
+            FROM public.flyway_schema_history
+            WHERE version = '19'
+              AND success
+        ) THEN
             RAISE EXCEPTION
                 'Flyway migration V19 is not recorded as successful; this script requires an existing schema at V19 or later';
         END IF;
@@ -67,34 +71,34 @@ $$;
 -- ============================================================
 
 ALTER TABLE public.accounts
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 ALTER TABLE public.addresses
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 ALTER TABLE public.audit_events
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 ALTER TABLE public.checking_accounts
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 ALTER TABLE public.clients
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 ALTER TABLE public.flyway_schema_history
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 ALTER TABLE public.savings_accounts
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 ALTER TABLE public.transaction_idempotency_requests
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 ALTER TABLE public.transactions
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 ALTER TABLE public.users
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 
 -- ============================================================
@@ -102,28 +106,28 @@ ALTER TABLE public.users
 -- ============================================================
 
 ALTER SEQUENCE public.account_number_seq
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 ALTER SEQUENCE public.accounts_id_seq
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 ALTER SEQUENCE public.addresses_id_seq
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 ALTER SEQUENCE public.audit_events_id_seq
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 ALTER SEQUENCE public.clients_id_seq
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 ALTER SEQUENCE public.transaction_idempotency_requests_id_seq
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 ALTER SEQUENCE public.transactions_id_seq
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 ALTER SEQUENCE public.users_id_seq
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 
 -- ============================================================
@@ -131,7 +135,7 @@ ALTER SEQUENCE public.users_id_seq
 -- ============================================================
 
 ALTER FUNCTION public.audit_events_reject_change()
-    OWNER TO banking_migrator;
+    OWNER TO dovaryn_migrator;
 
 
 -- ============================================================
@@ -149,7 +153,7 @@ $$
                 'public.transactions_reject_change()'
            ) IS NOT NULL THEN
             EXECUTE
-                'ALTER FUNCTION public.transactions_reject_change() OWNER TO banking_migrator';
+                'ALTER FUNCTION public.transactions_reject_change() OWNER TO dovaryn_migrator';
         END IF;
 
 
@@ -161,14 +165,14 @@ $$
                 'public.audit_event_query_snapshots'
            ) IS NOT NULL THEN
             EXECUTE
-                'ALTER TABLE public.audit_event_query_snapshots OWNER TO banking_migrator';
+                'ALTER TABLE public.audit_event_query_snapshots OWNER TO dovaryn_migrator';
         END IF;
 
         IF to_regclass(
                 'public.audit_event_query_snapshot_items'
            ) IS NOT NULL THEN
             EXECUTE
-                'ALTER TABLE public.audit_event_query_snapshot_items OWNER TO banking_migrator';
+                'ALTER TABLE public.audit_event_query_snapshot_items OWNER TO dovaryn_migrator';
         END IF;
 
 
@@ -180,7 +184,7 @@ $$
                 'public.employee_id_seq'
            ) IS NOT NULL THEN
             EXECUTE
-                'ALTER SEQUENCE public.employee_id_seq OWNER TO banking_migrator';
+                'ALTER SEQUENCE public.employee_id_seq OWNER TO dovaryn_migrator';
         END IF;
 
 
@@ -192,7 +196,7 @@ $$
                 'public.next_employee_id()'
            ) IS NOT NULL THEN
             EXECUTE
-                'ALTER FUNCTION public.next_employee_id() OWNER TO banking_migrator';
+                'ALTER FUNCTION public.next_employee_id() OWNER TO dovaryn_migrator';
         END IF;
 
 
@@ -204,7 +208,7 @@ $$
                 'public.validate_user_identity_before_insert()'
            ) IS NOT NULL THEN
             EXECUTE
-                'ALTER FUNCTION public.validate_user_identity_before_insert() OWNER TO banking_migrator';
+                'ALTER FUNCTION public.validate_user_identity_before_insert() OWNER TO dovaryn_migrator';
         END IF;
 
 
@@ -216,7 +220,7 @@ $$
                 'public.prevent_user_identity_update()'
            ) IS NOT NULL THEN
             EXECUTE
-                'ALTER FUNCTION public.prevent_user_identity_update() OWNER TO banking_migrator';
+                'ALTER FUNCTION public.prevent_user_identity_update() OWNER TO dovaryn_migrator';
         END IF;
     END
 $$;

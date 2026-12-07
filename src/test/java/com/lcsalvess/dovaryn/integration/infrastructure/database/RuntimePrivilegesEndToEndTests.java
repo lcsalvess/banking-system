@@ -59,8 +59,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Runs real application flows with the datasource connected as
- * {@code banking_app} (column-level UPDATE privileges) and Flyway as
- * {@code banking_migrator}, as in production.
+ * {@code dovaryn_api} (column-level UPDATE privileges) and Flyway as
+ * {@code dovaryn_migrator}, as in production.
  *
  * <p>Other integration tests run as the schema owner, so an UPDATE on a
  * column without a GRANT would only fail in production. Here, any flow

@@ -30,14 +30,14 @@ jobs:
 
         env:
           POSTGRES_DB: dovaryn_test
-          POSTGRES_USER: banking_test
-          POSTGRES_PASSWORD: banking_test_password
+          POSTGRES_USER: dovaryn_tester
+          POSTGRES_PASSWORD: 'xUOD,5A8B_pG86@T+m9m&:Q~m_WatCkS'
 
         ports:
           - 5432:5432
 
         options: >-
-          --health-cmd "pg_isready -U banking_test -d dovaryn_test"
+          --health-cmd "pg_isready -U dovaryn_tester -d dovaryn_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -46,8 +46,8 @@ jobs:
       SPRING_PROFILES_ACTIVE: test
       # Non-sensitive JDBC URL for the ephemeral CI PostgreSQL service.
       DB_TEST_URL: jdbc:postgresql://localhost:5432/dovaryn_test # trufflehog:ignore
-      DB_TEST_USERNAME: banking_test
-      DB_TEST_PASSWORD: banking_test_password
+      DB_TEST_USERNAME: dovaryn_tester
+      DB_TEST_PASSWORD: 'xUOD,5A8B_pG86@T+m9m&:Q~m_WatCkS'
       JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
       AUDIT_PSEUDONYMIZATION_KEY_TEST: cTHMKEODTQFF3HcP0Vnh0b5A1bwNH8WtByi3OZH4Dbw=
 
@@ -99,7 +99,7 @@ jobs:
         env:
           POSTGRES_DB: dovaryn_privilege_test
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres_admin_password
+          POSTGRES_PASSWORD: '8y+Va4Df7m7Cqan\`K)D05@6BL852l,<'
 
         ports:
           - 5432:5432
@@ -111,12 +111,12 @@ jobs:
           --health-retries 5
 
     env:
-      PGPASSWORD: postgres_admin_password
+      PGPASSWORD: '8y+Va4Df7m7Cqan\`K)D05@6BL852l,<'
       PRIVILEGE_TEST_DB_URL: jdbc:postgresql://localhost:5432/dovaryn_privilege_test # trufflehog:ignore
-      PRIVILEGE_TEST_MIGRATOR_USER: banking_migrator
-      PRIVILEGE_TEST_MIGRATOR_PASSWORD: migrator_test_password
-      PRIVILEGE_TEST_APP_USER: banking_app
-      PRIVILEGE_TEST_APP_PASSWORD: app_test_password
+      PRIVILEGE_TEST_MIGRATOR_USER: dovaryn_migrator
+      PRIVILEGE_TEST_MIGRATOR_PASSWORD: '85~^kRNddwqK4w$c7p]5Ucl8;opZT!3h'
+      PRIVILEGE_TEST_APP_USER: dovaryn_api
+      PRIVILEGE_TEST_APP_PASSWORD: '7K6|t)0PcFX\<APY"@6BQPZZemF/a_kP'
       AUDIT_PSEUDONYMIZATION_KEY_TEST: cTHMKEODTQFF3HcP0Vnh0b5A1bwNH8WtByi3OZH4Dbw=
 
     steps:
@@ -138,10 +138,11 @@ jobs:
         run: |
           psql -h localhost -U postgres -d dovaryn_privilege_test \
             -v ON_ERROR_STOP=1 -f scripts/db/bootstrap-roles.sql
+
           psql -h localhost -U postgres -d dovaryn_privilege_test \
             -v ON_ERROR_STOP=1 \
-            -c "ALTER ROLE banking_migrator PASSWORD '${PRIVILEGE_TEST_MIGRATOR_PASSWORD}'" \
-            -c "ALTER ROLE banking_app PASSWORD '${PRIVILEGE_TEST_APP_PASSWORD}'"
+            -c "ALTER ROLE dovaryn_migrator PASSWORD '${PRIVILEGE_TEST_MIGRATOR_PASSWORD}'" \
+            -c "ALTER ROLE dovaryn_api PASSWORD '${PRIVILEGE_TEST_APP_PASSWORD}'"
 
       - name: Run least-privilege smoke tests
         run: >-

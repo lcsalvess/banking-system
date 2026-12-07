@@ -1,4 +1,4 @@
--- Source of truth for the runtime role (banking_app) privileges.
+-- Source of truth for the runtime role (dovaryn_api) privileges.
 --
 -- Flyway runs this callback after every successful migrate, so the policy is
 -- re-applied on each startup and does not depend on the one-shot, conditional
@@ -9,15 +9,15 @@
 -- not load it. If Flyway runs as any other user, startup fails instead of
 -- silently leaving the runtime role without (or with excess) privileges.
 --
--- The whole policy is one DO block, so it is applied atomically: there is no
--- window in which banking_app has lost its grants but not yet received them.
+-- The whole policy is one DO block, so there is no window in which
+-- dovaryn_api has lost its grants but not yet received them.
 
 DO
 $$
     BEGIN
-        IF current_user <> 'banking_migrator' THEN
+        IF current_user <> 'dovaryn_migrator' THEN
             RAISE EXCEPTION
-                'Runtime privileges must be applied by banking_migrator, but Flyway is running as %. Check DB_MIGRATOR_USERNAME and DB_MIGRATOR_PASSWORD.',
+                'Runtime privileges must be applied by dovaryn_migrator, but Flyway is running as %. Check spring.flyway.user and the corresponding DB_*_MIGRATOR_USERNAME setting.',
                 current_user;
         END IF;
 
@@ -35,7 +35,7 @@ $$
             public.transaction_idempotency_requests,
             public.transactions,
             public.users
-            FROM banking_app;
+            FROM dovaryn_api;
 
         -- Remove any previous column-level INSERT and UPDATE grants on users.
         -- Table-level REVOKE does not remove column-level privileges.
@@ -54,7 +54,7 @@ $$
                        updated_at
             )
             ON TABLE public.users
-            FROM banking_app;
+            FROM dovaryn_api;
 
         REVOKE UPDATE (
                        id,
@@ -71,7 +71,7 @@ $$
                        updated_at
             )
             ON TABLE public.users
-            FROM banking_app;
+            FROM dovaryn_api;
 
         -- Core business data: read and create.
         -- Updates are restricted to the specific columns required by the application.
@@ -80,13 +80,13 @@ $$
             public.addresses,
             public.clients,
             public.savings_accounts
-            TO banking_app;
+            TO dovaryn_api;
 
         -- Users: read access.
         -- INSERT is granted separately at the column level below.
         GRANT SELECT
             ON TABLE public.users
-            TO banking_app;
+            TO dovaryn_api;
 
         -- Users: only the required columns can be inserted.
         -- user_type is deliberately excluded because PostgreSQL supplies
@@ -105,15 +105,15 @@ $$
                       updated_at
             )
             ON TABLE public.users
-            TO banking_app;
+            TO dovaryn_api;
 
         -- Accounts: balance and status are the only mutable business attributes.
         GRANT UPDATE (balance, status)
-            ON TABLE public.accounts TO banking_app;
+            ON TABLE public.accounts TO dovaryn_api;
 
         -- Clients: only contact and identification-display data can be updated.
         GRANT UPDATE (name, email, phone_number)
-            ON TABLE public.clients TO banking_app;
+            ON TABLE public.clients TO dovaryn_api;
 
         -- Addresses: only address information can be updated.
         GRANT UPDATE (
@@ -125,11 +125,11 @@ $$
                       street_name,
                       street_number
             )
-            ON TABLE public.addresses TO banking_app;
+            ON TABLE public.addresses TO dovaryn_api;
 
         -- Savings accounts: only yield processing dates can be updated.
         GRANT UPDATE (last_yield_date, last_yield_processed_date)
-            ON TABLE public.savings_accounts TO banking_app;
+            ON TABLE public.savings_accounts TO dovaryn_api;
 
         -- Users: only authentication status, password-related fields,
         -- and role can be updated by the runtime role.
@@ -143,18 +143,18 @@ $$
                       updated_at,
                       role
             )
-            ON TABLE public.users TO banking_app;
+            ON TABLE public.users TO dovaryn_api;
 
         -- Joined-inheritance child table.
         -- The application only needs to read and create checking accounts.
         -- Pessimistic locking is now performed exclusively on the accounts table.
-        GRANT SELECT, INSERT ON TABLE public.checking_accounts TO banking_app;
+        GRANT SELECT, INSERT ON TABLE public.checking_accounts TO dovaryn_api;
 
         -- Financial history is append-only for the runtime role.
-        GRANT SELECT, INSERT ON TABLE public.transactions TO banking_app;
+        GRANT SELECT, INSERT ON TABLE public.transactions TO dovaryn_api;
 
         -- Audit history can only be read and appended.
-        GRANT SELECT, INSERT ON TABLE public.audit_events TO banking_app;
+        GRANT SELECT, INSERT ON TABLE public.audit_events TO dovaryn_api;
 
         -- Audit query snapshots are auxiliary data used for paginated queries.
         -- The runtime role can read, create, and remove expired snapshots.
@@ -162,11 +162,11 @@ $$
         GRANT SELECT, INSERT, DELETE ON TABLE
             public.audit_event_query_snapshots,
             public.audit_event_query_snapshot_items
-            TO banking_app;
+            TO dovaryn_api;
 
         -- Idempotency records are updated and deleted by the scheduled cleanup.
         GRANT SELECT, INSERT, UPDATE, DELETE
-            ON TABLE public.transaction_idempotency_requests TO banking_app;
+            ON TABLE public.transaction_idempotency_requests TO dovaryn_api;
 
         -- Sequences: only what the runtime needs. flyway_schema_history stays reserved.
         -- employee_id_seq is deliberately excluded: next_employee_id()
@@ -181,7 +181,7 @@ $$
             public.transaction_idempotency_requests_id_seq,
             public.transactions_id_seq,
             public.users_id_seq
-            FROM banking_app;
+            FROM dovaryn_api;
 
         GRANT USAGE, SELECT ON SEQUENCE
             public.account_number_seq,
@@ -192,25 +192,26 @@ $$
             public.transaction_idempotency_requests_id_seq,
             public.transactions_id_seq,
             public.users_id_seq
-            TO banking_app;
+            TO dovaryn_api;
 
         -- The application can generate employee IDs only through this function.
         -- Revoke PUBLIC and any previous runtime grant before granting EXECUTE.
         REVOKE ALL PRIVILEGES
             ON FUNCTION public.next_employee_id()
-            FROM PUBLIC, banking_app;
+            FROM PUBLIC, dovaryn_api;
 
         GRANT EXECUTE
             ON FUNCTION public.next_employee_id()
-            TO banking_app;
+            TO dovaryn_api;
 
-        -- Future objects get no default privileges for banking_app, so a new
+        -- Future objects get no default privileges for dovaryn_api, so a new
         -- table or sequence is closed to the runtime role until it is granted
         -- explicitly above. These REVOKEs also clear any default ACL left by
         -- earlier versions of this callback, which granted SELECT and INSERT.
-        ALTER DEFAULT PRIVILEGES FOR ROLE banking_migrator IN SCHEMA public
-            REVOKE ALL PRIVILEGES ON TABLES FROM banking_app;
-        ALTER DEFAULT PRIVILEGES FOR ROLE banking_migrator IN SCHEMA public
-            REVOKE ALL PRIVILEGES ON SEQUENCES FROM banking_app;
+        ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator IN SCHEMA public
+            REVOKE ALL PRIVILEGES ON TABLES FROM dovaryn_api;
+
+        ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator IN SCHEMA public
+            REVOKE ALL PRIVILEGES ON SEQUENCES FROM dovaryn_api;
     END
 $$;

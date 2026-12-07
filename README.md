@@ -99,7 +99,7 @@ For the package structure, request flow, and architectural details, see the [Arc
 ### Data Integrity and Validation
 
 - **Versioned database schema** managed by Flyway migrations and validated by Hibernate at startup.
-- **Database privilege separation**: separate PostgreSQL roles for application runtime (`banking_app`) and Flyway migrations (`banking_migrator`), with least-privilege table and sequence grants and restricted access to migration metadata.
+- **Database privilege separation**: separate PostgreSQL roles for application runtime (`dovaryn_api`) and Flyway migrations (`dovaryn_migrator`), with least-privilege table and sequence grants and restricted access to migration metadata.
 - **Input validation** using Bean Validation, with custom constraints for CPF, account number, check digit, password complexity, password byte length, and reserved usernames.
 - **Strict JSON input types**: text fields reject numbers and booleans, and monetary amounts reject strings.
 - **Pagination, sorting, and filtering** on list endpoints, with a whitelist of sortable fields per endpoint, a maximum page size of 100, and the `id` as tie-breaker for a stable order.
@@ -150,7 +150,7 @@ Error handling, application logging, correlation IDs, Actuator endpoints, and cu
 
 Dovaryn uses PostgreSQL for persistence and Flyway for versioned schema migrations.
 
-In the `local` and `prod` profiles, the application runtime and Flyway use separate database roles: `banking_app` for application operations and `banking_migrator` for schema migrations.
+In the `local` and `prod` profiles, the application runtime and Flyway use separate database roles: `dovaryn_api` for application operations and `dovaryn_migrator` for schema migrations.
 
 Least-privilege grants restrict access to tables and sequences, while migration metadata remains reserved for the migration role.
 
@@ -185,7 +185,7 @@ The [Development Guide](docs/DEVELOPMENT.md) explains how to configure environme
    - `JWT_SECRET`
    - `AUDIT_PSEUDONYMIZATION_KEY_LOCAL`
 
-   In the `local` profile, the runtime datasource uses `banking_app`, while Flyway uses the dedicated `banking_migrator` account to execute database migrations.
+   In the `local` profile, the runtime datasource uses `dovaryn_api`, while Flyway uses the dedicated `dovaryn_migrator` account to execute database migrations.
 
    `AUDIT_PSEUDONYMIZATION_KEY_LOCAL` is an independent Base64-encoded secret used for audit username pseudonymization. It must contain at least 32 decoded bytes (256 bits) and must not reuse `JWT_SECRET`.
 

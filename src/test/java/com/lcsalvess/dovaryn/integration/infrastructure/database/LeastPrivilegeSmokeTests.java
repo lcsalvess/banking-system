@@ -25,8 +25,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Verifies against a real PostgreSQL instance that the schema migrated as
- * {@code banking_migrator}, including the runtime privilege callback,
- * grants {@code banking_app} exactly what the application needs.
+ * {@code dovaryn_migrator}, including the runtime privilege callback,
+ * grants {@code dovaryn_api} exactly what the application needs.
  *
  * <p>Regular tests run as the schema owner, so missing grants (such as UPDATE
  * on checking_accounts) would otherwise go unnoticed.

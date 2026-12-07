@@ -20,7 +20,7 @@ CREATE DATABASE dovaryn_test;
 
 #### Provision the local application and migration roles
 
-From the repository root, run `scripts/db/bootstrap-roles.sql` as a PostgreSQL administrator against the `dovaryn_local` database. The script creates or hardens the login roles `banking_app` and `banking_migrator`, grants database connection and schema privileges, and prevents the runtime role from creating schema objects. It intentionally does not set or store passwords.
+From the repository root, run `scripts/db/bootstrap-roles.sql` as a PostgreSQL administrator against the `dovaryn_local` database. The script creates or hardens the login roles `dovaryn_api` and `dovaryn_migrator`. For existing installations, it renames the legacy roles `banking_app` and `banking_migrator` in place when their new names are not already present. It grants database connection and schema privileges, and prevents the runtime role from creating schema objects. It intentionally does not set or store passwords.
 
 If `psql` is installed and available in `PATH`, run:
 
@@ -30,9 +30,9 @@ psql -h localhost -U postgres -d dovaryn_local -v ON_ERROR_STOP=1 -f scripts/db/
 
 Alternatively, in pgAdmin, connect to `dovaryn_local` as a PostgreSQL administrator, open **Query Tool**, paste the full contents of `scripts/db/bootstrap-roles.sql`, and execute it. Run this bootstrap script before the first application startup. It is safe to rerun for the same roles; existing passwords are not changed by the script.
 
-Set passwords separately and securely. For example, use pgAdmin's login-role properties, or connect with `psql` as an administrator and run `\password banking_app` and `\password banking_migrator` to set them through password prompts. Do not put real passwords in this script or commit them to source control.
+Set passwords separately and securely. For example, use pgAdmin's login-role properties, or connect with `psql` as an administrator and run `\password dovaryn_api` and `\password dovaryn_migrator` to set them through password prompts. Do not put real passwords in this script or commit them to source control.
 
-For an **existing application database** whose objects were created by a previous database user, and which has successfully applied V19 or later, run `scripts/db/transfer-existing-ownership.sql` as a PostgreSQL administrator against that application database, after the bootstrap script and before starting the new application version. It transfers the existing tables, sequences, and applicable trigger functions to `banking_migrator`, including the ledger trigger function when V27 has already been applied. If the application already fails at startup because `banking_migrator` cannot revoke privileges on these tables, run the script and start the application again. The script is idempotent and refuses to run against `dovaryn_test` or `dovaryn_privilege_test`. Do not run it on a new, empty database.
+For an **existing application database** whose objects were created by a previous database user, and which has successfully applied V19 or later, run `scripts/db/transfer-existing-ownership.sql` as a PostgreSQL administrator against that application database, after the bootstrap script and before starting the new application version. It transfers the existing tables, sequences, and applicable trigger functions to `dovaryn_migrator`, including the ledger trigger function when V27 has already been applied. If the application already fails at startup because `dovaryn_migrator` cannot revoke privileges on these tables, run the script and start the application again. The script is idempotent and refuses to run against `dovaryn_test` or `dovaryn_privilege_test`. Do not run it on a new, empty database.
 
 If `psql` is available, run:
 
@@ -64,32 +64,32 @@ Use the `local` profile for development.
 
 The following table lists the environment variables required by each profile.
 
-| Variable                           | Required    | Description                                                                                |
+| Variable | Required | Description |
 |------------------------------------|-------------|--------------------------------------------------------------------------------------------|
-| `SPRING_PROFILES_ACTIVE`           | No          | Active profile (`local`, `prod`, or `test`)                                                |
-| `DB_LOCAL_URL`                     | Local       | JDBC URL of the local PostgreSQL database                                                  |
-| `DB_LOCAL_USERNAME`                | Local       | Local runtime datasource username (`banking_app`)                                          |
-| `DB_LOCAL_PASSWORD`                | Local       | Local runtime datasource password                                                          |
-| `DB_LOCAL_MIGRATOR_USERNAME`       | Local       | Local Flyway migration username (`banking_migrator`)                                       |
-| `DB_LOCAL_MIGRATOR_PASSWORD`       | Local       | Local Flyway migration password                                                            |
-| `DB_PROD_URL`                      | Production  | JDBC URL of the production PostgreSQL database                                             |
-| `DB_PROD_USERNAME`                 | Production  | Production runtime datasource username (`banking_app`)                                     |
-| `DB_PROD_PASSWORD`                 | Production  | Production runtime datasource password                                                     |
-| `DB_PROD_MIGRATOR_USERNAME`        | Production  | Production Flyway migration username (`banking_migrator`)                                  |
-| `DB_PROD_MIGRATOR_PASSWORD`        | Production  | Production Flyway migration password                                                       |
-| `DB_TEST_URL`                      | Test        | JDBC URL of the PostgreSQL test database                                                   |
-| `DB_TEST_USERNAME`                 | Test        | Test database username, used by both the application datasource and Flyway                 |
-| `DB_TEST_PASSWORD`                 | Test        | Test database password, used by both the application datasource and Flyway                 |
-| `JWT_SECRET`                       | Yes         | Base64-encoded secret used to sign JWTs, with at least 256 bits of key material            |
-| `AUDIT_PSEUDONYMIZATION_KEY_LOCAL` | Local       | Base64-encoded secret for audit username pseudonymization (at least 256 bits)              |
-| `AUDIT_PSEUDONYMIZATION_KEY_PROD`  | Production  | Base64-encoded secret for audit username pseudonymization (at least 256 bits)              |
-| `AUDIT_PSEUDONYMIZATION_KEY_TEST`  | Test        | Base64-encoded secret for audit username pseudonymization (at least 256 bits)              |
-| `ADMIN_FULL_NAME` | Conditional | Full name of the initial administrator                                                     |
-| `ADMIN_USERNAME`                   | Conditional | Username of the initial administrator                                                      |
-| `ADMIN_EMAIL`                      | Conditional | Email address of the initial administrator                                                 |
-| `ADMIN_PASSWORD`                   | Conditional | Password of the initial administrator                                                      |
-| `PROXY_IP_HEADER`                  | No          | Header with the original client IP behind a reverse proxy (for example, `X-Forwarded-For`) |
-| `TRUSTED_PROXIES`                  | No          | Regular expression with the IPs of the trusted proxies; without it the header is ignored   |
+| `SPRING_PROFILES_ACTIVE` | No | Active profile (`local`, `prod`, or `test`) |
+| `DB_LOCAL_URL` | Local | JDBC URL of the local PostgreSQL database |
+| `DB_LOCAL_USERNAME` | Local | Local runtime datasource username (`dovaryn_api`) |
+| `DB_LOCAL_PASSWORD` | Local | Local runtime datasource password |
+| `DB_LOCAL_MIGRATOR_USERNAME` | Local | Local Flyway migration username (`dovaryn_migrator`) |
+| `DB_LOCAL_MIGRATOR_PASSWORD` | Local | Local Flyway migration password |
+| `DB_PROD_URL` | Production | JDBC URL of the production PostgreSQL database |
+| `DB_PROD_USERNAME` | Production | Production runtime datasource username (`dovaryn_api`) |
+| `DB_PROD_PASSWORD` | Production | Production runtime datasource password |
+| `DB_PROD_MIGRATOR_USERNAME` | Production | Production Flyway migration username (`dovaryn_migrator`) |
+| `DB_PROD_MIGRATOR_PASSWORD` | Production | Production Flyway migration password |
+| `DB_TEST_URL` | Test | JDBC URL of the PostgreSQL test database |
+| `DB_TEST_USERNAME` | Test | Test database username (`dovaryn_tester`), used by both the application datasource and Flyway |
+| `DB_TEST_PASSWORD` | Test | Test database password, used by both the application datasource and Flyway |
+| `JWT_SECRET` | Yes | Base64-encoded secret used to sign JWTs, with at least 256 bits of key material |
+| `AUDIT_PSEUDONYMIZATION_KEY_LOCAL` | Local | Base64-encoded secret for audit username pseudonymization (at least 256 bits) |
+| `AUDIT_PSEUDONYMIZATION_KEY_PROD` | Production | Base64-encoded secret for audit username pseudonymization (at least 256 bits) |
+| `AUDIT_PSEUDONYMIZATION_KEY_TEST` | Test | Base64-encoded secret for audit username pseudonymization (at least 256 bits) |
+| `ADMIN_FULL_NAME` | Conditional | Full name of the initial administrator |
+| `ADMIN_USERNAME` | Conditional | Username of the initial administrator |
+| `ADMIN_EMAIL` | Conditional | Email address of the initial administrator |
+| `ADMIN_PASSWORD` | Conditional | Password of the initial administrator |
+| `PROXY_IP_HEADER` | No | Header with the original client IP behind a reverse proxy (for example, `X-Forwarded-For`) |
+| `TRUSTED_PROXIES` | No | Regular expression with the IPs of the trusted proxies; without it the header is ignored |
 
 `Local`, `Production`, and `Test` indicate that the corresponding variables are required when running with that profile.
 
@@ -101,15 +101,15 @@ Keep each key stable to preserve consistent pseudonyms across audit events. Rota
 
 The application and Flyway use separate database credentials in the `local` and `prod` profiles.
 
-- `DB_LOCAL_USERNAME` and `DB_LOCAL_PASSWORD`, or their `DB_PROD_*` equivalents, identify the runtime database user (`banking_app`). This user performs application operations and should receive only the table and sequence privileges required by the application. It should not own database objects or have privileges to change the database schema.
-- `DB_LOCAL_MIGRATOR_USERNAME` and `DB_LOCAL_MIGRATOR_PASSWORD`, or their `DB_PROD_MIGRATOR_*` equivalents, identify the Flyway migration user (`banking_migrator`). This user applies schema migrations and owns the database objects managed by Flyway.
-- In the `test` profile, `DB_TEST_USERNAME` and `DB_TEST_PASSWORD` are used by both the application datasource and Flyway. A separate migration user is not required.
+- `DB_LOCAL_USERNAME` and `DB_LOCAL_PASSWORD`, or their `DB_PROD_*` equivalents, identify the runtime database user (`dovaryn_api`). This user performs application operations and should receive only the table and sequence privileges required by the application. It should not own database objects or have privileges to change the database schema.
+- `DB_LOCAL_MIGRATOR_USERNAME` and `DB_LOCAL_MIGRATOR_PASSWORD`, or their `DB_PROD_MIGRATOR_*` equivalents, identify the Flyway migration user (`dovaryn_migrator`). This user applies schema migrations and owns the database objects managed by Flyway.
+- In the `test` profile, `DB_TEST_USERNAME` and `DB_TEST_PASSWORD` are used by both the application datasource and Flyway. The dedicated `dovaryn_tester` role is used for this purpose. A separate migration user is not required.
 
 The shared `spring.flyway.url` property uses `${spring.datasource.url}`, so Flyway connects to the same database configured for the application datasource. Each profile supplies its own database credentials.
 
 Before starting the application in `local` or `prod`, provision the roles and schema access with `scripts/db/bootstrap-roles.sql`, set both role passwords securely, and configure all database environment variables required by the selected profile.
 
-After each migration run, Flyway executes the callback `db/callback/afterMigrate__apply_runtime_privileges.sql` as `banking_migrator` to configure the runtime role's table, sequence, and default privileges. If Flyway connects as any other user, the callback fails application startup with an explicit error. Verify the migration credentials for the active profile if this happens.
+After each migration run, Flyway executes the callback `db/callback/afterMigrate__apply_runtime_privileges.sql` as `dovaryn_migrator` to configure the runtime role's table, sequence, and default privileges. If Flyway connects as any other user, the callback fails application startup with an explicit error. Verify the migration credentials for the active profile if this happens.
 
 The `test` profile does not load the `db/callback` privilege callback. It uses the test database credentials for both Flyway and the application datasource, keeping test fixture permissions separate from local and production privileges.
 
@@ -237,11 +237,11 @@ The Spring Boot-managed Flyway instance in the `test` profile includes `classpat
 For a fresh local setup, create a dedicated database role for tests and make it the owner of `dovaryn_test`. Run the following commands as a PostgreSQL administrator, replacing the example password with a secure local value:
 
 ```sql
-CREATE ROLE banking_test LOGIN PASSWORD 'replace-with-a-local-secret';
-ALTER DATABASE dovaryn_test OWNER TO banking_test;
+CREATE ROLE dovaryn_tester LOGIN PASSWORD 'replace-with-a-local-secret';
+ALTER DATABASE dovaryn_test OWNER TO dovaryn_tester;
 ```
 
-Configure the test environment variables as follows, replacing the example password with the password configured for `banking_test`:
+Configure the test environment variables as follows, replacing the example password with the password configured for `dovaryn_tester`.
 
 Also configure `AUDIT_PSEUDONYMIZATION_KEY_TEST` with a separately generated Base64 key containing at least 32 decoded bytes. Provide it through the environment or IDE run configuration. Do not commit its value.
 
@@ -249,7 +249,7 @@ Also configure `AUDIT_PSEUDONYMIZATION_KEY_TEST` with a separately generated Bas
 
 ```powershell
 $env:DB_TEST_URL = "jdbc:" + "postgresql://localhost:5432/dovaryn_test"
-$env:DB_TEST_USERNAME = "banking_test"
+$env:DB_TEST_USERNAME = "dovaryn_tester"
 $env:DB_TEST_PASSWORD = "your-local-password"
 ```
 
@@ -258,21 +258,21 @@ $env:DB_TEST_PASSWORD = "your-local-password"
 ```bash
 DB_PROTOCOL="postgresql"
 export DB_TEST_URL="jdbc:${DB_PROTOCOL}://localhost:5432/dovaryn_test"
-export DB_TEST_USERNAME=banking_test
+export DB_TEST_USERNAME=dovaryn_tester
 export DB_TEST_PASSWORD=your-local-password
 ```
 
-The `test` profile uses `DB_TEST_USERNAME` and `DB_TEST_PASSWORD` for both the application datasource and Flyway. The role must be able to apply migrations and clean up integration-test fixtures. Do not use the runtime `banking_app` credentials, whose production-style grants intentionally prohibit physical deletion from business tables and transaction history.
+The `test` profile uses `DB_TEST_USERNAME` and `DB_TEST_PASSWORD` for both the application datasource and Flyway. The role must be able to apply migrations and clean up integration-test fixtures. Do not use the runtime `dovaryn_api` credentials, whose production-style grants intentionally prohibit physical deletion from business tables and transaction history.
 
-The GitHub Actions workflow uses a dedicated `banking_test` user and a separate `dovaryn_test` database. The `afterMigrate__apply_runtime_privileges.sql` privilege callback is not loaded in the `test` profile, keeping test fixture permissions separate from local and production privileges. The `afterConnect.sql` callback remains available through `classpath:db/migration`.
+The GitHub Actions workflow uses a dedicated `dovaryn_tester` user and a separate `dovaryn_test` database. The `afterMigrate__apply_runtime_privileges.sql` privilege callback is not loaded in the `test` profile, keeping test fixture permissions separate from local and production privileges. The `afterConnect.sql` callback remains available through `classpath:db/migration`.
 
 The runtime role's least-privilege grants are verified by `LeastPrivilegeSmokeTests`, and the application flows are exercised under that role by `RuntimePrivilegesEndToEndTests`. Both run only when the `PRIVILEGE_TEST_*` environment variables are set. The `least-privilege` job in GitHub Actions configures them.
 
 `LeastPrivilegeSmokeTests` does not start the Spring application context. It creates Flyway instances programmatically to migrate the privilege-test database and verify the runtime role's permissions. These configurations include `classpath:db/migration` and do not define separate `callbackLocations`. Therefore, Flyway automatically discovers `afterConnect.sql` and initializes the migration connections with `America/Sao_Paulo`, following the same convention as the Spring Boot-managed migrations.
 
-`RuntimePrivilegesEndToEndTests` starts the full application with the datasource connected as `banking_app` and Flyway as `banking_migrator`.
+`RuntimePrivilegesEndToEndTests` starts the full application with the datasource connected as `dovaryn_api` and Flyway as `dovaryn_migrator`.
 
-For local execution, create an empty `dovaryn_privilege_test` database. Run `scripts/db/bootstrap-roles.sql` as a PostgreSQL administrator against that database, then set the passwords for `banking_migrator` and `banking_app` to match the corresponding `PRIVILEGE_TEST_*` environment variables. The tests apply the database migrations themselves. `banking_app` has no `DELETE` privilege, so the end-to-end test leaves its fixtures in the database (with identifiers unique per run); use a throwaway database.
+For local execution, create an empty `dovaryn_privilege_test` database. Run `scripts/db/bootstrap-roles.sql` as a PostgreSQL administrator against that database, then set the passwords for `dovaryn_migrator` and `dovaryn_api` to match the corresponding `PRIVILEGE_TEST_*` environment variables. The tests apply the database migrations themselves. `dovaryn_api` has no `DELETE` privilege, so the end-to-end test leaves its fixtures in the database (with identifiers unique per run); use a throwaway database.
 
 Run the following commands from the repository root, in this order. The smoke test verifies the migrations from an empty database, so it must run before the end-to-end test, which leaves the database migrated:
 
@@ -281,9 +281,9 @@ Run the following commands from the repository root, in this order. The smoke te
 ```bash
 PRIVILEGE_DB_PROTOCOL="postgresql"
 export PRIVILEGE_TEST_DB_URL="jdbc:${PRIVILEGE_DB_PROTOCOL}://localhost:5432/dovaryn_privilege_test"
-export PRIVILEGE_TEST_MIGRATOR_USER=banking_migrator
+export PRIVILEGE_TEST_MIGRATOR_USER=dovaryn_migrator
 export PRIVILEGE_TEST_MIGRATOR_PASSWORD=...
-export PRIVILEGE_TEST_APP_USER=banking_app
+export PRIVILEGE_TEST_APP_USER=dovaryn_api
 export PRIVILEGE_TEST_APP_PASSWORD=...
 
 ./mvnw test -Dtest=LeastPrivilegeSmokeTests

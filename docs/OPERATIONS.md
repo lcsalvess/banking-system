@@ -78,7 +78,7 @@ In this situation, administrator access must be restored through a controlled da
 1. Stop all application instances to prevent concurrent application operations.
 2. Create a database backup before making changes.
 3. Identify an existing, trusted human administrator using the `employee_id`, full name, and username. Do not create another administrator or reactivate an account without verifying its ownership.
-4. Connect to PostgreSQL using an authorized administrative database account, not the application's runtime credentials (`banking_app`).
+4. Connect to PostgreSQL using an authorized administrative database account, not the application's runtime credentials (`dovaryn_api`).
 5. Reactivate only the selected account after confirming that it belongs to a human user with the `ADMIN` role and is currently inactive. Update its `active` status and `updated_at`, and increment `token_version` to invalidate previously issued tokens.
 6. Insert a corresponding `USER_REACTIVATED` event into the append-only `audit_events` table in the same database transaction. Use `OPERATIONAL_RECOVERY` as the reason and identify the affected user through the internal database ID. Set the actor type to `ANONYMOUS`, with `actor_user_id` and `actor_username` set to `NULL`, because the operation did not originate from an authenticated application user.
 7. Verify that exactly one user was updated and that the audit event was inserted successfully. Commit the transaction only after these checks succeed; otherwise, roll it back.

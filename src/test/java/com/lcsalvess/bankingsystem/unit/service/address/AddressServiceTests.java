@@ -13,9 +13,8 @@ import com.lcsalvess.bankingsystem.entity.address.State;
 import com.lcsalvess.bankingsystem.exception.address.AddressProviderUnavailableException;
 import com.lcsalvess.bankingsystem.exception.address.PostalCodeNotFoundException;
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
-import com.lcsalvess.bankingsystem.external.address.AddressLookupService;
-import com.lcsalvess.bankingsystem.external.address.dto.AddressLookupResponse;
 import com.lcsalvess.bankingsystem.service.address.AddressData;
+import com.lcsalvess.bankingsystem.service.address.AddressLookupPort;
 import com.lcsalvess.bankingsystem.service.address.AddressService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -31,7 +30,7 @@ class AddressServiceTests {
   private static final String POSTAL_CODE = "01001000";
 
   @Mock
-  private AddressLookupService addressLookupService;
+  private AddressLookupPort addressLookupPort;
 
   @InjectMocks
   private AddressService addressService;
@@ -45,8 +44,8 @@ class AddressServiceTests {
     void shouldCreateAddressCombiningProviderDataWithStreetNumberAndComplement() {
       AddressRequestDto dto = new AddressRequestDto("123", "Apto 45", POSTAL_CODE);
 
-      when(addressLookupService.findByPostalCode(POSTAL_CODE))
-          .thenReturn(lookupResponse());
+      when(addressLookupPort.findByPostalCode(POSTAL_CODE))
+          .thenReturn(addressData());
 
       Address result = addressService.createFromPostalCode(dto);
 
@@ -59,8 +58,8 @@ class AddressServiceTests {
       assertEquals(State.SP, result.getState());
       assertEquals(POSTAL_CODE, result.getPostalCode());
 
-      verify(addressLookupService).findByPostalCode(POSTAL_CODE);
-      verifyNoMoreInteractions(addressLookupService);
+      verify(addressLookupPort).findByPostalCode(POSTAL_CODE);
+      verifyNoMoreInteractions(addressLookupPort);
     }
 
     @Test
@@ -68,16 +67,16 @@ class AddressServiceTests {
     void shouldCreateAddressWithoutComplementWhenItIsNotInformed() {
       AddressRequestDto dto = new AddressRequestDto("123", null, POSTAL_CODE);
 
-      when(addressLookupService.findByPostalCode(POSTAL_CODE))
-          .thenReturn(lookupResponse());
+      when(addressLookupPort.findByPostalCode(POSTAL_CODE))
+          .thenReturn(addressData());
 
       Address result = addressService.createFromPostalCode(dto);
 
       assertNull(result.getComplement());
       assertEquals("123", result.getStreetNumber());
 
-      verify(addressLookupService).findByPostalCode(POSTAL_CODE);
-      verifyNoMoreInteractions(addressLookupService);
+      verify(addressLookupPort).findByPostalCode(POSTAL_CODE);
+      verifyNoMoreInteractions(addressLookupPort);
     }
 
     @Test
@@ -85,7 +84,7 @@ class AddressServiceTests {
     void shouldThrowPostalCodeNotFoundExceptionWhenPostalCodeIsNotFound() {
       AddressRequestDto dto = new AddressRequestDto("123", null, POSTAL_CODE);
 
-      when(addressLookupService.findByPostalCode(POSTAL_CODE))
+      when(addressLookupPort.findByPostalCode(POSTAL_CODE))
           .thenThrow(new PostalCodeNotFoundException(
               ApiErrorMessages.POSTAL_CODE_NOT_FOUND
           ));
@@ -95,10 +94,13 @@ class AddressServiceTests {
           () -> addressService.createFromPostalCode(dto)
       );
 
-      assertEquals(ApiErrorMessages.POSTAL_CODE_NOT_FOUND, exception.getMessage());
+      assertEquals(
+          ApiErrorMessages.POSTAL_CODE_NOT_FOUND,
+          exception.getMessage()
+      );
 
-      verify(addressLookupService).findByPostalCode(POSTAL_CODE);
-      verifyNoMoreInteractions(addressLookupService);
+      verify(addressLookupPort).findByPostalCode(POSTAL_CODE);
+      verifyNoMoreInteractions(addressLookupPort);
     }
 
     @Test
@@ -106,7 +108,7 @@ class AddressServiceTests {
     void shouldThrowAddressProviderUnavailableExceptionWhenProvidersAreUnavailable() {
       AddressRequestDto dto = new AddressRequestDto("123", null, POSTAL_CODE);
 
-      when(addressLookupService.findByPostalCode(POSTAL_CODE))
+      when(addressLookupPort.findByPostalCode(POSTAL_CODE))
           .thenThrow(new AddressProviderUnavailableException(
               ApiErrorMessages.ADDRESS_PROVIDER_UNAVAILABLE
           ));
@@ -121,8 +123,8 @@ class AddressServiceTests {
           exception.getMessage()
       );
 
-      verify(addressLookupService).findByPostalCode(POSTAL_CODE);
-      verifyNoMoreInteractions(addressLookupService);
+      verify(addressLookupPort).findByPostalCode(POSTAL_CODE);
+      verifyNoMoreInteractions(addressLookupPort);
     }
   }
 
@@ -131,33 +133,24 @@ class AddressServiceTests {
   class FindAddressByPostalCode {
 
     @Test
-    @DisplayName("Should return address data with the state converted to enum")
-    void shouldReturnAddressDataWithTheStateConvertedToEnum() {
-      when(addressLookupService.findByPostalCode(POSTAL_CODE))
-          .thenReturn(lookupResponse());
+    @DisplayName("Should return normalized address data provided by the lookup port")
+    void shouldReturnNormalizedAddressDataProvidedByLookupPort() {
+      when(addressLookupPort.findByPostalCode(POSTAL_CODE))
+          .thenReturn(addressData());
 
       AddressData result =
           addressService.findAddressByPostalCode(POSTAL_CODE);
 
-      assertEquals(
-          new AddressData(
-              "Praça da Sé",
-              "Sé",
-              "São Paulo",
-              State.SP,
-              POSTAL_CODE
-          ),
-          result
-      );
+      assertEquals(addressData(), result);
 
-      verify(addressLookupService).findByPostalCode(POSTAL_CODE);
-      verifyNoMoreInteractions(addressLookupService);
+      verify(addressLookupPort).findByPostalCode(POSTAL_CODE);
+      verifyNoMoreInteractions(addressLookupPort);
     }
 
     @Test
     @DisplayName("Should throw PostalCodeNotFoundException when postal code is not found")
     void shouldThrowPostalCodeNotFoundExceptionWhenPostalCodeIsNotFound() {
-      when(addressLookupService.findByPostalCode(POSTAL_CODE))
+      when(addressLookupPort.findByPostalCode(POSTAL_CODE))
           .thenThrow(new PostalCodeNotFoundException(
               ApiErrorMessages.POSTAL_CODE_NOT_FOUND
           ));
@@ -167,16 +160,19 @@ class AddressServiceTests {
           () -> addressService.findAddressByPostalCode(POSTAL_CODE)
       );
 
-      assertEquals(ApiErrorMessages.POSTAL_CODE_NOT_FOUND, exception.getMessage());
+      assertEquals(
+          ApiErrorMessages.POSTAL_CODE_NOT_FOUND,
+          exception.getMessage()
+      );
 
-      verify(addressLookupService).findByPostalCode(POSTAL_CODE);
-      verifyNoMoreInteractions(addressLookupService);
+      verify(addressLookupPort).findByPostalCode(POSTAL_CODE);
+      verifyNoMoreInteractions(addressLookupPort);
     }
 
     @Test
     @DisplayName("Should throw AddressProviderUnavailableException when providers are unavailable")
     void shouldThrowAddressProviderUnavailableExceptionWhenProvidersAreUnavailable() {
-      when(addressLookupService.findByPostalCode(POSTAL_CODE))
+      when(addressLookupPort.findByPostalCode(POSTAL_CODE))
           .thenThrow(new AddressProviderUnavailableException(
               ApiErrorMessages.ADDRESS_PROVIDER_UNAVAILABLE
           ));
@@ -191,17 +187,17 @@ class AddressServiceTests {
           exception.getMessage()
       );
 
-      verify(addressLookupService).findByPostalCode(POSTAL_CODE);
-      verifyNoMoreInteractions(addressLookupService);
+      verify(addressLookupPort).findByPostalCode(POSTAL_CODE);
+      verifyNoMoreInteractions(addressLookupPort);
     }
   }
 
-  private static AddressLookupResponse lookupResponse() {
-    return new AddressLookupResponse(
+  private static AddressData addressData() {
+    return new AddressData(
         "Praça da Sé",
         "Sé",
         "São Paulo",
-        "SP",
+        State.SP,
         POSTAL_CODE
     );
   }

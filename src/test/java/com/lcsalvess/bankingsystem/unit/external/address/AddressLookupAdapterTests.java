@@ -7,12 +7,14 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import com.lcsalvess.bankingsystem.entity.address.State;
 import com.lcsalvess.bankingsystem.exception.address.AddressProviderUnavailableException;
 import com.lcsalvess.bankingsystem.exception.address.PostalCodeNotFoundException;
 import com.lcsalvess.bankingsystem.exception.messages.ApiErrorMessages;
-import com.lcsalvess.bankingsystem.external.address.AddressLookupService;
+import com.lcsalvess.bankingsystem.external.address.AddressLookupAdapter;
 import com.lcsalvess.bankingsystem.external.address.AddressProvider;
 import com.lcsalvess.bankingsystem.external.address.dto.AddressLookupResponse;
+import com.lcsalvess.bankingsystem.service.address.AddressData;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,7 +26,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
-class AddressLookupServiceTests {
+class AddressLookupAdapterTests {
 
   private static final String POSTAL_CODE = "01001000";
 
@@ -49,11 +51,11 @@ class AddressLookupServiceTests {
   @Mock
   private AddressProvider brasilApiClient;
 
-  private AddressLookupService addressLookupService;
+  private AddressLookupAdapter addressLookupAdapter;
 
   @BeforeEach
   void setUp() {
-    addressLookupService = new AddressLookupService(
+    addressLookupAdapter = new AddressLookupAdapter(
         List.of(viaCepClient, brasilApiClient),
         new SimpleMeterRegistry()
     );
@@ -66,15 +68,15 @@ class AddressLookupServiceTests {
     @Test
     @DisplayName("Should return address without calling Brasil API")
     void shouldReturnAddressWithoutCallingBrasilApi() {
-      AddressLookupResponse expected = expectedAddressResponse();
+      AddressLookupResponse providerResponse = expectedAddressResponse();
 
       when(viaCepClient.findByPostalCode(POSTAL_CODE))
-          .thenReturn(expected);
+          .thenReturn(providerResponse);
 
-      AddressLookupResponse result =
-          addressLookupService.findByPostalCode(POSTAL_CODE);
+      AddressData result =
+          addressLookupAdapter.findByPostalCode(POSTAL_CODE);
 
-      assertEquals(expected, result);
+      assertEquals(expectedAddressData(), result);
 
       verify(viaCepClient).findByPostalCode(POSTAL_CODE);
       verifyNoInteractions(brasilApiClient);
@@ -83,13 +85,13 @@ class AddressLookupServiceTests {
   }
 
   @Nested
-  @DisplayName("When ViaCEP does not find postal code")
+  @DisplayName("When ViaCEP does not find the postal code")
   class WhenViaCepDoesNotFindPostalCode {
 
     @Test
-    @DisplayName("Should return address from Brasil API")
-    void shouldReturnAddressFromBrasilApi() {
-      AddressLookupResponse expected = expectedAddressResponse();
+    @DisplayName("Should fall back to BrasilAPI")
+    void shouldFallBackToBrasilApi() {
+      AddressLookupResponse providerResponse = expectedAddressResponse();
 
       when(viaCepClient.findByPostalCode(POSTAL_CODE))
           .thenThrow(new PostalCodeNotFoundException(
@@ -97,12 +99,12 @@ class AddressLookupServiceTests {
           ));
 
       when(brasilApiClient.findByPostalCode(POSTAL_CODE))
-          .thenReturn(expected);
+          .thenReturn(providerResponse);
 
-      AddressLookupResponse result =
-          addressLookupService.findByPostalCode(POSTAL_CODE);
+      AddressData result =
+          addressLookupAdapter.findByPostalCode(POSTAL_CODE);
 
-      assertEquals(expected, result);
+      assertEquals(expectedAddressData(), result);
 
       verify(viaCepClient).findByPostalCode(POSTAL_CODE);
       verify(brasilApiClient).findByPostalCode(POSTAL_CODE);
@@ -115,9 +117,9 @@ class AddressLookupServiceTests {
   class WhenViaCepIsUnavailable {
 
     @Test
-    @DisplayName("Should return address from Brasil API")
-    void shouldReturnAddressFromBrasilApi() {
-      AddressLookupResponse expected = expectedAddressResponse();
+    @DisplayName("Should fall back to BrasilAPI")
+    void shouldFallBackToBrasilApi() {
+      AddressLookupResponse providerResponse = expectedAddressResponse();
 
       when(viaCepClient.findByPostalCode(POSTAL_CODE))
           .thenThrow(new AddressProviderUnavailableException(
@@ -125,12 +127,12 @@ class AddressLookupServiceTests {
           ));
 
       when(brasilApiClient.findByPostalCode(POSTAL_CODE))
-          .thenReturn(expected);
+          .thenReturn(providerResponse);
 
-      AddressLookupResponse result =
-          addressLookupService.findByPostalCode(POSTAL_CODE);
+      AddressData result =
+          addressLookupAdapter.findByPostalCode(POSTAL_CODE);
 
-      assertEquals(expected, result);
+      assertEquals(expectedAddressData(), result);
 
       verify(viaCepClient).findByPostalCode(POSTAL_CODE);
       verify(brasilApiClient).findByPostalCode(POSTAL_CODE);
@@ -143,9 +145,9 @@ class AddressLookupServiceTests {
   class WhenProviderRejectsInvalidResponse {
 
     @Test
-    @DisplayName("Should try Brasil API when ViaCEP rejects its response")
-    void shouldTryBrasilApiWhenViaCepRejectsItsResponse() {
-      AddressLookupResponse expected = expectedAddressResponse();
+    @DisplayName("Should fall back to Brasil API when ViaCEP returns an invalid response")
+    void shouldFallBackToBrasilApiWhenViaCepReturnsInvalidResponse() {
+      AddressLookupResponse providerResponse = expectedAddressResponse();
 
       when(viaCepClient.findByPostalCode(POSTAL_CODE))
           .thenThrow(new AddressProviderUnavailableException(
@@ -153,12 +155,12 @@ class AddressLookupServiceTests {
           ));
 
       when(brasilApiClient.findByPostalCode(POSTAL_CODE))
-          .thenReturn(expected);
+          .thenReturn(providerResponse);
 
-      AddressLookupResponse result =
-          addressLookupService.findByPostalCode(POSTAL_CODE);
+      AddressData result =
+          addressLookupAdapter.findByPostalCode(POSTAL_CODE);
 
-      assertEquals(expected, result);
+      assertEquals(expectedAddressData(), result);
 
       verify(viaCepClient).findByPostalCode(POSTAL_CODE);
       verify(brasilApiClient).findByPostalCode(POSTAL_CODE);
@@ -185,7 +187,7 @@ class AddressLookupServiceTests {
 
       PostalCodeNotFoundException exception = assertThrows(
           PostalCodeNotFoundException.class,
-          () -> addressLookupService.findByPostalCode(POSTAL_CODE)
+          () -> addressLookupAdapter.findByPostalCode(POSTAL_CODE)
       );
 
       assertEquals(
@@ -218,7 +220,7 @@ class AddressLookupServiceTests {
 
       AddressProviderUnavailableException exception = assertThrows(
           AddressProviderUnavailableException.class,
-          () -> addressLookupService.findByPostalCode(POSTAL_CODE)
+          () -> addressLookupAdapter.findByPostalCode(POSTAL_CODE)
       );
 
       assertEquals(
@@ -253,7 +255,7 @@ class AddressLookupServiceTests {
 
       AddressProviderUnavailableException exception = assertThrows(
           AddressProviderUnavailableException.class,
-          () -> addressLookupService.findByPostalCode(POSTAL_CODE)
+          () -> addressLookupAdapter.findByPostalCode(POSTAL_CODE)
       );
 
       assertEquals(
@@ -288,7 +290,7 @@ class AddressLookupServiceTests {
 
       AddressProviderUnavailableException exception = assertThrows(
           AddressProviderUnavailableException.class,
-          () -> addressLookupService.findByPostalCode(POSTAL_CODE)
+          () -> addressLookupAdapter.findByPostalCode(POSTAL_CODE)
       );
 
       assertEquals(
@@ -300,6 +302,16 @@ class AddressLookupServiceTests {
       verify(brasilApiClient).findByPostalCode(POSTAL_CODE);
       verifyNoMoreInteractions(viaCepClient, brasilApiClient);
     }
+  }
+
+  private static AddressData expectedAddressData() {
+    return new AddressData(
+        "Praça da Sé",
+        "Sé",
+        "São Paulo",
+        State.SP,
+        POSTAL_CODE
+    );
   }
 
   private static AddressLookupResponse expectedAddressResponse() {

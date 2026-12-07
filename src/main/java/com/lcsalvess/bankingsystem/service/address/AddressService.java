@@ -2,21 +2,18 @@ package com.lcsalvess.bankingsystem.service.address;
 
 import com.lcsalvess.bankingsystem.dto.request.address.AddressRequestDto;
 import com.lcsalvess.bankingsystem.entity.address.Address;
-import com.lcsalvess.bankingsystem.entity.address.State;
-import com.lcsalvess.bankingsystem.external.address.AddressLookupService;
-import com.lcsalvess.bankingsystem.external.address.dto.AddressLookupResponse;
 import org.springframework.stereotype.Service;
 
 /**
- * Coordinates address creation and postal code lookups through the address integration.
+ * Coordinates address creation and postal code lookups through an application-defined port.
  */
 @Service
 public class AddressService {
 
-  private final AddressLookupService addressLookupService;
+  private final AddressLookupPort addressLookupPort;
 
-  public AddressService(AddressLookupService addressLookupService) {
-    this.addressLookupService = addressLookupService;
+  public AddressService(AddressLookupPort addressLookupPort) {
+    this.addressLookupPort = addressLookupPort;
   }
 
   /**
@@ -40,22 +37,12 @@ public class AddressService {
   }
 
   /**
-   * Retrieves address information using a postal code and maps the integration response
-   * to the application's address data representation.
+   * Retrieves normalized address information using a postal code.
    *
    * @param postalCode postal code used to search for address information
-   * @return address data obtained from the lookup service
+   * @return address data obtained from the application lookup port
    */
   public AddressData findAddressByPostalCode(String postalCode) {
-    AddressLookupResponse response =
-        addressLookupService.findByPostalCode(postalCode);
-
-    return new AddressData(
-        response.streetName(),
-        response.neighborhood(),
-        response.city(),
-        State.valueOf(response.state()),
-        response.postalCode()
-    );
+    return addressLookupPort.findByPostalCode(postalCode);
   }
 }

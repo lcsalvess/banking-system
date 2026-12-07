@@ -13,7 +13,8 @@
 -- It is idempotent: objects already owned by banking_migrator remain owned
 -- by that role.
 --
--- Do not run this script against banking_system_test or a new, empty database.
+-- Do not run this script against dovaryn_test,
+-- dovaryn_privilege_test, or a new, empty database.
 -- It changes ownership only; it does not modify application data or migrations.
 
 BEGIN;
@@ -21,9 +22,13 @@ BEGIN;
 DO
 $$
     BEGIN
-        IF current_database() = 'banking_system_test' THEN
+        IF current_database() IN (
+                                  'dovaryn_test',
+                                  'dovaryn_privilege_test'
+            ) THEN
             RAISE EXCEPTION
-                'Refusing to transfer application ownership in the test database banking_system_test';
+                'Refusing to transfer application ownership in test database %',
+                current_database();
         END IF;
 
         IF NOT EXISTS (SELECT 1

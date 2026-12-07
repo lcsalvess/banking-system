@@ -29,7 +29,7 @@ jobs:
         image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
 
         env:
-          POSTGRES_DB: banking_system_test
+          POSTGRES_DB: dovaryn_test
           POSTGRES_USER: banking_test
           POSTGRES_PASSWORD: banking_test_password
 
@@ -37,7 +37,7 @@ jobs:
           - 5432:5432
 
         options: >-
-          --health-cmd "pg_isready -U banking_test -d banking_system_test"
+          --health-cmd "pg_isready -U banking_test -d dovaryn_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -45,7 +45,7 @@ jobs:
     env:
       SPRING_PROFILES_ACTIVE: test
       # Non-sensitive JDBC URL for the ephemeral CI PostgreSQL service.
-      DB_TEST_URL: jdbc:postgresql://localhost:5432/banking_system_test # trufflehog:ignore
+      DB_TEST_URL: jdbc:postgresql://localhost:5432/dovaryn_test # trufflehog:ignore
       DB_TEST_USERNAME: banking_test
       DB_TEST_PASSWORD: banking_test_password
       JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
@@ -97,7 +97,7 @@ jobs:
         image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
 
         env:
-          POSTGRES_DB: banking_privilege_test
+          POSTGRES_DB: dovaryn_privilege_test
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres_admin_password
 
@@ -105,14 +105,14 @@ jobs:
           - 5432:5432
 
         options: >-
-          --health-cmd "pg_isready -U postgres -d banking_privilege_test"
+          --health-cmd "pg_isready -U postgres -d dovaryn_privilege_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
 
     env:
       PGPASSWORD: postgres_admin_password
-      PRIVILEGE_TEST_DB_URL: jdbc:postgresql://localhost:5432/banking_privilege_test
+      PRIVILEGE_TEST_DB_URL: jdbc:postgresql://localhost:5432/dovaryn_privilege_test # trufflehog:ignore
       PRIVILEGE_TEST_MIGRATOR_USER: banking_migrator
       PRIVILEGE_TEST_MIGRATOR_PASSWORD: migrator_test_password
       PRIVILEGE_TEST_APP_USER: banking_app
@@ -136,9 +136,9 @@ jobs:
 
       - name: Provision database roles
         run: |
-          psql -h localhost -U postgres -d banking_privilege_test \
+          psql -h localhost -U postgres -d dovaryn_privilege_test \
             -v ON_ERROR_STOP=1 -f scripts/db/bootstrap-roles.sql
-          psql -h localhost -U postgres -d banking_privilege_test \
+          psql -h localhost -U postgres -d dovaryn_privilege_test \
             -v ON_ERROR_STOP=1 \
             -c "ALTER ROLE banking_migrator PASSWORD '${PRIVILEGE_TEST_MIGRATOR_PASSWORD}'" \
             -c "ALTER ROLE banking_app PASSWORD '${PRIVILEGE_TEST_APP_PASSWORD}'"

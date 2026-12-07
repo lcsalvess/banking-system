@@ -14,30 +14,30 @@
 Create the empty databases. Flyway creates and manages the schema on the first startup.
 
 ```sql
-CREATE DATABASE banking_system;
-CREATE DATABASE banking_system_test;
+CREATE DATABASE dovaryn_local;
+CREATE DATABASE dovaryn_test;
 ```
 
 #### Provision the local application and migration roles
 
-From the repository root, run `scripts/db/bootstrap-roles.sql` as a PostgreSQL administrator against the `banking_system` database. The script creates or hardens the login roles `banking_app` and `banking_migrator`, grants database connection and schema privileges, and prevents the runtime role from creating schema objects. It intentionally does not set or store passwords.
+From the repository root, run `scripts/db/bootstrap-roles.sql` as a PostgreSQL administrator against the `dovaryn_local` database. The script creates or hardens the login roles `banking_app` and `banking_migrator`, grants database connection and schema privileges, and prevents the runtime role from creating schema objects. It intentionally does not set or store passwords.
 
 If `psql` is installed and available in `PATH`, run:
 
 ```powershell
-psql -h localhost -U postgres -d banking_system -v ON_ERROR_STOP=1 -f scripts/db/bootstrap-roles.sql
+psql -h localhost -U postgres -d dovaryn_local -v ON_ERROR_STOP=1 -f scripts/db/bootstrap-roles.sql
 ```
 
-Alternatively, in pgAdmin, connect to `banking_system` as a PostgreSQL administrator, open **Query Tool**, paste the full contents of `scripts/db/bootstrap-roles.sql`, and execute it. Run this bootstrap script before the first application startup. It is safe to rerun for the same roles; existing passwords are not changed by the script.
+Alternatively, in pgAdmin, connect to `dovaryn_local` as a PostgreSQL administrator, open **Query Tool**, paste the full contents of `scripts/db/bootstrap-roles.sql`, and execute it. Run this bootstrap script before the first application startup. It is safe to rerun for the same roles; existing passwords are not changed by the script.
 
 Set passwords separately and securely. For example, use pgAdmin's login-role properties, or connect with `psql` as an administrator and run `\password banking_app` and `\password banking_migrator` to set them through password prompts. Do not put real passwords in this script or commit them to source control.
 
-For an **existing application database** whose objects were created by a previous database user, and which has successfully applied V19 or later, run `scripts/db/transfer-existing-ownership.sql` as a PostgreSQL administrator against that application database, after the bootstrap script and before starting the new application version. It transfers the existing tables, sequences, and applicable trigger functions to `banking_migrator`, including the ledger trigger function when V27 has already been applied. If the application already fails at startup because `banking_migrator` cannot revoke privileges on these tables, run the script and start the application again. The script is idempotent and refuses to run against `banking_system_test`. Do not run it on a new, empty database.
+For an **existing application database** whose objects were created by a previous database user, and which has successfully applied V19 or later, run `scripts/db/transfer-existing-ownership.sql` as a PostgreSQL administrator against that application database, after the bootstrap script and before starting the new application version. It transfers the existing tables, sequences, and applicable trigger functions to `banking_migrator`, including the ledger trigger function when V27 has already been applied. If the application already fails at startup because `banking_migrator` cannot revoke privileges on these tables, run the script and start the application again. The script is idempotent and refuses to run against `dovaryn_test` or `dovaryn_privilege_test`. Do not run it on a new, empty database.
 
 If `psql` is available, run:
 
 ```powershell
-psql -h localhost -U postgres -d banking_system -v ON_ERROR_STOP=1 -f scripts/db/transfer-existing-ownership.sql
+psql -h localhost -U postgres -d dovaryn_local -v ON_ERROR_STOP=1 -f scripts/db/transfer-existing-ownership.sql
 ```
 
 Alternatively, connect to the existing application database as an administrator in pgAdmin, open **Query Tool**, paste the full contents of the script, and execute it. The script runs its ownership changes in a transaction.
@@ -230,15 +230,15 @@ For request examples, see the [API reference](API.md).
 
 ## Testing
 
-The test suite runs against PostgreSQL using the `test` profile and the `banking_system_test` database. Flyway applies the same migrations used by the application, and Hibernate validates the resulting schema.
+The test suite runs against PostgreSQL using the `test` profile and the `dovaryn_test` database. Flyway applies the same migrations used by the application, and Hibernate validates the resulting schema.
 
 The Spring Boot-managed Flyway instance in the `test` profile includes `classpath:db/migration`, allowing Flyway to discover `afterConnect.sql`. Consequently, test migrations use the same explicit `America/Sao_Paulo` session timezone.
 
-For a fresh local setup, create a dedicated database role for tests and make it the owner of `banking_system_test`. Run the following commands as a PostgreSQL administrator, replacing the example password with a secure local value:
+For a fresh local setup, create a dedicated database role for tests and make it the owner of `dovaryn_test`. Run the following commands as a PostgreSQL administrator, replacing the example password with a secure local value:
 
 ```sql
 CREATE ROLE banking_test LOGIN PASSWORD 'replace-with-a-local-secret';
-ALTER DATABASE banking_system_test OWNER TO banking_test;
+ALTER DATABASE dovaryn_test OWNER TO banking_test;
 ```
 
 Configure the test environment variables as follows, replacing the example password with the password configured for `banking_test`:
@@ -248,7 +248,7 @@ Also configure `AUDIT_PSEUDONYMIZATION_KEY_TEST` with a separately generated Bas
 **Windows (PowerShell):**
 
 ```powershell
-$env:DB_TEST_URL = "jdbc:" + "postgresql://localhost:5432/banking_system_test"
+$env:DB_TEST_URL = "jdbc:" + "postgresql://localhost:5432/dovaryn_test"
 $env:DB_TEST_USERNAME = "banking_test"
 $env:DB_TEST_PASSWORD = "your-local-password"
 ```
@@ -256,14 +256,15 @@ $env:DB_TEST_PASSWORD = "your-local-password"
 **Linux / macOS:**
 
 ```bash
-export DB_TEST_URL="jdbc:"'postgresql://localhost:5432/banking_system_test'
+DB_PROTOCOL="postgresql"
+export DB_TEST_URL="jdbc:${DB_PROTOCOL}://localhost:5432/dovaryn_test"
 export DB_TEST_USERNAME=banking_test
 export DB_TEST_PASSWORD=your-local-password
 ```
 
 The `test` profile uses `DB_TEST_USERNAME` and `DB_TEST_PASSWORD` for both the application datasource and Flyway. The role must be able to apply migrations and clean up integration-test fixtures. Do not use the runtime `banking_app` credentials, whose production-style grants intentionally prohibit physical deletion from business tables and transaction history.
 
-The GitHub Actions workflow uses a dedicated `banking_test` user and a separate `banking_system_test` database. The `afterMigrate__apply_runtime_privileges.sql` privilege callback is not loaded in the `test` profile, keeping test fixture permissions separate from local and production privileges. The `afterConnect.sql` callback remains available through `classpath:db/migration`.
+The GitHub Actions workflow uses a dedicated `banking_test` user and a separate `dovaryn_test` database. The `afterMigrate__apply_runtime_privileges.sql` privilege callback is not loaded in the `test` profile, keeping test fixture permissions separate from local and production privileges. The `afterConnect.sql` callback remains available through `classpath:db/migration`.
 
 The runtime role's least-privilege grants are verified by `LeastPrivilegeSmokeTests`, and the application flows are exercised under that role by `RuntimePrivilegesEndToEndTests`. Both run only when the `PRIVILEGE_TEST_*` environment variables are set. The `least-privilege` job in GitHub Actions configures them.
 
@@ -271,14 +272,15 @@ The runtime role's least-privilege grants are verified by `LeastPrivilegeSmokeTe
 
 `RuntimePrivilegesEndToEndTests` starts the full application with the datasource connected as `banking_app` and Flyway as `banking_migrator`.
 
-For local execution, create an empty `banking_privilege_test` database. Run `scripts/db/bootstrap-roles.sql` as a PostgreSQL administrator against that database, then set the passwords for `banking_migrator` and `banking_app` to match the corresponding `PRIVILEGE_TEST_*` environment variables. The tests apply the database migrations themselves. `banking_app` has no `DELETE` privilege, so the end-to-end test leaves its fixtures in the database (with identifiers unique per run); use a throwaway database.
+For local execution, create an empty `dovaryn_privilege_test` database. Run `scripts/db/bootstrap-roles.sql` as a PostgreSQL administrator against that database, then set the passwords for `banking_migrator` and `banking_app` to match the corresponding `PRIVILEGE_TEST_*` environment variables. The tests apply the database migrations themselves. `banking_app` has no `DELETE` privilege, so the end-to-end test leaves its fixtures in the database (with identifiers unique per run); use a throwaway database.
 
 Run the following commands from the repository root, in this order. The smoke test verifies the migrations from an empty database, so it must run before the end-to-end test, which leaves the database migrated:
 
 #### Linux / macOS / Git Bash
 
 ```bash
-export PRIVILEGE_TEST_DB_URL=jdbc:postgresql://localhost:5432/banking_privilege_test
+PRIVILEGE_DB_PROTOCOL="postgresql"
+export PRIVILEGE_TEST_DB_URL="jdbc:${PRIVILEGE_DB_PROTOCOL}://localhost:5432/dovaryn_privilege_test"
 export PRIVILEGE_TEST_MIGRATOR_USER=banking_migrator
 export PRIVILEGE_TEST_MIGRATOR_PASSWORD=...
 export PRIVILEGE_TEST_APP_USER=banking_app
@@ -324,4 +326,4 @@ The test suite contains more than 450 test methods, including parameterized test
 - **Correlation ID filter tests** for ID generation, reuse, lowercase normalization, rejection of non-canonical values, and MDC cleanup.
 - **Other unit tests** for the global exception handler, database constraint mapping, pagination tie-breakers, the administrator bootstrap runner, and application startup.
 
-The tests use the `test` Spring profile and the `banking_system_test` database. They do not use an in-memory substitute for PostgreSQL.
+The tests use the `test` Spring profile and the `dovaryn_test` database. They do not use an in-memory substitute for PostgreSQL.

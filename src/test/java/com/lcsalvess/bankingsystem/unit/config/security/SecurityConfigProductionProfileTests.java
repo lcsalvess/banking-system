@@ -51,7 +51,7 @@ import org.springframework.web.context.WebApplicationContext;
 @ActiveProfiles("prod")
 @TestPropertySource(properties = {
     "spring.datasource.url="
-        + "jdbc:postgresql://localhost:5432/banking_system_test", // trufflehog:ignore
+        + "jdbc:postgresql://localhost:5432/dovaryn_test", // trufflehog:ignore
     "spring.datasource.username=test",
     "spring.datasource.password=test",
 

@@ -1,7 +1,7 @@
 package com.lcsalvess.bankingsystem.validation.messages;
 
 /**
- * Centralizes validation messages used throughout the banking system.
+ * Centralizes validation messages used throughout the system.
  *
  * <p>Organizes user-facing messages by validation domain, including passwords,
  * users, clients, addresses, accounts, transfers, and monetary values.

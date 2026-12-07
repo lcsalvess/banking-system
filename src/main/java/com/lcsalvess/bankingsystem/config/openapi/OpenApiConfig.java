@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Configures the OpenAPI documentation for the Banking System API.
+ * Configures the OpenAPI documentation for the API.
  *
  * <p>Defines API metadata, external documentation references, and
  * JWT bearer authentication requirements for protected endpoints.
@@ -20,7 +20,7 @@ import org.springframework.context.annotation.Configuration;
 public class OpenApiConfig {
 
   /**
-   * Creates the OpenAPI specification for the Banking System API.
+   * Creates the OpenAPI specification for the API.
    *
    * <p>Configures the API title, version, description, source code reference,
    * and HTTP bearer authentication using JWT.
@@ -28,13 +28,13 @@ public class OpenApiConfig {
    * @param applicationVersion the application version displayed in the API documentation
    * @return the configured OpenAPI specification
    */
-  @Bean(name = "bankingSystemOpenAPI")
-  public OpenAPI bankingSystemOpenApi(
+  @Bean(name = "dovarynOpenAPI")
+  public OpenAPI dovarynOpenApi(
       @Value("${info.app.version}") String applicationVersion
   ) {
     return new OpenAPI()
         .info(new Info()
-            .title("Banking System API")
+            .title("Dovaryn Banking API")
             .version(applicationVersion)
             .description(
                 """

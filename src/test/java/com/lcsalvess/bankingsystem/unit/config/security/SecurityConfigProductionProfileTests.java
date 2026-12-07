@@ -64,7 +64,6 @@ import org.springframework.web.context.WebApplicationContext;
 
     "jwt.secret=" + SecurityConfigTests.SECRET,
     "jwt.expiration=3600",
-    "jwt.issuer=" + SecurityConfigTests.ISSUER
 })
 class SecurityConfigProductionProfileTests {
 

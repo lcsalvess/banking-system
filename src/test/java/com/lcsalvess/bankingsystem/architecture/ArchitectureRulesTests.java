@@ -3,7 +3,7 @@ package com.lcsalvess.bankingsystem.architecture;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
-import com.lcsalvess.bankingsystem.BankingSystemApplication;
+import com.lcsalvess.bankingsystem.DovarynApplication;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -14,10 +14,10 @@ import com.tngtech.archunit.lang.ArchRule;
  */
 @SuppressWarnings("unused")
 @AnalyzeClasses(
-    packagesOf = BankingSystemApplication.class,
+    packagesOf = DovarynApplication.class,
     importOptions = ImportOption.DoNotIncludeTests.class
 )
-public class BankingSystemArchitectureTests {
+public class ArchitectureRulesTests {
 
   @ArchTest
   public static final ArchRule CONTROLLERS_MUST_NOT_ACCESS_REPOSITORIES =

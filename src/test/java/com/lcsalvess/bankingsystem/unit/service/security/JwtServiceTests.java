@@ -56,7 +56,7 @@ class JwtServiceTests {
   private static final String OTHER_SECRET =
       "b3V0cmEtY2hhdmUtc2VjcmV0YS1jb21wbGV0YW1lbnRlLWRpZmVyZW50ZS02NA==";
 
-  private static final String ISSUER = "banking-system-test";
+  private static final String ISSUER = "dovaryn-core-test";
   private static final long EXPIRATION_IN_SECONDS = 3600L;
 
   private JwtService jwtService;

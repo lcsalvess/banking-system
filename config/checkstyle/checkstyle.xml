@@ -4,7 +4,7 @@
         "https://checkstyle.org/dtds/configuration_1_3.dtd">
 
 <!--
-  Banking System Checkstyle configuration.
+  Project Checkstyle configuration.
 
   Based on selected Google Java Style checks, adapted for this project:
   - two-space block indentation and four-space continuation indentation;

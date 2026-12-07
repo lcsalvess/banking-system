@@ -40,7 +40,7 @@ public class BalanceReconciliationJob {
    * Runtime exceptions are caught to prevent an execution failure from propagating
    * beyond the scheduled task.
    */
-  @Scheduled(cron = "${banking.reconciliation.cron}", zone = AppTimeZone.ID)
+  @Scheduled(cron = "${core.transaction.reconciliation.cron}", zone = AppTimeZone.ID)
   public void run() {
     try {
       reconcile();

@@ -46,11 +46,12 @@
   support efficient cleanup of expired idempotency records. `V19__create_audit_events.sql` creates the persistent
   `audit_events` table for audit records, including actor/action/target metadata, a timestamp, and the correlation ID,
   with database-side protection against `UPDATE`, `DELETE`, and `TRUNCATE`.
-- `V20__configure_application_privileges.sql` establishes the initial table and sequence grants using the historical
+- `V20__configure_application_privileges.sql` historically established the initial table and sequence grants using the
   PostgreSQL role names `banking_app` (runtime) and `banking_migrator` (migration). These names are retained in the
-  already-versioned migration to preserve its checksum. The effective current runtime privilege policy is maintained by
-  the `afterMigrate__apply_runtime_privileges.sql` callback, which uses the current roles `dovaryn_api` and
-  `dovaryn_migrator`.
+  already-versioned migration to preserve its checksum. The grants run only when Flyway connects as `banking_migrator`;
+  in new installations, which use `dovaryn_migrator`, the migration skips them with a notice. The effective runtime
+  privilege policy is maintained by the `afterMigrate__apply_runtime_privileges.sql` callback, which uses the current
+  roles `dovaryn_api` and `dovaryn_migrator`.
 - `V21__allow_runtime_updates_to_checking_accounts.sql` historically grants `UPDATE` on `checking_accounts` to support
   Hibernate's pessimistic locking with joined inheritance. The current callback supersedes this grant and revokes it
   because account locking now targets only the base `accounts` table.

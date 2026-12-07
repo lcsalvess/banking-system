@@ -33,7 +33,7 @@ public class TransactionIdempotencyCleanupJob {
   ) {
     if (retentionDays < 1) {
       throw new IllegalArgumentException(
-          "banking.idempotency.retention-days must be greater than or equal to 1."
+          "core.transaction.idempotency.retention-days must be greater than or equal to 1."
       );
     }
 
@@ -60,7 +60,7 @@ public class TransactionIdempotencyCleanupJob {
    * <p>Logs the number of deleted records after the cleanup completes.
    */
   @Scheduled(
-      cron = "${banking.idempotency.cleanup-cron:0 30 3 * * *}",
+      cron = "${core.transaction.idempotency.cleanup-cron:0 30 3 * * *}",
       zone = "America/Sao_Paulo"
   )
   public void cleanUp() {

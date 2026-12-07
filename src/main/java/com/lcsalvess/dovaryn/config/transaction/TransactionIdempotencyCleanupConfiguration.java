@@ -27,7 +27,7 @@ public class TransactionIdempotencyCleanupConfiguration {
   @Bean
   public TransactionIdempotencyCleanupJob transactionIdempotencyCleanupJob(
       TransactionIdempotencyRepository idempotencyRepository,
-      @Value("${banking.idempotency.retention-days:7}") int retentionDays
+      @Value("${core.transaction.idempotency.retention-days:7}") int retentionDays
   ) {
     return TransactionIdempotencyCleanupJob.create(
         idempotencyRepository,

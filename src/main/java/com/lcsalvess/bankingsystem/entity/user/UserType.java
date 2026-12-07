@@ -1,7 +1,7 @@
 package com.lcsalvess.bankingsystem.entity.user;
 
 /**
- * Defines the types of users registered in the banking system.
+ * Defines the types of users registered in the system.
  *
  * <p>Distinguishes human users from system-managed users.
  */

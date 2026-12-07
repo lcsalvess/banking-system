@@ -13,8 +13,8 @@
     <groupId>com.lcsalvess</groupId>
     <artifactId>banking-system</artifactId>
     <version>1.0.0-SNAPSHOT</version>
-    <name>Banking System</name>
-    <description>RESTful banking system developed with Java and Spring Boot</description>
+    <name>Dovaryn Banking Platform</name>
+    <description>RESTful banking platform built with Java 21, Spring Boot, and PostgreSQL</description>
     <url>https://github.com/lcsalvess/banking-system</url>
 
     <licenses>

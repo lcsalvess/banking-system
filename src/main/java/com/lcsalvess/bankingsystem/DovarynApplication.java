@@ -6,19 +6,19 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * Main entry point for the Banking System Spring Boot application.
+ * Main entry point for the Dovaryn application.
  */
 @ConfigurationPropertiesScan
 @EnableScheduling
 @SpringBootApplication
-public class BankingSystemApplication {
+public class DovarynApplication {
 
   /**
-   * Starts the Banking System application.
+   * Starts the Dovaryn application.
    *
    * @param args command-line arguments passed to the application
    */
   public static void main(String[] args) {
-    SpringApplication.run(BankingSystemApplication.class, args);
+    SpringApplication.run(DovarynApplication.class, args);
   }
 }

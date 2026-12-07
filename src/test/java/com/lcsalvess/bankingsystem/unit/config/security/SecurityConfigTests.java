@@ -51,6 +51,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -126,8 +127,7 @@ import org.springframework.web.context.WebApplicationContext;
     "springdoc.swagger-ui.enabled=true",
 
     "jwt.secret=" + SecurityConfigTests.SECRET,
-    "jwt.expiration=3600",
-    "jwt.issuer=" + SecurityConfigTests.ISSUER
+    "jwt.expiration=3600"
 })
 class SecurityConfigTests {
 
@@ -139,7 +139,8 @@ class SecurityConfigTests {
   private static final String OTHER_SECRET =
       "b3V0cmEtY2hhdmUtc2VjcmV0YS1jb21wbGV0YW1lbnRlLWRpZmVyZW50ZS02NA==";
 
-  static final String ISSUER = "banking-system-test";
+  @Value("${jwt.issuer}")
+  private String jwtIssuer;
 
   private static final String USERNAME = "security.user.test";
   private static final String PASSWORD = "SecurityPassword123!";
@@ -244,7 +245,7 @@ class SecurityConfigTests {
     @Test
     @DisplayName("Should allow login with an expired token in the header")
     void shouldAllowLoginWithExpiredToken() throws Exception {
-      String token = serviceOf(SECRET, -60, ISSUER)
+      String token = serviceOf(SECRET, -60, jwtIssuer)
           .generateToken(createUser(Role.EMPLOYEE));
 
       MvcResult result = mockMvc.perform(post(LOGIN_URL)
@@ -362,7 +363,7 @@ class SecurityConfigTests {
     @Test
     @DisplayName("Should return 401 for an expired token")
     void shouldReturn401ForExpiredToken() throws Exception {
-      String token = serviceOf(SECRET, -60, ISSUER)
+      String token = serviceOf(SECRET, -60, jwtIssuer)
           .generateToken(createUser(Role.EMPLOYEE));
 
       expectUnauthorized(mockMvc.perform(get(PROTECTED_URL)
@@ -374,7 +375,7 @@ class SecurityConfigTests {
     @Test
     @DisplayName("Should return 401 for a token signed with another key")
     void shouldReturn401ForTokenSignedWithAnotherKey() throws Exception {
-      String token = serviceOf(OTHER_SECRET, 3600, ISSUER)
+      String token = serviceOf(OTHER_SECRET, 3600, jwtIssuer)
           .generateToken(createUser(Role.EMPLOYEE));
 
       expectUnauthorized(mockMvc.perform(get(PROTECTED_URL)
@@ -797,7 +798,7 @@ class SecurityConfigTests {
     void shouldReturn401ForTokenWithInvalidVersionClaim() throws Exception {
       String token = Jwts.builder()
           .subject(USERNAME)
-          .issuer(ISSUER)
+          .issuer(jwtIssuer)
           .issuedAt(Date.from(Instant.now()))
           .expiration(Date.from(Instant.now().plusSeconds(3600)))
           .claim("tv", "invalid")
@@ -1130,10 +1131,10 @@ class SecurityConfigTests {
   /**
    * Builds a signed token without the required "tv" claim.
    */
-  private static String tokenWithoutVersion() {
+  private String tokenWithoutVersion() {
     return Jwts.builder()
         .subject(USERNAME)
-        .issuer(ISSUER)
+        .issuer(jwtIssuer)
         .issuedAt(Date.from(Instant.now()))
         .expiration(Date.from(Instant.now().plusSeconds(3600)))
         .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET)))

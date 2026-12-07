@@ -28,10 +28,10 @@ class OpenApiConfigTests {
   private final OpenApiConfig config = new OpenApiConfig();
 
   @Nested
-  @DisplayName("bankingSystemOpenAPI")
-  class BankingSystemOpenApiTests {
+  @DisplayName("dovarynOpenAPI")
+  class DovarynOpenApiTests {
 
-    private final OpenAPI openApi = config.bankingSystemOpenApi(APPLICATION_VERSION);
+    private final OpenAPI openApi = config.dovarynOpenApi(APPLICATION_VERSION);
 
     @Test
     @DisplayName("Should describe the API")
@@ -39,7 +39,7 @@ class OpenApiConfigTests {
       Info info = openApi.getInfo();
 
       assertNotNull(info);
-      assertEquals("Banking System API", info.getTitle());
+      assertEquals("Dovaryn Banking API", info.getTitle());
       assertTrue(info.getDescription().contains("RESTful banking API"));
       assertTrue(info.getDescription().contains("login endpoint"));
       assertTrue(info.getDescription().contains("Authorize"));
@@ -49,7 +49,7 @@ class OpenApiConfigTests {
     @DisplayName("Should use the application version provided by configuration")
     void shouldUseTheProvidedApplicationVersion() {
       assertEquals(APPLICATION_VERSION, openApi.getInfo().getVersion());
-      assertEquals("2.5.1", config.bankingSystemOpenApi("2.5.1").getInfo().getVersion());
+      assertEquals("2.5.1", config.dovarynOpenApi("2.5.1").getInfo().getVersion());
     }
 
     @Test

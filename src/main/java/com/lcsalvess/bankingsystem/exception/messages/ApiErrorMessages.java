@@ -3,7 +3,7 @@ package com.lcsalvess.bankingsystem.exception.messages;
 import com.lcsalvess.bankingsystem.validation.messages.ValidationMessages;
 
 /**
- * Centralizes standardized error messages returned by the Banking System API.
+ * Centralizes standardized error messages returned by the API.
  *
  * <p>Groups messages by domain to promote consistency across exception handling,
  * validation, authentication, and integration layers.

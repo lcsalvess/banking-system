@@ -73,7 +73,7 @@ public class TransactionService {
     validateBalanceLimit(account, dto.amount());
 
     User performedBy = currentUserService.getCurrentUser();
-    String username = performedBy.getUsername();
+    final String actorId = String.valueOf(performedBy.getId());
 
     account.credit(dto.amount());
 
@@ -87,10 +87,8 @@ public class TransactionService {
     eventPublisher.publishEvent(
         new TransactionOperationEvent(
             TransactionType.DEPOSIT,
-            account.getAccountNumber(),
-            dto.amount(),
-            username,
-            transaction.getTransactionCode()
+            transaction.getTransactionCode(),
+            actorId
         )
     );
 
@@ -116,7 +114,7 @@ public class TransactionService {
     validateBalance(account, dto.amount());
 
     User performedBy = currentUserService.getCurrentUser();
-    String username = performedBy.getUsername();
+    final String actorId = String.valueOf(performedBy.getId());
 
     account.debit(dto.amount());
 
@@ -130,10 +128,8 @@ public class TransactionService {
     eventPublisher.publishEvent(
         new TransactionOperationEvent(
             TransactionType.WITHDRAWAL,
-            account.getAccountNumber(),
-            dto.amount(),
-            username,
-            transaction.getTransactionCode()
+            transaction.getTransactionCode(),
+            actorId
         )
     );
 
@@ -172,7 +168,7 @@ public class TransactionService {
     validateBalanceLimit(toAccount, dto.amount());
 
     User performedBy = currentUserService.getCurrentUser();
-    final String username = performedBy.getUsername();
+    final String actorId = String.valueOf(performedBy.getId());
 
     fromAccount.debit(dto.amount());
     toAccount.credit(dto.amount());
@@ -199,11 +195,8 @@ public class TransactionService {
     eventPublisher.publishEvent(
         new TransactionTransferEvent(
             TransactionType.TRANSFER_SENT,
-            fromAccount.getAccountNumber(),
-            toAccount.getAccountNumber(),
-            dto.amount(),
-            username,
-            transferCode
+            transferCode,
+            actorId
         )
     );
 

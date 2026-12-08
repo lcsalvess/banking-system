@@ -9,12 +9,13 @@ import org.springframework.transaction.event.TransactionalEventListener;
 /**
  * Handles transaction events after their associated database transactions commit.
  *
- * <p>Logs successfully completed deposit, withdrawal, and transfer operations.
+ * <p>Logs successfully completed deposit, withdrawal, and transfer operations.</p>
  */
 @Component
 public class TransactionEventListener {
 
-  private static final Logger log = LoggerFactory.getLogger(TransactionEventListener.class);
+  private static final Logger log =
+      LoggerFactory.getLogger(TransactionEventListener.class);
 
   /**
    * Logs a successfully completed account transaction.
@@ -23,11 +24,10 @@ public class TransactionEventListener {
    */
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
   public void handleTransactionOperation(TransactionOperationEvent event) {
-    log.info("{} successfully processed: account={}, amount={}, user={}",
+    log.info("{} successfully processed: transactionCode={}, actorId={}",
         event.type(),
-        event.accountNumber(),
-        event.amount(),
-        event.username());
+        event.transactionCode(),
+        event.actorId());
   }
 
   /**
@@ -37,11 +37,9 @@ public class TransactionEventListener {
    */
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
   public void handleTransactionTransferOperation(TransactionTransferEvent event) {
-    log.info("{} successfully processed: from={}, to={}, amount={}, user={}",
+    log.info("{} successfully processed: transferCode={}, actorId={}",
         event.type(),
-        event.fromAccountNumber(),
-        event.toAccountNumber(),
-        event.amount(),
-        event.username());
+        event.transferCode(),
+        event.actorId());
   }
 }

@@ -20,7 +20,7 @@ import com.lcsalvess.dovaryn.event.user.UserOperationType;
 import com.lcsalvess.dovaryn.event.user.UserRoleChangedEvent;
 import com.lcsalvess.dovaryn.service.audit.listener.AuditEventListener;
 import com.lcsalvess.dovaryn.service.audit.recording.AuditService;
-import java.math.BigDecimal;
+import com.lcsalvess.dovaryn.util.actor.SystemActor;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -35,8 +35,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class AuditEventListenerTests {
 
   private static final String USERNAME = "joe.doe";
-  private static final String ACCOUNT_NUMBER = "123456";
-  private static final BigDecimal AMOUNT = new BigDecimal("10.00");
+  private static final String ACTOR_ID = "42";
 
   @Mock
   private AuditService auditService;
@@ -145,10 +144,8 @@ class AuditEventListenerTests {
     listener.handleTransactionOperation(
         new TransactionOperationEvent(
             type,
-            ACCOUNT_NUMBER,
-            AMOUNT,
-            USERNAME,
-            transactionCode
+            transactionCode,
+            ACTOR_ID
         )
     );
 
@@ -171,10 +168,8 @@ class AuditEventListenerTests {
     listener.handleTransactionOperation(
         new TransactionOperationEvent(
             TransactionType.YIELD,
-            ACCOUNT_NUMBER,
-            AMOUNT,
-            "SYSTEM",
-            transactionCode
+            transactionCode,
+            SystemActor.NAME
         )
     );
 
@@ -191,10 +186,8 @@ class AuditEventListenerTests {
   void shouldRejectDailyYieldWithoutTransactionCode() {
     TransactionOperationEvent event = new TransactionOperationEvent(
         TransactionType.YIELD,
-        ACCOUNT_NUMBER,
-        AMOUNT,
-        "SYSTEM",
-        null
+        null,
+        SystemActor.NAME
     );
 
     assertThrows(
@@ -212,11 +205,8 @@ class AuditEventListenerTests {
     listener.handleTransactionTransfer(
         new TransactionTransferEvent(
             TransactionType.TRANSFER_SENT,
-            ACCOUNT_NUMBER,
-            "654321",
-            AMOUNT,
-            USERNAME,
-            transferCode
+            transferCode,
+            ACTOR_ID
         )
     );
 

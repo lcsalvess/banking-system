@@ -55,12 +55,12 @@ public class DailyYieldService {
    * are handled idempotently.
    *
    * @param accountNumber the savings account number
-   * @param accountDigit the savings account check digit
+   * @param accountDigit  the savings account check digit
    * @param referenceDate the date for which the yield is being processed
    * @return the result of the daily yield processing operation
-   * @throws IllegalArgumentException if the reference date is null or in the future
-   * @throws IllegalStateException if the reference date is not the next date in sequence
-   * @throws AccountIsNotActiveException if the account is not active
+   * @throws IllegalArgumentException     if the reference date is null or in the future
+   * @throws IllegalStateException        if the reference date is not the next date in sequence
+   * @throws AccountIsNotActiveException  if the account is not active
    * @throws AccountIsNotSavingsException if the account is not a savings account
    */
   @Transactional
@@ -178,10 +178,8 @@ public class DailyYieldService {
     eventPublisher.publishEvent(
         new TransactionOperationEvent(
             TransactionType.YIELD,
-            savingsAccount.getAccountNumber(),
-            yieldAmount,
-            SystemActor.NAME,
-            yieldTransaction.getTransactionCode()
+            yieldTransaction.getTransactionCode(),
+            SystemActor.NAME
         )
     );
 

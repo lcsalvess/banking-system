@@ -64,7 +64,9 @@ public class TransactionServiceTests {
   private static final String PROVIDER =
       "com.lcsalvess.dovaryn.unit.service.transaction.TransactionServiceTests#";
 
-  private static final User TEST_USER = UserTestFactory.userBuilder().build();
+  private static final User TEST_USER = UserTestFactory.userBuilder()
+      .withId(42L)
+      .build();
 
   private static final String ACCOUNT_NUMBER = "00001";
   private static final String ACCOUNT_DIGIT = "9";
@@ -141,10 +143,8 @@ public class TransactionServiceTests {
       verify(eventPublisher).publishEvent(
           new TransactionOperationEvent(
               TransactionType.DEPOSIT,
-              ACCOUNT_NUMBER,
-              OPERATION_AMOUNT,
-              TEST_USER.getUsername(),
-              transactionCaptor.getValue().getTransactionCode()
+              transactionCaptor.getValue().getTransactionCode(),
+              String.valueOf(TEST_USER.getId())
           )
       );
 
@@ -270,10 +270,8 @@ public class TransactionServiceTests {
       verify(eventPublisher).publishEvent(
           new TransactionOperationEvent(
               TransactionType.WITHDRAWAL,
-              ACCOUNT_NUMBER,
-              amount,
-              TEST_USER.getUsername(),
-              transactionCaptor.getValue().getTransactionCode()
+              transactionCaptor.getValue().getTransactionCode(),
+              String.valueOf(TEST_USER.getId())
           )
       );
 
@@ -386,11 +384,8 @@ public class TransactionServiceTests {
       verify(eventPublisher).publishEvent(
           new TransactionTransferEvent(
               TransactionType.TRANSFER_SENT,
-              ACCOUNT_NUMBER,
-              DESTINATION_NUMBER,
-              amount,
-              TEST_USER.getUsername(),
-              transactionCaptor.getAllValues().getFirst().getTransferCode()
+              transactionCaptor.getAllValues().getFirst().getTransferCode(),
+              String.valueOf(TEST_USER.getId())
           )
       );
 

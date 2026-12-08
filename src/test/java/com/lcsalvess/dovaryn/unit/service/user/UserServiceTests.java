@@ -57,6 +57,8 @@ class UserServiceTests {
 
   private static final String PASSWORD = "SecurePass123!";
   private static final String ENCODED_PASSWORD = "encoded-password";
+  private static final long ACTOR_USER_ID = 47L;
+  private static final String ACTOR_ID = "47";
 
   private final AtomicLong employeeIdSequence = new AtomicLong();
 
@@ -185,6 +187,7 @@ class UserServiceTests {
     void shouldCreateUserSuccessfully() {
       UserRequestDto dto = createUserRequestDto();
       String employeeId = "EMP-UNIT-000001";
+      User actor = createUserWithId(Role.ADMIN, ACTOR_USER_ID);
 
       User savedUser = UserTestFactory.userBuilder()
           .withId(1L)
@@ -211,6 +214,9 @@ class UserServiceTests {
       when(userRepository.save(any(User.class)))
           .thenReturn(savedUser);
 
+      when(currentUserService.getCurrentUser())
+          .thenReturn(actor);
+
       UserResponseDto response = userService.create(dto);
 
       assertEquals(savedUser.getEmployeeId(), response.employeeId());
@@ -225,10 +231,12 @@ class UserServiceTests {
       verify(employeeIdGenerator).generate();
       verify(passwordEncoder).encode(dto.password());
       verify(userRepository).save(any(User.class));
+      verify(currentUserService).getCurrentUser();
 
       verify(eventPublisher).publishEvent(
           new UserOperationEvent(
               savedUser.getId(),
+              ACTOR_ID,
               UserOperationType.CREATED
           )
       );
@@ -302,9 +310,13 @@ class UserServiceTests {
     @DisplayName("Should reactivate an inactive user successfully")
     void shouldReactivateInactiveUser() {
       User employee = createUser(Role.EMPLOYEE, false);
+      User actor = createUserWithId(Role.ADMIN, ACTOR_USER_ID);
 
       when(userRepository.findByEmployeeIdForUpdate(employee.getEmployeeId()))
           .thenReturn(Optional.of(employee));
+
+      when(currentUserService.getCurrentUser())
+          .thenReturn(actor);
 
       UserResponseDto response = userService.reactivate(employee.getEmployeeId());
 
@@ -318,10 +330,12 @@ class UserServiceTests {
       assertTrue(employee.isActive());
 
       verify(userRepository).findByEmployeeIdForUpdate(employee.getEmployeeId());
+      verify(currentUserService).getCurrentUser();
 
       verify(eventPublisher).publishEvent(
           new UserOperationEvent(
               employee.getId(),
+              ACTOR_ID,
               UserOperationType.REACTIVATED
           )
       );
@@ -375,7 +389,13 @@ class UserServiceTests {
     @DisplayName("Should deactivate an administrator when other active administrators exist")
     void shouldDeactivateAdminWhenOtherActiveAdminsExist() {
       User admin = createUser(Role.ADMIN, true);
-      User anotherAdmin = createUser(Role.ADMIN, true);
+      User anotherAdmin = createUserWithId(Role.ADMIN, ACTOR_USER_ID);
+
+      when(currentUserService.findCurrentUser())
+          .thenReturn(Optional.of(anotherAdmin));
+
+      when(currentUserService.getCurrentUser())
+          .thenReturn(anotherAdmin);
 
       when(userRepository.existsByEmployeeIdAndRole(
           admin.getEmployeeId(),
@@ -405,10 +425,12 @@ class UserServiceTests {
       );
       verify(userRepository).findActiveUsersByRoleForUpdate(Role.ADMIN);
       verify(userRepository).findByEmployeeIdForUpdate(admin.getEmployeeId());
+      verify(currentUserService).getCurrentUser();
 
       verify(eventPublisher).publishEvent(
           new UserOperationEvent(
               admin.getId(),
+              ACTOR_ID,
               UserOperationType.DEACTIVATED
           )
       );
@@ -540,6 +562,13 @@ class UserServiceTests {
     @DisplayName("Should deactivate an employee without checking active administrators")
     void shouldDeactivateEmployeeWithoutCheckingAdmins() {
       User employee = createUser(Role.EMPLOYEE, true);
+      User actor = createUserWithId(Role.ADMIN, ACTOR_USER_ID);
+
+      when(currentUserService.findCurrentUser())
+          .thenReturn(Optional.of(actor));
+
+      when(currentUserService.getCurrentUser())
+          .thenReturn(actor);
 
       when(userRepository.existsByEmployeeIdAndRole(
           employee.getEmployeeId(),
@@ -568,9 +597,12 @@ class UserServiceTests {
       verify(userRepository, never())
           .findActiveUsersByRoleForUpdate(any());
 
+      verify(currentUserService).getCurrentUser();
+
       verify(eventPublisher).publishEvent(
           new UserOperationEvent(
               employee.getId(),
+              ACTOR_ID,
               UserOperationType.DEACTIVATED
           )
       );
@@ -601,10 +633,13 @@ class UserServiceTests {
         "Should not block the self-deactivation check when the caller is not an administrator"
     )
     void shouldNotBlockWhenCallerIsNotAdministrator() {
-      User employee = createUser(Role.EMPLOYEE, true);
+      User employee = createUserWithId(Role.EMPLOYEE, ACTOR_USER_ID);
 
       when(currentUserService.findCurrentUser())
           .thenReturn(Optional.of(employee));
+
+      when(currentUserService.getCurrentUser())
+          .thenReturn(employee);
 
       when(userRepository.existsByEmployeeIdAndRole(
           employee.getEmployeeId(),
@@ -622,6 +657,7 @@ class UserServiceTests {
       verify(eventPublisher).publishEvent(
           new UserOperationEvent(
               employee.getId(),
+              ACTOR_ID,
               UserOperationType.DEACTIVATED
           )
       );
@@ -630,11 +666,14 @@ class UserServiceTests {
     @Test
     @DisplayName("Should allow an administrator to deactivate a different user")
     void shouldAllowAdminToDeactivateAnotherUser() {
-      User caller = createUser(Role.ADMIN, true);
+      User caller = createUserWithId(Role.ADMIN, ACTOR_USER_ID);
       User target = createUser(Role.EMPLOYEE, true);
 
       when(currentUserService.findCurrentUser())
           .thenReturn(Optional.of(caller));
+
+      when(currentUserService.getCurrentUser())
+          .thenReturn(caller);
 
       when(userRepository.existsByEmployeeIdAndRole(
           target.getEmployeeId(),
@@ -653,6 +692,7 @@ class UserServiceTests {
       verify(eventPublisher).publishEvent(
           new UserOperationEvent(
               target.getId(),
+              ACTOR_ID,
               UserOperationType.DEACTIVATED
           )
       );
@@ -666,7 +706,7 @@ class UserServiceTests {
     @Test
     @DisplayName("Should change the role, invalidate tokens and publish the event")
     void shouldChangeRoleAndRevokeTokens() {
-      User caller = createUserWithId(Role.ADMIN, 1L);
+      User caller = createUserWithId(Role.ADMIN, ACTOR_USER_ID);
       User target = createUserWithId(Role.EMPLOYEE, 2L);
 
       when(currentUserService.findCurrentUser())
@@ -691,6 +731,7 @@ class UserServiceTests {
       verify(eventPublisher).publishEvent(
           new UserRoleChangedEvent(
               target.getId(),
+              ACTOR_ID,
               Role.EMPLOYEE,
               Role.AUDITOR
           )
@@ -700,7 +741,7 @@ class UserServiceTests {
     @Test
     @DisplayName("Should demote another administrator while the caller remains an administrator")
     void shouldDemoteAnotherAdministrator() {
-      User caller = createUserWithId(Role.ADMIN, 1L);
+      User caller = createUserWithId(Role.ADMIN, ACTOR_USER_ID);
       User target = createUserWithId(Role.ADMIN, 2L);
 
       when(currentUserService.findCurrentUser())
@@ -724,6 +765,7 @@ class UserServiceTests {
       verify(eventPublisher).publishEvent(
           new UserRoleChangedEvent(
               target.getId(),
+              ACTOR_ID,
               Role.ADMIN,
               Role.EMPLOYEE
           )
@@ -733,7 +775,7 @@ class UserServiceTests {
     @Test
     @DisplayName("Should reject an administrator attempting to change their own role")
     void shouldRejectSelfRoleChange() {
-      User caller = createUserWithId(Role.ADMIN, 1L);
+      User caller = createUserWithId(Role.ADMIN, ACTOR_USER_ID);
 
       when(currentUserService.findCurrentUser())
           .thenReturn(Optional.of(caller));
@@ -759,7 +801,7 @@ class UserServiceTests {
     @Test
     @DisplayName("Should do nothing when the user already has the requested role")
     void shouldDoNothingWhenRoleIsUnchanged() {
-      User caller = createUserWithId(Role.ADMIN, 1L);
+      User caller = createUserWithId(Role.ADMIN, ACTOR_USER_ID);
       User target = createUserWithId(Role.EMPLOYEE, 2L);
 
       when(currentUserService.findCurrentUser())
@@ -786,7 +828,7 @@ class UserServiceTests {
     @Test
     @DisplayName("Should throw an exception when the user does not exist")
     void shouldThrowWhenUserDoesNotExist() {
-      User caller = createUserWithId(Role.ADMIN, 1L);
+      User caller = createUserWithId(Role.ADMIN, ACTOR_USER_ID);
       String employeeId = "EMP-UNIT-404";
 
       when(currentUserService.findCurrentUser())
@@ -807,7 +849,7 @@ class UserServiceTests {
     @Test
     @DisplayName("Should deny the operation when the caller is no longer an active administrator")
     void shouldDenyWhenCallerIsNoLongerAnActiveAdministrator() {
-      User caller = createUserWithId(Role.ADMIN, 1L);
+      User caller = createUserWithId(Role.ADMIN, ACTOR_USER_ID);
       User otherAdmin = createUserWithId(Role.ADMIN, 3L);
       User target = createUserWithId(Role.ADMIN, 2L);
 

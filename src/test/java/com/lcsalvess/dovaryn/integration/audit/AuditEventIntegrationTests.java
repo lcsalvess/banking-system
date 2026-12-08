@@ -36,7 +36,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Proves against PostgreSQL that the audit trail is append-only and that
  * audit records participate in the transaction of the audited operation.
  *
- * <p> The successful commit scenarios intentionally leave rows in the test
+ * <p>The successful commit scenarios intentionally leave rows in the test
  * database. All other scenarios are rolled back.
  */
 @ActiveProfiles("test")
@@ -142,10 +142,15 @@ class AuditEventIntegrationTests {
   @DisplayName("Should write the audit row when the operation commits")
   void shouldWriteAuditRowWhenOperationCommits() {
     long userId = randomUserId();
+    User actor = createAuditActor();
 
     transactionTemplate.executeWithoutResult(status ->
         eventPublisher.publishEvent(
-            new UserOperationEvent(userId, UserOperationType.CREATED)
+            new UserOperationEvent(
+                userId,
+                String.valueOf(actor.getId()),
+                UserOperationType.CREATED
+            )
         )
     );
 
@@ -263,12 +268,17 @@ class AuditEventIntegrationTests {
   @DisplayName("Should not write the audit row when the operation rolls back")
   void shouldNotWriteAuditRowWhenOperationRollsBack() {
     long userId = randomUserId();
+    User actor = createAuditActor();
 
     assertThrows(
         IllegalStateException.class,
         () -> transactionTemplate.executeWithoutResult(status -> {
           eventPublisher.publishEvent(
-              new UserOperationEvent(userId, UserOperationType.CREATED)
+              new UserOperationEvent(
+                  userId,
+                  String.valueOf(actor.getId()),
+                  UserOperationType.CREATED
+              )
           );
 
           throw new IllegalStateException("forced rollback");

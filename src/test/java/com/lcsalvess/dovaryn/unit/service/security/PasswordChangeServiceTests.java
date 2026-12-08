@@ -123,7 +123,11 @@ class PasswordChangeServiceTests {
       assertEquals(1, persistedUser.getTokenVersion());
 
       verify(eventPublisher).publishEvent(
-          new UserOperationEvent(USER_ID, UserOperationType.PASSWORD_CHANGED)
+          new UserOperationEvent(
+              USER_ID,
+              String.valueOf(USER_ID),
+              UserOperationType.PASSWORD_CHANGED
+          )
       );
     }
 

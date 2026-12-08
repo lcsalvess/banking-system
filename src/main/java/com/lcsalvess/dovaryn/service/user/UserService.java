@@ -69,9 +69,9 @@ public class UserService {
    * <p>Supports filtering by search term, role, and activation status.
    * Results use the employee identifier as a pagination tie-breaker.
    *
-   * @param search the optional search term
-   * @param role the optional user role filter
-   * @param active the optional account activation status filter
+   * @param search   the optional search term
+   * @param role     the optional user role filter
+   * @param active   the optional account activation status filter
    * @param pageable the pagination and sorting configuration
    * @return a page of user summary responses matching the filters
    */
@@ -121,7 +121,7 @@ public class UserService {
    *
    * @param dto the user creation data
    * @return the response containing the created user's information
-   * @throws UsernameAlreadyExistsException if the username is already registered
+   * @throws UsernameAlreadyExistsException  if the username is already registered
    * @throws UserEmailAlreadyExistsException if the email address is already registered
    */
   @Transactional
@@ -153,9 +153,12 @@ public class UserService {
 
     User savedUser = userRepository.save(user);
 
+    String actorId = getCurrentActorId();
+
     eventPublisher.publishEvent(
         new UserOperationEvent(
             savedUser.getId(),
+            actorId,
             UserOperationType.CREATED
         )
     );
@@ -181,6 +184,8 @@ public class UserService {
       return toResponse(user);
     }
 
+    String actorId = getCurrentActorId();
+
     user.reactivate();
 
     userRepository.flush();
@@ -188,6 +193,7 @@ public class UserService {
     eventPublisher.publishEvent(
         new UserOperationEvent(
             user.getId(),
+            actorId,
             UserOperationType.REACTIVATED
         )
     );
@@ -206,12 +212,12 @@ public class UserService {
    *
    * @param employeeId the employee identifier of the user to deactivate
    * @return the response containing the user's updated information
-   * @throws SelfDeactivationNotAllowedException if an administrator attempts
-   *     to deactivate themselves
+   * @throws SelfDeactivationNotAllowedException   if an administrator attempts
+   *                                               to deactivate themselves
    * @throws LastAdminCannotBeDeactivatedException if the operation would
-   *     deactivate the last active administrator
-   * @throws UserNotFoundException if no user exists with the specified
-   *     employee identifier
+   *                                               deactivate the last active administrator
+   * @throws UserNotFoundException                 if no user exists with the specified
+   *                                               employee identifier
    */
   @Transactional
   public UserResponseDto deactivate(String employeeId) {
@@ -233,6 +239,8 @@ public class UserService {
 
     validateNotLastActiveAdmin(user, activeAdmins);
 
+    String actorId = getCurrentActorId();
+
     user.deactivate();
 
     userRepository.flush();
@@ -240,6 +248,7 @@ public class UserService {
     eventPublisher.publishEvent(
         new UserOperationEvent(
             user.getId(),
+            actorId,
             UserOperationType.DEACTIVATED
         )
     );
@@ -255,11 +264,12 @@ public class UserService {
    * to protect concurrent role changes and administrator deactivation.
    *
    * @param employeeId the employee identifier of the user whose role will change
-   * @param newRole the new role to assign
+   * @param newRole    the new role to assign
    * @return the response containing the user's updated information
    * @throws SelfRoleChangeNotAllowedException if the current user attempts to change their own role
-   * @throws UserNotFoundException if no user exists with the specified employee identifier
-   * @throws AccessDeniedException if the requesting user is not an active administrator
+   * @throws UserNotFoundException             if no user exists with the specified
+   *                                           employee identifier
+   * @throws AccessDeniedException             if the requesting user is not an active administrator
    */
   @Transactional
   public UserResponseDto changeRole(String employeeId, Role newRole) {
@@ -283,6 +293,7 @@ public class UserService {
       return toResponse(user);
     }
 
+    String actorId = getCurrentActorId();
     Role previousRole = user.getRole();
 
     user.changeRole(newRole);
@@ -290,7 +301,12 @@ public class UserService {
     userRepository.flush();
 
     eventPublisher.publishEvent(
-        new UserRoleChangedEvent(user.getId(), previousRole, newRole)
+        new UserRoleChangedEvent(
+            user.getId(),
+            actorId,
+            previousRole,
+            newRole
+        )
     );
 
     return toResponse(user);
@@ -395,6 +411,10 @@ public class UserService {
           ApiErrorMessages.ACCESS_DENIED_RESOURCE
       );
     }
+  }
+
+  private String getCurrentActorId() {
+    return String.valueOf(currentUserService.getCurrentUser().getId());
   }
 
   private UserSummaryResponseDto toSummaryResponse(User user) {

@@ -58,7 +58,9 @@ class AuditEventListenerTests {
       UserOperationType operation,
       AuditEventType expectedType
   ) {
-    listener.handleUserOperation(new UserOperationEvent(42L, operation));
+    listener.handleUserOperation(
+        new UserOperationEvent(42L, ACTOR_ID, operation)
+    );
 
     verify(auditService).recordSuccess(
         expectedType,
@@ -72,7 +74,12 @@ class AuditEventListenerTests {
   @DisplayName("Should audit role changes with the previous and the new role as the reason")
   void shouldAuditUserRoleChange() {
     listener.handleUserRoleChange(
-        new UserRoleChangedEvent(42L, Role.EMPLOYEE, Role.AUDITOR)
+        new UserRoleChangedEvent(
+            42L,
+            ACTOR_ID,
+            Role.EMPLOYEE,
+            Role.AUDITOR
+        )
     );
 
     verify(auditService).recordSuccess(

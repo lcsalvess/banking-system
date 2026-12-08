@@ -19,25 +19,31 @@ public class UserEventListener {
   /**
    * Logs a successfully completed user operation.
    *
-   * @param event the event containing the user identifier and operation type
+   * @param event the event containing the user and actor identifiers and operation type
    */
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
   public void handleUserOperation(UserOperationEvent event) {
-    log.info("User operation {} successfully completed: id={}",
+    log.info(
+        "User operation {} successfully completed: userId={}, actorId={}",
         event.type(),
-        event.userId());
+        event.userId(),
+        event.actorId()
+    );
   }
 
   /**
    * Logs a successfully completed user role change.
    *
-   * @param event the event containing the user identifier and role transition details
+   * @param event the event containing the user and actor identifiers and role transition details
    */
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
   public void handleUserRoleChange(UserRoleChangedEvent event) {
-    log.info("User role changed: id={}, previousRole={}, newRole={}",
+    log.info(
+        "User role changed: userId={}, actorId={}, previousRole={}, newRole={}",
         event.userId(),
+        event.actorId(),
         event.previousRole(),
-        event.newRole());
+        event.newRole()
+    );
   }
 }

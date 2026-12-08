@@ -58,8 +58,8 @@ public class PasswordChangeService {
    *
    * @param dto the request containing the current and new passwords
    * @throws InvalidCurrentPasswordException if the current password is incorrect
-   * @throws PasswordUnchangedException if the new password matches the current password
-   * @throws UserNotFoundException if the authenticated user cannot be found
+   * @throws PasswordUnchangedException      if the new password matches the current password
+   * @throws UserNotFoundException           if the authenticated user cannot be found
    */
   @Transactional
   public void changePassword(ChangePasswordRequestDto dto) {
@@ -104,9 +104,12 @@ public class PasswordChangeService {
 
     user.changePassword(passwordEncoder.encode(dto.newPassword()));
 
+    String actorId = String.valueOf(userId);
+
     eventPublisher.publishEvent(
         new UserOperationEvent(
             user.getId(),
+            actorId,
             UserOperationType.PASSWORD_CHANGED
         )
     );

@@ -27,6 +27,9 @@ import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 
 @ActiveProfiles("test")
@@ -64,11 +67,10 @@ class UserDeactivationConcurrencyTests {
 
       List<User> admins = createAdmins(2);
 
-      List<Boolean> results = runConcurrently(
-          admins.stream()
-              .map(UserDeactivationConcurrencyTests.this::deactivation)
-              .toList()
-      );
+      List<Boolean> results = runConcurrently(List.of(
+          deactivation(admins.get(1), admins.get(0)),
+          deactivation(admins.get(0), admins.get(1))
+      ));
 
       assertEquals(1L, countSucceeded(results));
 
@@ -82,11 +84,11 @@ class UserDeactivationConcurrencyTests {
 
       List<User> admins = createAdmins(3);
 
-      List<Boolean> results = runConcurrently(
-          admins.stream()
-              .map(UserDeactivationConcurrencyTests.this::deactivation)
-              .toList()
-      );
+      List<Boolean> results = runConcurrently(List.of(
+          deactivation(admins.get(1), admins.get(0)),
+          deactivation(admins.get(2), admins.get(1)),
+          deactivation(admins.get(0), admins.get(2))
+      ));
 
       assertEquals(2L, countSucceeded(results));
 
@@ -104,8 +106,8 @@ class UserDeactivationConcurrencyTests {
       User other = admins.get(1);
 
       List<Boolean> results = runConcurrently(List.of(
-          deactivation(target),
-          deactivation(target)
+          deactivation(other, target),
+          deactivation(other, target)
       ));
 
       // Both calls should succeed: the second sees the target
@@ -126,14 +128,14 @@ class UserDeactivationConcurrencyTests {
     @DisplayName("Should deactivate an employee even when only one administrator exists")
     void shouldDeactivateEmployeeWhenOnlyOneAdminExists() {
 
-      createAdmins(1);
+      User admin = createAdmins(1).getFirst();
 
       User employee = createUser(
           "employee-1",
           Role.EMPLOYEE
       );
 
-      userService.deactivate(employee.getEmployeeId());
+      assertTrue(deactivateAs(admin, employee));
 
       assertFalse(isActive(employee));
       assertEquals(1L, countActiveAdmins());
@@ -144,15 +146,31 @@ class UserDeactivationConcurrencyTests {
   // Tasks
   // ---------------------------------------------------------------------
 
-  private Callable<Boolean> deactivation(User user) {
-    return () -> {
-      try {
-        userService.deactivate(user.getEmployeeId());
-        return true;
-      } catch (LastAdminCannotBeDeactivatedException ex) {
-        return false;
-      }
-    };
+  private Callable<Boolean> deactivation(User actor, User target) {
+    return () -> deactivateAs(actor, target);
+  }
+
+  private boolean deactivateAs(User actor, User target) {
+    SecurityContext context = SecurityContextHolder.createEmptyContext();
+
+    context.setAuthentication(
+        new UsernamePasswordAuthenticationToken(
+            actor,
+            null,
+            actor.getAuthorities()
+        )
+    );
+
+    SecurityContextHolder.setContext(context);
+
+    try {
+      userService.deactivate(target.getEmployeeId());
+      return true;
+    } catch (LastAdminCannotBeDeactivatedException exception) {
+      return false;
+    } finally {
+      SecurityContextHolder.clearContext();
+    }
   }
 
   // ---------------------------------------------------------------------

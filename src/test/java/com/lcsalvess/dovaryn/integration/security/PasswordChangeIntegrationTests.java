@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.lcsalvess.dovaryn.entity.user.Role;
 import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.properties.security.LoginRateLimitProperties;
@@ -30,6 +31,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -281,8 +285,28 @@ class PasswordChangeIntegrationTests {
         .findByUsernameIgnoreCase(username)
         .orElseThrow();
 
-    userService.deactivate(user.getEmployeeId());
-    userService.reactivate(user.getEmployeeId());
+    User actor = userRepository.saveAndFlush(
+        UserTestFactory.userBuilder("actor")
+            .withRole(Role.ADMIN)
+            .build()
+    );
+
+    SecurityContext context = SecurityContextHolder.createEmptyContext();
+    context.setAuthentication(
+        new UsernamePasswordAuthenticationToken(
+            actor,
+            null,
+            actor.getAuthorities()
+        )
+    );
+    SecurityContextHolder.setContext(context);
+
+    try {
+      userService.deactivate(user.getEmployeeId());
+      userService.reactivate(user.getEmployeeId());
+    } finally {
+      SecurityContextHolder.clearContext();
+    }
 
     User reactivatedUser = userRepository
         .findByUsernameIgnoreCase(username)

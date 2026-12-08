@@ -186,39 +186,30 @@ public interface TransactionRepository extends
   );
 
   /**
-   * Identifies accounts whose current balance differs from the balance after
-   * their latest transaction, or from zero when no transaction exists.
+   * Identifies accounts whose current balance differs from the balance recorded
+   * after their latest transaction, or from zero when no transaction exists.
    *
-   * <p>Since this is a single statement, it sees a consistent snapshot of
-   * accounts and transactions.
+   * <p>Since this is a single SQL statement, it evaluates accounts and transactions
+   * using a consistent database snapshot.
    *
-   * @return accounts with inconsistent current and ledger balances
+   * @return projections containing the identifiers of accounts with inconsistent balances
    */
   @Query(
       value =
           """
-          SELECT m."accountId" AS "accountId",
-                 m."accountNumber" AS "accountNumber",
-                 m."accountBalance" AS "accountBalance",
-                 m."ledgerBalance" AS "ledgerBalance"
-          FROM (
-              SELECT a.id AS "accountId",
-                     a.account_number AS "accountNumber",
-                     a.balance AS "accountBalance",
-                     COALESCE(
-                         (
-                             SELECT t.balance_after
-                             FROM transactions t
-                             WHERE t.account_id = a.id
-                             ORDER BY t.id DESC
-                             LIMIT 1
-                         ),
-                         0
-                     ) AS "ledgerBalance"
-              FROM accounts a
-          ) m
-          WHERE m."accountBalance" <> m."ledgerBalance"
-          ORDER BY m."accountId"
+          SELECT a.id AS "accountId"
+          FROM accounts a
+          WHERE a.balance <> COALESCE(
+              (
+                  SELECT t.balance_after
+                  FROM transactions t
+                  WHERE t.account_id = a.id
+                  ORDER BY t.id DESC
+                  LIMIT 1
+              ),
+              0
+          )
+          ORDER BY a.id
           """,
       nativeQuery = true
   )

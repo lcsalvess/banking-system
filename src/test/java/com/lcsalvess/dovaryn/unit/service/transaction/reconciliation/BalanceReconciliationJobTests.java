@@ -16,6 +16,7 @@ import com.lcsalvess.dovaryn.repository.projection.BalanceMismatch;
 import com.lcsalvess.dovaryn.service.transaction.reconciliation.BalanceReconciliationJob;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +38,8 @@ class BalanceReconciliationJobTests {
   private static final String DURATION_METRIC = "balance.reconciliation.duration";
   private static final String LAST_SUCCESSFUL_RUN_AFFECTED_ACCOUNTS_METRIC =
       "balance.reconciliation.last.successful.run.affected.accounts";
+  private static final String LAST_SUCCESSFUL_RUN_TIMESTAMP_METRIC =
+      "balance.reconciliation.last.successful.run.timestamp";
 
   @Mock
   private TransactionRepository transactionRepository;
@@ -257,6 +260,47 @@ class BalanceReconciliationJobTests {
   }
 
   @Nested
+  @DisplayName("last successful run timestamp")
+  class LastSuccessfulRunTimestamp {
+
+    @Test
+    @DisplayName("is zero before any run")
+    void zeroBeforeFirstRun() {
+      assertThat(lastSuccessfulRunTimestamp()).isZero();
+    }
+
+    @Test
+    @DisplayName("is set when a run succeeds")
+    void setOnSuccess() {
+      when(transactionRepository.findBalanceMismatches()).thenReturn(List.of());
+      when(transactionRepository.findBalanceChainBreaks()).thenReturn(List.of());
+
+      long before = Instant.now().getEpochSecond();
+      job.reconcile();
+      long after = Instant.now().getEpochSecond();
+
+      assertThat(lastSuccessfulRunTimestamp())
+          .isBetween((double) before, (double) after);
+    }
+
+    @Test
+    @DisplayName("is not changed by a failed run")
+    void unchangedOnFailure() {
+      when(transactionRepository.findBalanceMismatches())
+          .thenReturn(List.of())
+          .thenThrow(new IllegalStateException("database unavailable"));
+      when(transactionRepository.findBalanceChainBreaks()).thenReturn(List.of());
+
+      job.reconcile();
+      double afterSuccess = lastSuccessfulRunTimestamp();
+      assertThatThrownBy(() -> job.reconcile()).isInstanceOf(IllegalStateException.class);
+
+      assertThat(afterSuccess).isPositive();
+      assertThat(lastSuccessfulRunTimestamp()).isEqualTo(afterSuccess);
+    }
+  }
+
+  @Nested
   @DisplayName("run()")
   class Run {
 
@@ -331,6 +375,10 @@ class BalanceReconciliationJobTests {
         .get(LAST_SUCCESSFUL_RUN_AFFECTED_ACCOUNTS_METRIC)
         .gauge()
         .value();
+  }
+
+  private double lastSuccessfulRunTimestamp() {
+    return meterRegistry.get(LAST_SUCCESSFUL_RUN_TIMESTAMP_METRIC).gauge().value();
   }
 
   private long durationCount() {

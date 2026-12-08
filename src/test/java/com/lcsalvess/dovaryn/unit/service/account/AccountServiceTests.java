@@ -1,6 +1,5 @@
 package com.lcsalvess.dovaryn.unit.service.account;
 
-import static com.lcsalvess.dovaryn.testsupport.ClientTestFactory.clientBuilder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -23,6 +22,7 @@ import com.lcsalvess.dovaryn.entity.account.AccountType;
 import com.lcsalvess.dovaryn.entity.account.CheckingAccount;
 import com.lcsalvess.dovaryn.entity.account.SavingsAccount;
 import com.lcsalvess.dovaryn.entity.client.Client;
+import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.event.account.AccountOperationEvent;
 import com.lcsalvess.dovaryn.event.account.AccountOperationType;
 import com.lcsalvess.dovaryn.exception.account.AccountAlreadyExistsException;
@@ -40,6 +40,7 @@ import com.lcsalvess.dovaryn.service.account.generator.GeneratedAccountNumber;
 import com.lcsalvess.dovaryn.service.client.ClientService;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
 import com.lcsalvess.dovaryn.testsupport.ClientTestFactory;
+import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -79,7 +80,12 @@ public class AccountServiceTests {
   private static final String PROVIDER =
       "com.lcsalvess.dovaryn.unit.service.account.AccountServiceTests#";
 
-  private static final String USERNAME = "test.user";
+  private static final User TEST_USER = UserTestFactory.userBuilder("account")
+      .withId(47L)
+      .build();
+
+  private static final String ACTOR_ID = String.valueOf(TEST_USER.getId());
+
   private static final Long CLIENT_ID = 1L;
   private static final Long SAVED_ACCOUNT_ID = 10L;
 
@@ -402,7 +408,7 @@ public class AccountServiceTests {
 
       when(clientService.findEntityById(CLIENT_ID)).thenReturn(client);
       when(accountNumberGenerator.generate()).thenReturn(new GeneratedAccountNumber(number, digit));
-      when(currentUserService.getUsername()).thenReturn(USERNAME);
+      when(currentUserService.getCurrentUser()).thenReturn(TEST_USER);
 
       when(accountRepository.saveAndFlush(any(Account.class))).thenAnswer(invocation -> {
         Account savedAccount = invocation.getArgument(0);
@@ -418,10 +424,10 @@ public class AccountServiceTests {
 
       verify(clientService).findEntityById(CLIENT_ID);
       verify(accountNumberGenerator).generate();
-      verify(currentUserService).getUsername();
+      verify(currentUserService).getCurrentUser();
       verify(accountRepository).saveAndFlush(accountCaptor.capture());
       verify(eventPublisher).publishEvent(
-          new AccountOperationEvent(SAVED_ACCOUNT_ID, AccountOperationType.CREATED, USERNAME)
+          new AccountOperationEvent(SAVED_ACCOUNT_ID, AccountOperationType.CREATED, ACTOR_ID)
       );
       verifyNoMoreInteractionsOnMocks();
 
@@ -466,7 +472,7 @@ public class AccountServiceTests {
       when(clientService.findEntityById(CLIENT_ID)).thenReturn(client());
       when(accountNumberGenerator.generate())
           .thenReturn(new GeneratedAccountNumber(number, digit));
-      when(currentUserService.getUsername()).thenReturn(USERNAME);
+      when(currentUserService.getCurrentUser()).thenReturn(TEST_USER);
 
       ConstraintViolationException cause = new ConstraintViolationException(
           "Unique index violation",
@@ -488,7 +494,7 @@ public class AccountServiceTests {
 
       verify(clientService).findEntityById(CLIENT_ID);
       verify(accountNumberGenerator).generate();
-      verify(currentUserService).getUsername();
+      verify(currentUserService).getCurrentUser();
       verify(accountRepository).saveAndFlush(any(Account.class));
       verifyNoInteractions(eventPublisher);
       verifyNoMoreInteractionsOnMocks();
@@ -507,7 +513,7 @@ public class AccountServiceTests {
       when(clientService.findEntityById(CLIENT_ID)).thenReturn(client());
       when(accountNumberGenerator.generate())
           .thenReturn(new GeneratedAccountNumber(CHECKING_NUMBER, CHECKING_DIGIT));
-      when(currentUserService.getUsername()).thenReturn(USERNAME);
+      when(currentUserService.getCurrentUser()).thenReturn(TEST_USER);
       when(accountRepository.saveAndFlush(any(Account.class)))
           .thenThrow(exception);
 
@@ -520,7 +526,7 @@ public class AccountServiceTests {
 
       verify(clientService).findEntityById(CLIENT_ID);
       verify(accountNumberGenerator).generate();
-      verify(currentUserService).getUsername();
+      verify(currentUserService).getCurrentUser();
       verify(accountRepository).saveAndFlush(any(Account.class));
       verifyNoInteractions(eventPublisher);
       verifyNoMoreInteractionsOnMocks();
@@ -536,16 +542,16 @@ public class AccountServiceTests {
     @DisplayName("Should cancel account successfully")
     void shouldCancelAccountSuccessfully(String scenario, Account account) {
       stubAccountLookupForUpdate(account);
-      when(currentUserService.getUsername()).thenReturn(USERNAME);
+      when(currentUserService.getCurrentUser()).thenReturn(TEST_USER);
 
       accountService.cancel(account.getAccountNumber(), account.getDigit());
 
       assertEquals(AccountStatus.CANCELLED, account.getStatus());
 
       verifyAccountLookupForUpdate(account);
-      verify(currentUserService).getUsername();
+      verify(currentUserService).getCurrentUser();
       verify(eventPublisher).publishEvent(
-          new AccountOperationEvent(account.getId(), AccountOperationType.CANCELLED, USERNAME)
+          new AccountOperationEvent(account.getId(), AccountOperationType.CANCELLED, ACTOR_ID)
       );
       verifyNoMoreInteractionsOnMocks();
     }
@@ -709,7 +715,10 @@ public class AccountServiceTests {
     return Stream.of(
         Arguments.of("checking account", checkingAccount()),
         Arguments.of("savings account", savingsAccount()),
-        Arguments.of("checking account with balance 0.00", withBalance(checkingAccount(), "0.00"))
+        Arguments.of(
+            "checking account with balance 0.00",
+            withBalance(checkingAccount(), "0.00")
+        )
     );
   }
 

@@ -199,13 +199,14 @@ class AuditEventIntegrationTests {
   @DisplayName("Should write the audit row when an account creation commits")
   void shouldWriteAuditRowWhenAccountCreationCommits() {
     long accountId = randomUserId();
+    User actor = createAuditActor();
 
     transactionTemplate.executeWithoutResult(status ->
         eventPublisher.publishEvent(
             new AccountOperationEvent(
                 accountId,
                 AccountOperationType.CREATED,
-                "jane.doe"
+                String.valueOf(actor.getId())
             )
         )
     );
@@ -246,7 +247,7 @@ class AuditEventIntegrationTests {
               new AccountOperationEvent(
                   accountId,
                   AccountOperationType.CANCELLED,
-                  "jane.doe"
+                  String.valueOf(actor.getId())
               )
           );
 

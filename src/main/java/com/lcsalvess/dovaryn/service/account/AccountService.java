@@ -32,6 +32,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -87,8 +88,8 @@ public class AccountService {
    * Retrieves accounts belonging to a client, optionally filtered by type and status.
    *
    * @param clientId identifier of the client
-   * @param type optional account type filter
-   * @param status optional account status filter
+   * @param type     optional account type filter
+   * @param status   optional account status filter
    * @param pageable pagination and sorting configuration
    * @return a page of matching account response DTOs
    */
@@ -115,10 +116,10 @@ public class AccountService {
    * Retrieves an account entity after validating its account digit.
    *
    * @param accountNumber account number to search for
-   * @param accountDigit account check digit to validate
+   * @param accountDigit  account check digit to validate
    * @return the matching account entity
    * @throws InvalidAccountDigitException if the account digit is invalid
-   * @throws AccountNotFoundException if the account does not exist
+   * @throws AccountNotFoundException     if the account does not exist
    */
   @Transactional(readOnly = true)
   public Account findEntityByAccountNumber(String accountNumber, String accountDigit) {
@@ -131,10 +132,10 @@ public class AccountService {
    * Retrieves an account response after validating its account digit.
    *
    * @param accountNumber account number to search for
-   * @param accountDigit account check digit to validate
+   * @param accountDigit  account check digit to validate
    * @return the matching account response DTO
    * @throws InvalidAccountDigitException if the account digit is invalid
-   * @throws AccountNotFoundException if the account does not exist
+   * @throws AccountNotFoundException     if the account does not exist
    */
   @Transactional(readOnly = true)
   public AccountResponseDto findByAccountNumber(String accountNumber, String accountDigit) {
@@ -148,12 +149,11 @@ public class AccountService {
    * Retrieves and locks an account for update within an existing transaction.
    *
    * @param accountNumber account number to lock
-   * @param accountDigit account check digit to validate
+   * @param accountDigit  account check digit to validate
    * @return the locked account entity
-   * @throws InvalidAccountDigitException if the account digit is invalid
-   * @throws AccountNotFoundException if the account does not exist
-   * @throws org.springframework.transaction.IllegalTransactionStateException
-   *     if no transaction is active
+   * @throws InvalidAccountDigitException     if the account digit is invalid
+   * @throws AccountNotFoundException         if the account does not exist
+   * @throws IllegalTransactionStateException if no transaction is active
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public Account findEntityByAccountNumberForUpdate(
@@ -169,13 +169,13 @@ public class AccountService {
    * @param dto account creation data
    * @return the created account response DTO
    * @throws AccountAlreadyExistsException if the client already has an active account
-   *     of the requested type
+   *                                       of the requested type
    */
   @Transactional
   public AccountResponseDto create(AccountRequestDto dto) {
     Client client = clientService.findEntityById(dto.clientId());
 
-    String username = getCurrentUsername();
+    String actorId = getCurrentActorId();
 
     GeneratedAccountNumber accountNumber = accountNumberGenerator.generate();
 
@@ -184,7 +184,11 @@ public class AccountService {
     Account savedAccount = saveAccount(account);
 
     eventPublisher.publishEvent(
-        new AccountOperationEvent(savedAccount.getId(), AccountOperationType.CREATED, username)
+        new AccountOperationEvent(
+            savedAccount.getId(),
+            AccountOperationType.CREATED,
+            actorId
+        )
     );
 
     return AccountResponseDto.fromEntity(savedAccount);
@@ -194,11 +198,11 @@ public class AccountService {
    * Cancels an active account that has no remaining balance.
    *
    * @param accountNumber account number to cancel
-   * @param accountDigit account check digit to validate
+   * @param accountDigit  account check digit to validate
    * @throws InvalidAccountDigitException if the account digit is invalid
-   * @throws AccountNotFoundException if the account does not exist
-   * @throws AccountIsNotActiveException if the account is not active
-   * @throws AccountHasBalanceException if the account has a nonzero balance
+   * @throws AccountNotFoundException     if the account does not exist
+   * @throws AccountIsNotActiveException  if the account is not active
+   * @throws AccountHasBalanceException   if the account has a nonzero balance
    */
   @Transactional
   public void cancel(String accountNumber, String accountDigit) {
@@ -207,12 +211,16 @@ public class AccountService {
     validateActiveAccount(account);
     validateAccountHasNoBalance(account);
 
-    String username = getCurrentUsername();
+    String actorId = getCurrentActorId();
 
     account.cancel();
 
     eventPublisher.publishEvent(
-        new AccountOperationEvent(account.getId(), AccountOperationType.CANCELLED, username)
+        new AccountOperationEvent(
+            account.getId(),
+            AccountOperationType.CANCELLED,
+            actorId
+        )
     );
   }
 
@@ -287,14 +295,13 @@ public class AccountService {
    * the order in which the accounts are locked.
    *
    * @param fromAccountNumber source account number
-   * @param fromAccountDigit source account check digit
-   * @param toAccountNumber destination account number
-   * @param toAccountDigit destination account check digit
+   * @param fromAccountDigit  source account check digit
+   * @param toAccountNumber   destination account number
+   * @param toAccountDigit    destination account check digit
    * @return both locked accounts in their original source and destination order
-   * @throws InvalidAccountDigitException if either account digit is invalid
-   * @throws AccountNotFoundException if either account does not exist
-   * @throws org.springframework.transaction.IllegalTransactionStateException
-   *     if no transaction is active
+   * @throws InvalidAccountDigitException     if either account digit is invalid
+   * @throws AccountNotFoundException         if either account does not exist
+   * @throws IllegalTransactionStateException if no transaction is active
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public LockedAccounts lockAccountsForTransfer(
@@ -332,7 +339,7 @@ public class AccountService {
     }
   }
 
-  private String getCurrentUsername() {
-    return currentUserService.getUsername();
+  private String getCurrentActorId() {
+    return String.valueOf(currentUserService.getCurrentUser().getId());
   }
 }

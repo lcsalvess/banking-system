@@ -7,12 +7,13 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Listens for account operation events and records their successful completion.
+ * Listens for account operation events and logs their successful completion.
  */
 @Component
 public class AccountEventListener {
 
-  private static final Logger log = LoggerFactory.getLogger(AccountEventListener.class);
+  private static final Logger log =
+      LoggerFactory.getLogger(AccountEventListener.class);
 
   /**
    * Handles account operation events after the associated transaction commits.
@@ -22,10 +23,10 @@ public class AccountEventListener {
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
   public void handleAccountOperation(AccountOperationEvent event) {
     log.info(
-        "Account operation {} successfully completed: id={}, user={}",
+        "Account operation {} successfully completed: accountId={}, actorId={}",
         event.type(),
         event.accountId(),
-        event.username()
+        event.actorId()
     );
   }
 }

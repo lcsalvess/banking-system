@@ -47,6 +47,7 @@ Operations are logged through Spring application events:
 - Services publish events after creating or changing data: client `CREATED`/`UPDATED`, account `CREATED`/`CANCELLED`, user `CREATED`/`DEACTIVATED`/`REACTIVATED`/`PASSWORD_CHANGED`/`ROLE_CHANGED`, and transactions (deposit, withdrawal, transfer, and yield, with `SYSTEM` as the actor for yield).
 - Listeners use `@TransactionalEventListener` in the `AFTER_COMMIT` phase, so an operation is logged as successful only after its database transaction commits.
 - The daily yield job logs the start and end of each run, including a summary of the results (`attempted`, `applied`, `alreadyProcessed`, `notEligible`, `noYield`, `balanceLimitReached`, `skippedAccounts`, and `failed`) and a status of `completed`, `completed with failures`, or `aborted`.
+- The balance reconciliation job logs an `INFO` message when it finds no discrepancies. Otherwise, it logs one `ERROR` per affected account (account ID and first chain break transaction ID, never balances or account numbers) and an `ERROR` summary with the number of affected accounts. An unexpected failure is logged at `ERROR`.
 - The rate limiter logs each rejection with its operation, scope, and subject (the client IP for login rejections by IP, or `user:<id>` for password changes), never the username (see [Login Rate Limiting](SECURITY.md#login-rate-limiting) and [Password Change Rate Limiting](SECURITY.md#password-change-rate-limiting)).
 - Audit trail writes for security and HTTP events are best-effort. A failed write is logged at `ERROR` with the event type and outcome, and counted in `audit.detached.write.failures`. While the 5-second pause after a database availability failure is active, skipped events are counted and logged at `DEBUG` only (see [Audit of Security Events](SECURITY.md#audit-of-security-events)).
 - The audit query snapshot cleanup logs the number of deleted snapshots at `INFO` when it removes any, and at `DEBUG` otherwise.
@@ -95,19 +96,29 @@ After recovery, normal user management should be performed through the applicati
 - The liveness (`/actuator/health/liveness`) and readiness (`/actuator/health/readiness`) probes are explicitly enabled and publicly accessible, allowing infrastructure health checks without authentication. They never expose health details. Other `/actuator/health/**` paths remain denied.
 - Readiness becomes `ACCEPTING_TRAFFIC` only after the startup listeners return. Daily yield recovery and transaction idempotency cleanup submit their work to the dedicated `startupRecoveryExecutor`, so neither task blocks application readiness. The executor runs these tasks on a single background thread.
 - **Transaction idempotency cleanup:** runs daily at 03:30 in the `America/Sao_Paulo` time zone and once after application startup. The startup execution recovers cleanup missed while the application was offline. The job removes records older than the configured retention period (`core.transaction.idempotency.retention-days`, 7 days by default) and logs the number of deleted records and the retention period.
+- **Balance reconciliation:** runs on the schedule defined by `core.transaction.reconciliation.cron`, in the application time zone. It compares each account balance with its latest `balance_after` value and checks the historical transaction balance chain for breaks. The job only reports inconsistencies and never corrects balances. An unexpected failure is logged and does not propagate beyond the scheduled task.
 - Custom Micrometer timers:
 
-| Timer                       | Description                                                  |
-|-----------------------------|--------------------------------------------------------------|
-| `address.lookup`            | Total time of an address lookup                              |
-| `address.provider.lookup`   | Time of each provider query, tagged by `provider`            |
-| `client.persistence.create` | Client creation inside the transaction, excluding the commit |
-| `client.persistence.update` | Client update inside the transaction, excluding the commit   |
+| Timer                             | Description                                                           |
+|-----------------------------------|-----------------------------------------------------------------------|
+| `address.lookup`                  | Total time of an address lookup                                       |
+| `address.provider.lookup`         | Time of each provider query, tagged by `provider`                     |
+| `balance.reconciliation.duration` | Execution time of a balance reconciliation run, including failed runs |
+| `client.persistence.create`       | Client creation inside the transaction, excluding the commit          |
+| `client.persistence.update`       | Client update inside the transaction, excluding the commit            |
 
-- Custom Micrometer counter:
+- Custom Micrometer counters:
 
-| Counter                         | Description                                                                                                                                                                                   |
-|---------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `security.rate_limit.rejected`  | Requests rejected by the security rate limiter, tagged by `operation` (`login` or `password_change`) and `scope` (`client_ip`, `username_ip`, `username`, or `user_id`)                       |
-| `audit.detached.write.failures` | Security and HTTP audit events that could not be written, including events skipped during the 5-second pause after a database failure. A sustained rise means the audit store is unavailable. |
-| `audit.detached.deduplicated`   | Security and HTTP audit events skipped as repeats of the same event within the one-minute window. A sudden rise indicates repeated blocked or failing requests.                               |
+| Counter                                | Description                                                                                                                                                                                                                                                 |
+|----------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `security.rate_limit.rejected`         | Requests rejected by the security rate limiter, tagged by `operation` (`login` or `password_change`) and `scope` (`client_ip`, `username_ip`, `username`, or `user_id`)                                                                                     |
+| `audit.detached.write.failures`        | Security and HTTP audit events that could not be written, including events skipped during the 5-second pause after a database failure. A sustained rise means the audit store is unavailable.                                                               |
+| `audit.detached.deduplicated`          | Security and HTTP audit events skipped as repeats of the same event within the one-minute window. A sudden rise indicates repeated blocked or failing requests.                                                                                             |
+| `balance.reconciliation.runs`          | Balance reconciliation executions, tagged by `outcome` (`success` or `failure`). A failure means the run could not complete, not that discrepancies were found.                                                                                             |
+| `balance.reconciliation.discrepancies` | Accounts with discrepancies found by balance reconciliation, tagged by `type` (`balance_mismatch` or `transaction_chain_break`). Counted only for successful runs; an account with both types is counted once in each. Any increase requires investigation. |
+
+- Custom Micrometer gauge:
+
+| Gauge                                                          | Description                                                                                                                                                                       |
+|----------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `balance.reconciliation.last.successful.run.affected.accounts` | Distinct accounts with a balance mismatch or chain break in the most recent successful run. A failed run leaves the value unchanged. Any value above zero requires investigation. |

@@ -14,8 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Manages client persistence operations and publishes events after changes.
- * <p>
- * Measures client creation and update execution time using Micrometer timers.
+ *
+ *<p>Measures client creation and update execution time using Micrometer timers.
  */
 @Service
 public class ClientPersistenceService {
@@ -46,14 +46,14 @@ public class ClientPersistenceService {
   /**
    * Persists a new client and publishes a creation event within the transaction.
    *
-   * @param client the client to persist
-   * @param username the username of the user responsible for the operation
+   * @param client  the client to persist
+   * @param actorId the internal user ID of the user responsible for the operation
    * @return the persisted client
    */
   @Transactional
   public Client create(
       Client client,
-      String username
+      String actorId
   ) {
     return createTimer.record(() -> {
       Client savedClient = clientRepository.save(client);
@@ -61,7 +61,7 @@ public class ClientPersistenceService {
       publishClientOperationEvent(
           savedClient,
           ClientOperationType.CREATED,
-          username
+          actorId
       );
 
       return savedClient;
@@ -70,13 +70,14 @@ public class ClientPersistenceService {
 
   /**
    * Updates an existing client's personal, contact, and address information.
+   *
    * <p>
    * Only the supplied address data is applied when an address update is present.
    * Publishes an update event within the transaction.
    *
-   * @param id the identifier of the client to update
-   * @param data the data containing the client fields to update
-   * @param username the username of the user responsible for the operation
+   * @param id      the identifier of the client to update
+   * @param data    the data containing the client fields to update
+   * @param actorId the internal user ID of the user responsible for the operation
    * @return the updated client
    * @throws ClientNotFoundException if no client exists with the supplied identifier
    */
@@ -84,7 +85,7 @@ public class ClientPersistenceService {
   public Client update(
       Long id,
       ClientUpdateData data,
-      String username
+      String actorId
   ) {
     return updateTimer.record(() -> {
       Client client = clientRepository.findById(id)
@@ -115,7 +116,7 @@ public class ClientPersistenceService {
       publishClientOperationEvent(
           updatedClient,
           ClientOperationType.UPDATED,
-          username
+          actorId
       );
 
       return updatedClient;
@@ -125,13 +126,13 @@ public class ClientPersistenceService {
   private void publishClientOperationEvent(
       Client client,
       ClientOperationType operationType,
-      String username
+      String actorId
   ) {
     eventPublisher.publishEvent(
         new ClientOperationEvent(
             client.getId(),
             operationType,
-            username
+            actorId
         )
     );
   }

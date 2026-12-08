@@ -1,6 +1,5 @@
 package com.lcsalvess.dovaryn.unit.service.client;
 
-import static com.lcsalvess.dovaryn.testsupport.ClientTestFactory.clientBuilder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -57,7 +56,7 @@ class ClientPersistenceServiceTests {
   private static final String PROVIDER =
       "com.lcsalvess.dovaryn.unit.service.client.ClientPersistenceServiceTests#";
 
-  private static final String USERNAME = "test.user";
+  private static final String ACTOR_ID = "44";
 
   private static final Long CLIENT_ID = 1L;
   private static final String POSTAL_CODE = "01001000";
@@ -94,7 +93,7 @@ class ClientPersistenceServiceTests {
   }
 
   @Nested
-  @DisplayName("create(Client, String)")
+  @DisplayName("create(Client, String actorId)")
   class Create {
 
     @Test
@@ -108,7 +107,7 @@ class ClientPersistenceServiceTests {
         return toSave;
       });
 
-      Client result = clientPersistenceService.create(client, USERNAME);
+      Client result = clientPersistenceService.create(client, ACTOR_ID);
 
       assertSame(client, result);
       assertEquals(CLIENT_ID, result.getId());
@@ -129,13 +128,13 @@ class ClientPersistenceServiceTests {
         return toSave;
       });
 
-      clientPersistenceService.create(client, USERNAME);
+      clientPersistenceService.create(client, ACTOR_ID);
 
       ClientOperationEvent event = capturePublishedEvent();
 
       assertEquals(CLIENT_ID, event.clientId());
       assertEquals(ClientOperationType.CREATED, event.type());
-      assertEquals(USERNAME, event.username());
+      assertEquals(ACTOR_ID, event.actorId());
 
       verify(clientRepository).save(client);
       verifyNoMoreInteractionsOnMocks();
@@ -148,7 +147,7 @@ class ClientPersistenceServiceTests {
 
       when(clientRepository.save(client)).thenReturn(client);
 
-      clientPersistenceService.create(client, USERNAME);
+      clientPersistenceService.create(client, ACTOR_ID);
 
       assertEquals(1, meterRegistry.get(CREATE_TIMER_NAME).timer().count());
 
@@ -168,7 +167,7 @@ class ClientPersistenceServiceTests {
 
       DataIntegrityViolationException thrown = assertThrows(
           DataIntegrityViolationException.class,
-          () -> clientPersistenceService.create(client, USERNAME)
+          () -> clientPersistenceService.create(client, ACTOR_ID)
       );
 
       assertSame(exception, thrown);
@@ -180,7 +179,7 @@ class ClientPersistenceServiceTests {
   }
 
   @Nested
-  @DisplayName("update(Long, ClientUpdateData, String)")
+  @DisplayName("update(Long, ClientUpdateData, String actorId)")
   class Update {
 
     @Test
@@ -197,7 +196,7 @@ class ClientPersistenceServiceTests {
       Client result = clientPersistenceService.update(
           CLIENT_ID,
           clientOnlyUpdateData(),
-          USERNAME
+          ACTOR_ID
       );
 
       assertSame(client, result);
@@ -237,7 +236,7 @@ class ClientPersistenceServiceTests {
       Client result = clientPersistenceService.update(
           CLIENT_ID,
           data,
-          USERNAME
+          ACTOR_ID
       );
 
       assertEquals(expectedName != null ? expectedName : originalName, result.getName());
@@ -269,7 +268,7 @@ class ClientPersistenceServiceTests {
       Client result = clientPersistenceService.update(
           CLIENT_ID,
           data,
-          USERNAME
+          ACTOR_ID
       );
 
       Address updatedAddress = result.getAddress();
@@ -313,7 +312,7 @@ class ClientPersistenceServiceTests {
       Client result = clientPersistenceService.update(
           CLIENT_ID,
           data,
-          USERNAME
+          ACTOR_ID
       );
 
       Address updatedAddress = result.getAddress();
@@ -337,7 +336,7 @@ class ClientPersistenceServiceTests {
           () -> clientPersistenceService.update(
               CLIENT_ID,
               fullUpdateData(),
-              USERNAME
+              ACTOR_ID
           )
       );
 
@@ -362,7 +361,7 @@ class ClientPersistenceServiceTests {
           () -> clientPersistenceService.update(
               CLIENT_ID,
               clientOnlyUpdateData(),
-              USERNAME
+              ACTOR_ID
           )
       );
 
@@ -386,7 +385,7 @@ class ClientPersistenceServiceTests {
       clientPersistenceService.update(
           CLIENT_ID,
           clientOnlyUpdateData(),
-          USERNAME
+          ACTOR_ID
       );
 
       assertEquals(1, meterRegistry.get(UPDATE_TIMER_NAME).timer().count());
@@ -409,14 +408,14 @@ class ClientPersistenceServiceTests {
       clientPersistenceService.update(
           CLIENT_ID,
           clientOnlyUpdateData(),
-          USERNAME
+          ACTOR_ID
       );
 
       ClientOperationEvent event = capturePublishedEvent();
 
       assertEquals(CLIENT_ID, event.clientId());
       assertEquals(ClientOperationType.UPDATED, event.type());
-      assertEquals(USERNAME, event.username());
+      assertEquals(ACTOR_ID, event.actorId());
 
       verify(clientRepository).findById(CLIENT_ID);
       verify(clientRepository).save(client);

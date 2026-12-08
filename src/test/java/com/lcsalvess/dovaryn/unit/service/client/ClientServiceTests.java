@@ -23,6 +23,7 @@ import com.lcsalvess.dovaryn.dto.response.client.ClientSummaryResponseDto;
 import com.lcsalvess.dovaryn.entity.address.Address;
 import com.lcsalvess.dovaryn.entity.address.State;
 import com.lcsalvess.dovaryn.entity.client.Client;
+import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.exception.address.AddressProviderUnavailableException;
 import com.lcsalvess.dovaryn.exception.address.PostalCodeNotFoundException;
 import com.lcsalvess.dovaryn.exception.client.ClientCpfAlreadyExistsException;
@@ -38,6 +39,7 @@ import com.lcsalvess.dovaryn.service.client.ClientUpdateData;
 import com.lcsalvess.dovaryn.service.client.ClientUpdateData.AddressUpdateData;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
 import com.lcsalvess.dovaryn.testsupport.ClientTestFactory;
+import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Optional;
@@ -72,7 +74,11 @@ public class ClientServiceTests {
   private static final String PROVIDER =
       "com.lcsalvess.dovaryn.unit.service.client.ClientServiceTests#";
 
-  private static final String USERNAME = "test.user";
+  private static final User TEST_USER = UserTestFactory.userBuilder()
+      .withId(45L)
+      .build();
+
+  private static final String ACTOR_ID = "45";
 
   private static final Long CLIENT_ID = 1L;
   private static final String POSTAL_CODE = "01001000";
@@ -309,8 +315,8 @@ public class ClientServiceTests {
 
       when(clientRepository.existsByCpf(cpf)).thenReturn(false);
       when(addressService.createFromPostalCode(request.address())).thenReturn(address);
-      when(currentUserService.getUsername()).thenReturn(USERNAME);
-      when(clientPersistenceService.create(any(Client.class), eq(USERNAME)))
+      when(currentUserService.getCurrentUser()).thenReturn(TEST_USER);
+      when(clientPersistenceService.create(any(Client.class), eq(ACTOR_ID)))
           .thenReturn(baseClient);
 
       ClientResponseDto result = clientService.create(request);
@@ -328,8 +334,8 @@ public class ClientServiceTests {
       );
       inOrder.verify(clientRepository).existsByCpf(cpf);
       inOrder.verify(addressService).createFromPostalCode(request.address());
-      inOrder.verify(currentUserService).getUsername();
-      inOrder.verify(clientPersistenceService).create(clientCaptor.capture(), eq(USERNAME));
+      inOrder.verify(currentUserService).getCurrentUser();
+      inOrder.verify(clientPersistenceService).create(clientCaptor.capture(), eq(ACTOR_ID));
 
       Client capturedClient = clientCaptor.getValue();
 
@@ -380,8 +386,8 @@ public class ClientServiceTests {
 
       when(clientRepository.existsByCpf(cpf)).thenReturn(false);
       when(addressService.createFromPostalCode(request.address())).thenReturn(address);
-      when(currentUserService.getUsername()).thenReturn(USERNAME);
-      when(clientPersistenceService.create(any(Client.class), eq(USERNAME)))
+      when(currentUserService.getCurrentUser()).thenReturn(TEST_USER);
+      when(clientPersistenceService.create(any(Client.class), eq(ACTOR_ID)))
           .thenThrow(exception);
 
       ClientEmailAlreadyExistsException thrown = assertThrows(
@@ -394,8 +400,8 @@ public class ClientServiceTests {
 
       verify(clientRepository).existsByCpf(cpf);
       verify(addressService).createFromPostalCode(request.address());
-      verify(currentUserService).getUsername();
-      verify(clientPersistenceService).create(any(Client.class), eq(USERNAME));
+      verify(currentUserService).getCurrentUser();
+      verify(clientPersistenceService).create(any(Client.class), eq(ACTOR_ID));
       verifyNoMoreInteractionsOnMocks();
     }
 
@@ -434,8 +440,8 @@ public class ClientServiceTests {
 
       when(clientRepository.existsByCpf(cpf)).thenReturn(false);
       when(addressService.createFromPostalCode(request.address())).thenReturn(address);
-      when(currentUserService.getUsername()).thenReturn(USERNAME);
-      when(clientPersistenceService.create(any(Client.class), eq(USERNAME)))
+      when(currentUserService.getCurrentUser()).thenReturn(TEST_USER);
+      when(clientPersistenceService.create(any(Client.class), eq(ACTOR_ID)))
           .thenThrow(exception);
 
       RuntimeException thrown = assertThrows(
@@ -447,8 +453,8 @@ public class ClientServiceTests {
 
       verify(clientRepository).existsByCpf(cpf);
       verify(addressService).createFromPostalCode(request.address());
-      verify(currentUserService).getUsername();
-      verify(clientPersistenceService).create(any(Client.class), eq(USERNAME));
+      verify(currentUserService).getCurrentUser();
+      verify(clientPersistenceService).create(any(Client.class), eq(ACTOR_ID));
       verifyNoMoreInteractionsOnMocks();
     }
 
@@ -475,8 +481,8 @@ public class ClientServiceTests {
 
       when(clientRepository.existsByCpf(cpf)).thenReturn(false, true);
       when(addressService.createFromPostalCode(request.address())).thenReturn(address);
-      when(currentUserService.getUsername()).thenReturn(USERNAME);
-      when(clientPersistenceService.create(any(Client.class), eq(USERNAME)))
+      when(currentUserService.getCurrentUser()).thenReturn(TEST_USER);
+      when(clientPersistenceService.create(any(Client.class), eq(ACTOR_ID)))
           .thenThrow(exception);
 
       assertThrowsWithMessage(
@@ -487,8 +493,8 @@ public class ClientServiceTests {
 
       verify(clientRepository).existsByCpf(cpf);
       verify(addressService).createFromPostalCode(request.address());
-      verify(currentUserService).getUsername();
-      verify(clientPersistenceService).create(any(Client.class), eq(USERNAME));
+      verify(currentUserService).getCurrentUser();
+      verify(clientPersistenceService).create(any(Client.class), eq(ACTOR_ID));
       verifyNoMoreInteractionsOnMocks();
     }
   }
@@ -513,8 +519,8 @@ public class ClientServiceTests {
       when(addressService.findAddressByPostalCode(
           request.address().postalCode()
       )).thenReturn(addressData);
-      when(currentUserService.getUsername()).thenReturn(USERNAME);
-      when(clientPersistenceService.update(CLIENT_ID, expectedData, USERNAME))
+      when(currentUserService.getCurrentUser()).thenReturn(TEST_USER);
+      when(clientPersistenceService.update(CLIENT_ID, expectedData, ACTOR_ID))
           .thenReturn(baseClient);
 
       ClientResponseDto result = clientService.update(CLIENT_ID, request);
@@ -531,11 +537,11 @@ public class ClientServiceTests {
       inOrder.verify(addressService).findAddressByPostalCode(
           request.address().postalCode()
       );
-      inOrder.verify(currentUserService).getUsername();
+      inOrder.verify(currentUserService).getCurrentUser();
       inOrder.verify(clientPersistenceService).update(
           CLIENT_ID,
           expectedData,
-          USERNAME
+          ACTOR_ID
       );
 
       verifyNoMoreInteractionsOnMocks();
@@ -551,8 +557,8 @@ public class ClientServiceTests {
         ClientUpdateRequestDto request,
         ClientUpdateData expectedData
     ) {
-      when(currentUserService.getUsername()).thenReturn(USERNAME);
-      when(clientPersistenceService.update(CLIENT_ID, expectedData, USERNAME))
+      when(currentUserService.getCurrentUser()).thenReturn(TEST_USER);
+      when(clientPersistenceService.update(CLIENT_ID, expectedData, ACTOR_ID))
           .thenReturn(baseClient);
 
       ClientResponseDto result = clientService.update(CLIENT_ID, request);
@@ -560,11 +566,11 @@ public class ClientServiceTests {
       assertNotNull(result);
       assertEquals(baseClient.getId(), result.id());
 
-      verify(currentUserService).getUsername();
+      verify(currentUserService).getCurrentUser();
       verify(clientPersistenceService).update(
           CLIENT_ID,
           expectedData,
-          USERNAME
+          ACTOR_ID
       );
 
       verifyNoMoreInteractionsOnMocks();
@@ -603,8 +609,8 @@ public class ClientServiceTests {
 
       when(addressService.findAddressByPostalCode(addressRequest.postalCode()))
           .thenReturn(addressData);
-      when(currentUserService.getUsername()).thenReturn(USERNAME);
-      when(clientPersistenceService.update(CLIENT_ID, expectedData, USERNAME))
+      when(currentUserService.getCurrentUser()).thenReturn(TEST_USER);
+      when(clientPersistenceService.update(CLIENT_ID, expectedData, ACTOR_ID))
           .thenReturn(baseClient);
 
       ClientResponseDto result = clientService.update(CLIENT_ID, request);
@@ -613,8 +619,8 @@ public class ClientServiceTests {
       assertEquals(baseClient.getId(), result.id());
 
       verify(addressService).findAddressByPostalCode(addressRequest.postalCode());
-      verify(currentUserService).getUsername();
-      verify(clientPersistenceService).update(CLIENT_ID, expectedData, USERNAME);
+      verify(currentUserService).getCurrentUser();
+      verify(clientPersistenceService).update(CLIENT_ID, expectedData, ACTOR_ID);
 
       verifyNoMoreInteractionsOnMocks();
     }
@@ -670,9 +676,9 @@ public class ClientServiceTests {
           request.address().postalCode()
       )).thenReturn(addressData);
 
-      when(currentUserService.getUsername()).thenReturn(USERNAME);
+      when(currentUserService.getCurrentUser()).thenReturn(TEST_USER);
 
-      when(clientPersistenceService.update(CLIENT_ID, expectedData, USERNAME))
+      when(clientPersistenceService.update(CLIENT_ID, expectedData, ACTOR_ID))
           .thenThrow(exception);
 
       RuntimeException thrown = assertThrows(
@@ -691,9 +697,9 @@ public class ClientServiceTests {
       inOrder.verify(addressService).findAddressByPostalCode(
           request.address().postalCode()
       );
-      inOrder.verify(currentUserService).getUsername();
+      inOrder.verify(currentUserService).getCurrentUser();
       inOrder.verify(clientPersistenceService)
-          .update(CLIENT_ID, expectedData, USERNAME);
+          .update(CLIENT_ID, expectedData, ACTOR_ID);
 
       verifyNoMoreInteractionsOnMocks();
     }

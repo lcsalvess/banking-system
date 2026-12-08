@@ -23,10 +23,10 @@ public class ClientEventListener {
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
   public void handleClientOperation(ClientOperationEvent event) {
     log.info(
-        "Client operation {} successfully completed: id={}, user={}",
+        "Client operation {} successfully completed: clientId={}, actorId={}",
         event.type(),
         event.clientId(),
-        event.username()
+        event.actorId()
     );
   }
 }

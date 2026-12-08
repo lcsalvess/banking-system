@@ -35,7 +35,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class AuditEventListenerTests {
 
   private static final String USERNAME = "joe.doe";
-  private static final String ACTOR_ID = "42";
+  private static final String ACTOR_ID = "43";
 
   @Mock
   private AuditService auditService;
@@ -96,7 +96,7 @@ class AuditEventListenerTests {
       AuditEventType expectedType
   ) {
     listener.handleClientOperation(
-        new ClientOperationEvent(7L, operation, USERNAME)
+        new ClientOperationEvent(7L, operation, ACTOR_ID)
     );
 
     verify(auditService).recordSuccess(

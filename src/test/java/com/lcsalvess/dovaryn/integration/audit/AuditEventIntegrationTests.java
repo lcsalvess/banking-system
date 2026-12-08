@@ -5,12 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.event.account.AccountOperationEvent;
 import com.lcsalvess.dovaryn.event.account.AccountOperationType;
 import com.lcsalvess.dovaryn.event.client.ClientOperationEvent;
 import com.lcsalvess.dovaryn.event.client.ClientOperationType;
 import com.lcsalvess.dovaryn.event.user.UserOperationEvent;
 import com.lcsalvess.dovaryn.event.user.UserOperationType;
+import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -124,11 +126,11 @@ class AuditEventIntegrationTests {
         DataAccessException.class,
         () -> jdbcTransactionTemplate.executeWithoutResult(status ->
             jdbcTemplate.execute(
-                    """
-                    TRUNCATE TABLE
-                        audit_events,
-                        audit_event_query_snapshot_items
-                    """
+                """
+                TRUNCATE TABLE
+                    audit_events,
+                    audit_event_query_snapshot_items
+                """
             )
         )
     );
@@ -148,11 +150,11 @@ class AuditEventIntegrationTests {
     );
 
     Map<String, Object> row = jdbcTemplate.queryForMap(
-            """
-            SELECT event_type, outcome, actor_type, actor_user_id, entity_type
-            FROM audit_events
-            WHERE entity_id = ?
-            """,
+        """
+        SELECT event_type, outcome, actor_type, actor_user_id, entity_type
+        FROM audit_events
+        WHERE entity_id = ?
+        """,
         String.valueOf(userId)
     );
 
@@ -167,23 +169,24 @@ class AuditEventIntegrationTests {
   @DisplayName("Should write the audit row when a client creation commits")
   void shouldWriteAuditRowWhenClientCreationCommits() {
     long clientId = randomUserId();
+    User actor = createAuditActor();
 
     transactionTemplate.executeWithoutResult(status ->
         eventPublisher.publishEvent(
             new ClientOperationEvent(
                 clientId,
                 ClientOperationType.CREATED,
-                "jane.doe"
+                String.valueOf(actor.getId())
             )
         )
     );
 
     Map<String, Object> row = jdbcTemplate.queryForMap(
-            """
-            SELECT event_type, outcome, entity_type
-            FROM audit_events
-            WHERE entity_id = ?
-            """,
+        """
+        SELECT event_type, outcome, entity_type
+        FROM audit_events
+        WHERE entity_id = ?
+        """,
         String.valueOf(clientId)
     );
 
@@ -208,11 +211,11 @@ class AuditEventIntegrationTests {
     );
 
     Map<String, Object> row = jdbcTemplate.queryForMap(
-            """
-            SELECT event_type, outcome, entity_type
-            FROM audit_events
-            WHERE entity_id = ?
-            """,
+        """
+        SELECT event_type, outcome, entity_type
+        FROM audit_events
+        WHERE entity_id = ?
+        """,
         String.valueOf(accountId)
     );
 
@@ -226,6 +229,7 @@ class AuditEventIntegrationTests {
   void shouldNotWriteAuditRowWhenClientOrAccountOperationRollsBack() {
     long clientId = randomUserId();
     long accountId = randomUserId();
+    User actor = createAuditActor();
 
     assertThrows(
         IllegalStateException.class,
@@ -234,7 +238,7 @@ class AuditEventIntegrationTests {
               new ClientOperationEvent(
                   clientId,
                   ClientOperationType.UPDATED,
-                  "jane.doe"
+                  String.valueOf(actor.getId())
               )
           );
 
@@ -275,11 +279,11 @@ class AuditEventIntegrationTests {
 
   private void insertAuditRow(String entityId) {
     jdbcTemplate.update(
-            """
-            INSERT INTO audit_events
-                (event_type, outcome, actor_type, entity_type, entity_id)
-            VALUES ('USER_CREATED', 'SUCCESS', 'ANONYMOUS', 'USER', ?)
-            """,
+        """
+        INSERT INTO audit_events
+            (event_type, outcome, actor_type, entity_type, entity_id)
+        VALUES ('USER_CREATED', 'SUCCESS', 'ANONYMOUS', 'USER', ?)
+        """,
         entityId
     );
   }
@@ -318,5 +322,11 @@ class AuditEventIntegrationTests {
   private long randomUserId() {
     return ThreadLocalRandom.current()
         .nextLong(1_000_000_000L, Long.MAX_VALUE);
+  }
+
+  private User createAuditActor() {
+    return UserTestFactory.userBuilder("audit")
+        .withId(randomUserId())
+        .build();
   }
 }

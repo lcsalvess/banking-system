@@ -55,10 +55,10 @@ public class ClientService {
    *
    * @param dto the data required to register the client
    * @return the response containing the created client details
-   * @throws ClientCpfAlreadyExistsException if a client with the supplied CPF
-   *                                          already exists
+   * @throws ClientCpfAlreadyExistsException   if a client with the supplied CPF
+   *                                           already exists
    * @throws ClientEmailAlreadyExistsException if the supplied email address
-   *                                            is already registered
+   *                                           is already registered
    */
   public ClientResponseDto create(ClientRequestDto dto) {
     if (clientRepository.existsByCpf(dto.cpf())) {
@@ -80,7 +80,7 @@ public class ClientService {
     try {
       Client savedClient = clientPersistenceService.create(
           client,
-          getCurrentUsername()
+          getCurrentActorId()
       );
 
       return ClientResponseDto.fromEntity(savedClient);
@@ -105,12 +105,13 @@ public class ClientService {
 
   /**
    * Retrieves a paginated list of clients, optionally filtering by name.
+   *
    * <p>
    * Results are sorted using the requested configuration with an ID tie-breaker
    * to ensure deterministic pagination.
    *
-   * @param name the optional name text used to filter clients; blank or
-   *             {@code null} values return all clients
+   * @param name     the optional name text used to filter clients; blank or
+   *                 {@code null} values return all clients
    * @param pageable the pagination and sorting configuration
    * @return a page of client summary responses
    */
@@ -163,7 +164,7 @@ public class ClientService {
   /**
    * Updates the personal, contact, and optional address information of a client.
    *
-   * @param id the identifier of the client to update
+   * @param id  the identifier of the client to update
    * @param dto the data containing the fields to update
    * @return the response containing the updated client details
    * @throws ClientNotFoundException if no client exists with the supplied identifier
@@ -192,13 +193,13 @@ public class ClientService {
             dto.phoneNumber(),
             address
         ),
-        getCurrentUsername()
+        getCurrentActorId()
     );
 
     return ClientResponseDto.fromEntity(updatedClient);
   }
 
-  private String getCurrentUsername() {
-    return currentUserService.getUsername();
+  private String getCurrentActorId() {
+    return String.valueOf(currentUserService.getCurrentUser().getId());
   }
 }

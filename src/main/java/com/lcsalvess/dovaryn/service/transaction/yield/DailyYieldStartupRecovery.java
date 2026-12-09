@@ -47,8 +47,8 @@ public class DailyYieldStartupRecovery {
    * <p>Executes the recovery process asynchronously using a dedicated task executor
    * to prevent application readiness from being blocked by yield processing.
    *
-   * <p>Unexpected runtime exceptions during recovery are logged without interrupting
-   * the application.
+   * <p>Unexpected runtime exceptions during recovery are logged using
+   * sanitized exception metadata without exposing the original exception.
    */
   @EventListener(ApplicationReadyEvent.class)
   public void recoverPendingYieldsOnStartup() {
@@ -62,8 +62,9 @@ public class DailyYieldStartupRecovery {
 
       } catch (RuntimeException ex) {
         log.error(
-            "Daily yield recovery after startup failed unexpectedly.",
-            ex
+            "Daily yield recovery after startup failed unexpectedly. "
+                + "exceptionType={}",
+            ex.getClass().getSimpleName()
         );
       }
     });

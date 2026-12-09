@@ -114,8 +114,8 @@ public class BalanceReconciliationJob {
 
   /**
    * Executes the scheduled balance reconciliation and logs unexpected failures.
-   * <p>
-   * Runtime exceptions are caught to prevent an execution failure from propagating
+   *
+   * <p>Runtime exceptions are caught to prevent an execution failure from propagating
    * beyond the scheduled task.
    */
   @Scheduled(cron = "${core.transaction.reconciliation.cron}", zone = AppTimeZone.ID)
@@ -123,7 +123,10 @@ public class BalanceReconciliationJob {
     try {
       reconcile();
     } catch (RuntimeException ex) {
-      log.error("Scheduled balance reconciliation failed.", ex);
+      log.error(
+          "Scheduled balance reconciliation failed. exceptionType={}",
+          ex.getClass().getSimpleName()
+      );
     }
   }
 

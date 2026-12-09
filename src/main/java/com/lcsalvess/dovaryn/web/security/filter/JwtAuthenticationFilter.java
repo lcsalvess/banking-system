@@ -155,7 +155,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
       // An infrastructure failure is not an invalid credential: returning
       // 401 would cause the client to discard a valid token and
       // unnecessarily reauthenticate.
-      log.error("Could not load the user while authenticating the request.", exception);
+      log.error(
+          "Could not load the user while authenticating the request. "
+              + "exceptionType={}",
+          exception.getClass().getSimpleName()
+      );
+
       authenticationEntryPoint.commenceServiceUnavailable(response);
       return;
     }

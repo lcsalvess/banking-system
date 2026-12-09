@@ -27,6 +27,7 @@ import com.lcsalvess.dovaryn.service.security.PasswordChangeService;
 import com.lcsalvess.dovaryn.service.security.ratelimit.PasswordChangeAttempt;
 import com.lcsalvess.dovaryn.service.security.ratelimit.RateLimitProtectionService;
 import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
+import com.lcsalvess.dovaryn.util.actor.ActorIds;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
@@ -124,9 +125,9 @@ class PasswordChangeServiceTests {
 
       verify(eventPublisher).publishEvent(
           new UserOperationEvent(
+              UserOperationType.PASSWORD_CHANGED,
               USER_ID,
-              String.valueOf(USER_ID),
-              UserOperationType.PASSWORD_CHANGED
+              ActorIds.forUser(USER_ID)
           )
       );
     }

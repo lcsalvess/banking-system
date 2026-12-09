@@ -37,6 +37,7 @@ import com.lcsalvess.dovaryn.service.account.LockedAccounts;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
 import com.lcsalvess.dovaryn.service.transaction.TransactionService;
 import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
+import com.lcsalvess.dovaryn.util.actor.ActorIds;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -144,7 +145,7 @@ public class TransactionServiceTests {
           new TransactionOperationEvent(
               TransactionType.DEPOSIT,
               transactionCaptor.getValue().getTransactionCode(),
-              String.valueOf(TEST_USER.getId())
+              ActorIds.forUser(TEST_USER.getId())
           )
       );
 
@@ -271,7 +272,7 @@ public class TransactionServiceTests {
           new TransactionOperationEvent(
               TransactionType.WITHDRAWAL,
               transactionCaptor.getValue().getTransactionCode(),
-              String.valueOf(TEST_USER.getId())
+              ActorIds.forUser(TEST_USER.getId())
           )
       );
 
@@ -385,7 +386,7 @@ public class TransactionServiceTests {
           new TransactionTransferEvent(
               TransactionType.TRANSFER_SENT,
               transactionCaptor.getAllValues().getFirst().getTransferCode(),
-              String.valueOf(TEST_USER.getId())
+              ActorIds.forUser(TEST_USER.getId())
           )
       );
 

@@ -11,7 +11,7 @@ import java.util.UUID;
  *
  * @param type         the type of transfer operation
  * @param transferCode the unique identifier shared by both transfer transactions
- * @param actorId      the internal user ID of the user who performed the transfer
+ * @param actorId      identifier of the actor who performed the transfer
  */
 public record TransactionTransferEvent(
     TransactionType type,

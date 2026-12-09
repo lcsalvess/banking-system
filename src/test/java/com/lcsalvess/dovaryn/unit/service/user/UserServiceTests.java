@@ -31,6 +31,7 @@ import com.lcsalvess.dovaryn.service.security.CurrentUserService;
 import com.lcsalvess.dovaryn.service.user.UserService;
 import com.lcsalvess.dovaryn.service.user.generator.EmployeeIdGenerator;
 import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
+import com.lcsalvess.dovaryn.util.actor.ActorIds;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
@@ -58,7 +59,7 @@ class UserServiceTests {
   private static final String PASSWORD = "SecurePass123!";
   private static final String ENCODED_PASSWORD = "encoded-password";
   private static final long ACTOR_USER_ID = 47L;
-  private static final String ACTOR_ID = "47";
+  private static final String ACTOR_ID = ActorIds.forUser(ACTOR_USER_ID);
 
   private final AtomicLong employeeIdSequence = new AtomicLong();
 
@@ -235,9 +236,9 @@ class UserServiceTests {
 
       verify(eventPublisher).publishEvent(
           new UserOperationEvent(
+              UserOperationType.CREATED,
               savedUser.getId(),
-              ACTOR_ID,
-              UserOperationType.CREATED
+              ACTOR_ID
           )
       );
     }
@@ -334,9 +335,9 @@ class UserServiceTests {
 
       verify(eventPublisher).publishEvent(
           new UserOperationEvent(
+              UserOperationType.REACTIVATED,
               employee.getId(),
-              ACTOR_ID,
-              UserOperationType.REACTIVATED
+              ACTOR_ID
           )
       );
     }
@@ -429,9 +430,9 @@ class UserServiceTests {
 
       verify(eventPublisher).publishEvent(
           new UserOperationEvent(
+              UserOperationType.DEACTIVATED,
               admin.getId(),
-              ACTOR_ID,
-              UserOperationType.DEACTIVATED
+              ACTOR_ID
           )
       );
     }
@@ -601,9 +602,9 @@ class UserServiceTests {
 
       verify(eventPublisher).publishEvent(
           new UserOperationEvent(
+              UserOperationType.DEACTIVATED,
               employee.getId(),
-              ACTOR_ID,
-              UserOperationType.DEACTIVATED
+              ACTOR_ID
           )
       );
     }
@@ -656,9 +657,9 @@ class UserServiceTests {
 
       verify(eventPublisher).publishEvent(
           new UserOperationEvent(
+              UserOperationType.DEACTIVATED,
               employee.getId(),
-              ACTOR_ID,
-              UserOperationType.DEACTIVATED
+              ACTOR_ID
           )
       );
     }
@@ -691,9 +692,9 @@ class UserServiceTests {
 
       verify(eventPublisher).publishEvent(
           new UserOperationEvent(
+              UserOperationType.DEACTIVATED,
               target.getId(),
-              ACTOR_ID,
-              UserOperationType.DEACTIVATED
+              ACTOR_ID
           )
       );
     }

@@ -23,7 +23,7 @@ import com.lcsalvess.dovaryn.repository.TransactionRepository;
 import com.lcsalvess.dovaryn.service.account.AccountService;
 import com.lcsalvess.dovaryn.service.transaction.yield.DailyYieldProcessingResult;
 import com.lcsalvess.dovaryn.service.transaction.yield.DailyYieldService;
-import com.lcsalvess.dovaryn.util.actor.SystemActor;
+import com.lcsalvess.dovaryn.util.actor.ActorIds;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -519,7 +519,7 @@ class DailyYieldServiceTests {
         new TransactionOperationEvent(
             TransactionType.YIELD,
             saved.getValue().getTransactionCode(),
-            SystemActor.NAME
+            ActorIds.forSystem()
         )
     );
   }
@@ -554,7 +554,7 @@ class DailyYieldServiceTests {
         null,
         DailyYieldServiceTests.ACCOUNT_NUMBER,
         DailyYieldServiceTests.ACCOUNT_DIGIT
-        );
+    );
     ReflectionTestUtils.setField(account, "id", DailyYieldServiceTests.ACCOUNT_ID);
     account.credit(new BigDecimal("100.00"));
     return account;

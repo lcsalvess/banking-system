@@ -11,7 +11,7 @@ import com.lcsalvess.dovaryn.exception.account.AccountIsNotSavingsException;
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.repository.TransactionRepository;
 import com.lcsalvess.dovaryn.service.account.AccountService;
-import com.lcsalvess.dovaryn.util.actor.SystemActor;
+import com.lcsalvess.dovaryn.util.actor.ActorIds;
 import com.lcsalvess.dovaryn.util.time.AppTimeZone;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -179,7 +179,7 @@ public class DailyYieldService {
         new TransactionOperationEvent(
             TransactionType.YIELD,
             yieldTransaction.getTransactionCode(),
-            SystemActor.NAME
+            ActorIds.forSystem()
         )
     );
 

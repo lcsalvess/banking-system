@@ -21,6 +21,7 @@ import com.lcsalvess.dovaryn.repository.UserRepository;
 import com.lcsalvess.dovaryn.repository.specification.UserSpecifications;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
 import com.lcsalvess.dovaryn.service.user.generator.EmployeeIdGenerator;
+import com.lcsalvess.dovaryn.util.actor.ActorIds;
 import com.lcsalvess.dovaryn.util.normalization.EmailNormalizer;
 import com.lcsalvess.dovaryn.util.normalization.OptionalTextNormalizer;
 import com.lcsalvess.dovaryn.util.normalization.UsernameNormalizer;
@@ -157,9 +158,9 @@ public class UserService {
 
     eventPublisher.publishEvent(
         new UserOperationEvent(
+            UserOperationType.CREATED,
             savedUser.getId(),
-            actorId,
-            UserOperationType.CREATED
+            actorId
         )
     );
 
@@ -192,9 +193,9 @@ public class UserService {
 
     eventPublisher.publishEvent(
         new UserOperationEvent(
+            UserOperationType.REACTIVATED,
             user.getId(),
-            actorId,
-            UserOperationType.REACTIVATED
+            actorId
         )
     );
 
@@ -247,9 +248,9 @@ public class UserService {
 
     eventPublisher.publishEvent(
         new UserOperationEvent(
+            UserOperationType.DEACTIVATED,
             user.getId(),
-            actorId,
-            UserOperationType.DEACTIVATED
+            actorId
         )
     );
 
@@ -414,7 +415,7 @@ public class UserService {
   }
 
   private String getCurrentActorId() {
-    return String.valueOf(currentUserService.getCurrentUser().getId());
+    return ActorIds.forUser(currentUserService.getCurrentUser().getId());
   }
 
   private UserSummaryResponseDto toSummaryResponse(User user) {

@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Manages client persistence operations and publishes events after changes.
  *
- *<p>Measures client creation and update execution time using Micrometer timers.
+ * <p>Measures client creation and update execution time using Micrometer timers.
  */
 @Service
 public class ClientPersistenceService {
@@ -47,7 +47,7 @@ public class ClientPersistenceService {
    * Persists a new client and publishes a creation event within the transaction.
    *
    * @param client  the client to persist
-   * @param actorId the internal user ID of the user responsible for the operation
+   * @param actorId the identifier of the actor responsible for the operation
    * @return the persisted client
    */
   @Transactional
@@ -77,7 +77,7 @@ public class ClientPersistenceService {
    *
    * @param id      the identifier of the client to update
    * @param data    the data containing the client fields to update
-   * @param actorId the internal user ID of the user responsible for the operation
+   * @param actorId the identifier of the actor responsible for the operation
    * @return the updated client
    * @throws ClientNotFoundException if no client exists with the supplied identifier
    */
@@ -130,8 +130,8 @@ public class ClientPersistenceService {
   ) {
     eventPublisher.publishEvent(
         new ClientOperationEvent(
-            client.getId(),
             operationType,
+            client.getId(),
             actorId
         )
     );

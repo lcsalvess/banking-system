@@ -20,6 +20,7 @@ import com.lcsalvess.dovaryn.repository.TransactionRepository;
 import com.lcsalvess.dovaryn.service.account.AccountService;
 import com.lcsalvess.dovaryn.service.account.LockedAccounts;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
+import com.lcsalvess.dovaryn.util.actor.ActorIds;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.UUID;
@@ -73,7 +74,7 @@ public class TransactionService {
     validateBalanceLimit(account, dto.amount());
 
     User performedBy = currentUserService.getCurrentUser();
-    final String actorId = String.valueOf(performedBy.getId());
+    final String actorId = ActorIds.forUser(performedBy.getId());
 
     account.credit(dto.amount());
 
@@ -114,7 +115,7 @@ public class TransactionService {
     validateBalance(account, dto.amount());
 
     User performedBy = currentUserService.getCurrentUser();
-    final String actorId = String.valueOf(performedBy.getId());
+    final String actorId = ActorIds.forUser(performedBy.getId());
 
     account.debit(dto.amount());
 
@@ -168,7 +169,7 @@ public class TransactionService {
     validateBalanceLimit(toAccount, dto.amount());
 
     User performedBy = currentUserService.getCurrentUser();
-    final String actorId = String.valueOf(performedBy.getId());
+    final String actorId = ActorIds.forUser(performedBy.getId());
 
     fromAccount.debit(dto.amount());
     toAccount.credit(dto.amount());

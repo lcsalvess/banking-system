@@ -40,6 +40,7 @@ import com.lcsalvess.dovaryn.service.client.ClientUpdateData.AddressUpdateData;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
 import com.lcsalvess.dovaryn.testsupport.ClientTestFactory;
 import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
+import com.lcsalvess.dovaryn.util.actor.ActorIds;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Optional;
@@ -78,7 +79,7 @@ public class ClientServiceTests {
       .withId(45L)
       .build();
 
-  private static final String ACTOR_ID = "45";
+  private static final String ACTOR_ID = ActorIds.forUser(TEST_USER.getId());
 
   private static final Long CLIENT_ID = 1L;
   private static final String POSTAL_CODE = "01001000";

@@ -555,6 +555,32 @@ class AuditTrailRecorderTests {
     verify(auditService, times(3)).recordDetached(any());
   }
 
+  @Test
+  @DisplayName("Should deduplicate HTTP failures per authenticated user")
+  void shouldDeduplicateHttpFailuresPerAuthenticatedUser() {
+    User anotherActor = UserTestFactory.userBuilder()
+        .withId(8L)
+        .build();
+
+    // Repeated failures from the same user should be deduplicated.
+    recorder.recordHttpRequestCompleted(
+        actor, "GET", "/api/v1/users", IP, 403, null, null
+    );
+
+    recorder.recordHttpRequestCompleted(
+        actor, "GET", "/api/v1/users", IP, 403, null, null
+    );
+
+    // A different user must have a separate deduplication key.
+    recorder.recordHttpRequestCompleted(
+        anotherActor, "GET", "/api/v1/users", IP, 403, null, null
+    );
+
+    verify(auditService, times(2)).recordDetached(any());
+
+    assertEquals(1.0, counter("audit.detached.deduplicated"));
+  }
+
   @ParameterizedTest
   @ValueSource(ints = {200, 401, 500})
   @DisplayName("Should never deduplicate successes, 401 or server errors")

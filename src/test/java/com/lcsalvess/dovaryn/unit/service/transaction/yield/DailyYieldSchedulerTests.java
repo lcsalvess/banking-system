@@ -1,8 +1,10 @@
 package com.lcsalvess.dovaryn.unit.service.transaction.yield;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -14,6 +16,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -21,6 +24,7 @@ import com.lcsalvess.dovaryn.context.correlation.CorrelationIdContext;
 import com.lcsalvess.dovaryn.entity.account.AccountStatus;
 import com.lcsalvess.dovaryn.entity.account.SavingsAccount;
 import com.lcsalvess.dovaryn.entity.audit.AuditOutcome;
+import com.lcsalvess.dovaryn.exception.account.AccountIsNotActiveException;
 import com.lcsalvess.dovaryn.repository.AccountRepository;
 import com.lcsalvess.dovaryn.service.audit.recording.AuditTrailRecorder;
 import com.lcsalvess.dovaryn.service.transaction.yield.DailyYieldProcessingResult;
@@ -64,6 +68,14 @@ class DailyYieldSchedulerTests {
   private static final Clock CLOCK =
       Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE);
 
+  private static final String SENSITIVE_ACCOUNT_NUMBER =
+      "99999999999999999999";
+
+  private static final String SENSITIVE_ACCOUNT_DIGIT = "8";
+
+  private static final String SENSITIVE_EXCEPTION_MESSAGE =
+      "Sensitive SQL value: 888888";
+
   @Mock
   private AccountRepository accountRepository;
 
@@ -75,6 +87,9 @@ class DailyYieldSchedulerTests {
 
   private DailyYieldScheduler scheduler;
 
+  private Logger schedulerLogger;
+  private ListAppender<ILoggingEvent> logAppender;
+
   @BeforeEach
   void setUp() {
     scheduler = new DailyYieldScheduler(
@@ -83,10 +98,21 @@ class DailyYieldSchedulerTests {
         auditTrailRecorder,
         CLOCK
     );
+
+    schedulerLogger =
+        (Logger) LoggerFactory.getLogger(DailyYieldScheduler.class);
+
+    logAppender = new ListAppender<>();
+    logAppender.start();
+
+    schedulerLogger.addAppender(logAppender);
   }
 
   @AfterEach
   void tearDown() {
+    schedulerLogger.detachAppender(logAppender);
+    logAppender.stop();
+
     CorrelationIdContext.clear();
   }
 
@@ -112,8 +138,8 @@ class DailyYieldSchedulerTests {
       scheduler.processDailyYields();
 
       verifyBatchLookups(2L);
-      verifyYieldCall(first, TODAY);
-      verifyYieldCall(second, TODAY);
+      verifyTodayYieldCall(first);
+      verifyTodayYieldCall(second);
 
       verifyNoMoreInteractions(accountRepository, dailyYieldService);
     }
@@ -161,8 +187,8 @@ class DailyYieldSchedulerTests {
       scheduler.processDailyYields();
 
       verifyBatchLookups(2L);
-      verifyYieldCall(first, TODAY);
-      verifyYieldCall(second, TODAY);
+      verifyTodayYieldCall(first);
+      verifyTodayYieldCall(second);
 
       verifyNoMoreInteractions(accountRepository, dailyYieldService);
     }
@@ -195,8 +221,8 @@ class DailyYieldSchedulerTests {
       scheduler.processDailyYields();
 
       verifyBatchLookups(2L);
-      verifyYieldCall(first, TODAY);
-      verifyYieldCall(second, TODAY);
+      verifyTodayYieldCall(first);
+      verifyTodayYieldCall(second);
 
       verifyNoMoreInteractions(accountRepository, dailyYieldService);
     }
@@ -222,49 +248,58 @@ class DailyYieldSchedulerTests {
       givenYieldResult(first, TODAY, DailyYieldProcessingResult.APPLIED);
       givenYieldResult(second, TODAY, DailyYieldProcessingResult.APPLIED);
 
-      Logger schedulerLogger =
-          (Logger) LoggerFactory.getLogger(DailyYieldScheduler.class);
+      scheduler.processDailyYields();
 
-      ListAppender<ILoggingEvent> logAppender = new ListAppender<>();
-      logAppender.start();
-      schedulerLogger.addAppender(logAppender);
+      assertTrue(
+          DailyYieldSchedulerTests.this.eventsAt(Level.INFO).stream()
+              .map(ILoggingEvent::getFormattedMessage)
+              .anyMatch(message ->
+                  message.contains(
+                      "Daily yield processing aborted for " + TODAY
+                  )
+              ),
+          "The scheduler should log that processing was aborted."
+      );
 
-      try {
-        scheduler.processDailyYields();
+      List<ILoggingEvent> errors =
+          DailyYieldSchedulerTests.this.eventsAt(Level.ERROR);
 
-        assertTrue(
-            logAppender.list.stream()
-                .map(ILoggingEvent::getFormattedMessage)
-                .anyMatch(message ->
-                    message.contains(
-                        "Daily yield processing aborted for "
-                            + TODAY
-                    )
-                ),
-            "The scheduler should log that processing was aborted."
-        );
+      assertEquals(
+          1,
+          errors.size(),
+          "The batch retrieval failure should generate one error."
+      );
 
-        assertTrue(
-            logAppender.list.stream()
-                .map(ILoggingEvent::getFormattedMessage)
-                .anyMatch(message ->
-                    message.contains(
-                        "Daily yield processing stopped while retrieving accounts"
-                    )
-                ),
-            "The scheduler should log the batch retrieval failure."
-        );
+      ILoggingEvent error = errors.getFirst();
 
-        verifyBatchLookups(2L);
-        verifyYieldCall(first, TODAY);
-        verifyYieldCall(second, TODAY);
+      assertTrue(
+          error.getFormattedMessage().contains(
+              "Daily yield processing stopped while retrieving accounts"
+          )
+      );
 
-        verifyNoMoreInteractions(accountRepository, dailyYieldService);
+      assertTrue(
+          error.getFormattedMessage().contains("accountId=2")
+      );
 
-      } finally {
-        schedulerLogger.detachAppender(logAppender);
-        logAppender.stop();
-      }
+      assertTrue(
+          error.getFormattedMessage().contains(
+              "exceptionType=IllegalStateException"
+          )
+      );
+
+      DailyYieldSchedulerTests.this.assertSanitizedLog(
+          error,
+          first.getAccountNumber(),
+          second.getAccountNumber(),
+          "Simulated batch lookup failure"
+      );
+
+      verifyBatchLookups(2L);
+      verifyTodayYieldCall(first);
+      verifyTodayYieldCall(second);
+
+      verifyNoMoreInteractions(accountRepository, dailyYieldService);
     }
 
     @Test
@@ -305,7 +340,9 @@ class DailyYieldSchedulerTests {
     @DisplayName("Should continue with other accounts after exhausting retries")
     void shouldContinueWhenRetriesAreExhausted() {
       SavingsAccount first = savingsAccount(
-          1L, "00001", "1"
+          1L,
+          SENSITIVE_ACCOUNT_NUMBER,
+          SENSITIVE_ACCOUNT_DIGIT
       );
 
       SavingsAccount second = savingsAccount(
@@ -319,14 +356,80 @@ class DailyYieldSchedulerTests {
           first.getDigit(),
           TODAY
       )).thenThrow(
-          new PessimisticLockingFailureException(
-              "Temporary failure"
-          )
+          new PessimisticLockingFailureException("Temporary failure")
       );
 
       givenYieldResult(second, TODAY, DailyYieldProcessingResult.APPLIED);
 
       scheduler.processDailyYields();
+
+      List<ILoggingEvent> warnings =
+          DailyYieldSchedulerTests.this.eventsAt(Level.WARN);
+
+      List<ILoggingEvent> errors =
+          DailyYieldSchedulerTests.this.eventsAt(Level.ERROR);
+
+      assertEquals(
+          2,
+          warnings.size(),
+          "The first two attempts should generate warnings."
+      );
+
+      assertEquals(
+          1,
+          errors.size(),
+          "The final failed attempt should generate one error."
+      );
+
+      for (int attempt = 1; attempt <= 2; attempt++) {
+        ILoggingEvent warning = warnings.get(attempt - 1);
+
+        assertTrue(
+            warning.getFormattedMessage().contains("accountId=1")
+        );
+
+        assertTrue(
+            warning.getFormattedMessage().contains(
+                "Attempt " + attempt + "/3"
+            )
+        );
+
+        assertTrue(
+            warning.getFormattedMessage().contains(
+                "exceptionType=PessimisticLockingFailureException"
+            )
+        );
+
+        DailyYieldSchedulerTests.this.assertSanitizedLog(
+            warning,
+            first.getAccountNumber(),
+            first.getDigit(),
+            "Temporary failure"
+        );
+      }
+
+      ILoggingEvent finalFailure = errors.getFirst();
+
+      assertTrue(
+          finalFailure.getFormattedMessage().contains("accountId=1")
+      );
+
+      assertTrue(
+          finalFailure.getFormattedMessage().contains(TODAY.toString())
+      );
+
+      assertTrue(
+          finalFailure.getFormattedMessage().contains(
+              "exceptionType=PessimisticLockingFailureException"
+          )
+      );
+
+      DailyYieldSchedulerTests.this.assertSanitizedLog(
+          finalFailure,
+          first.getAccountNumber(),
+          first.getDigit(),
+          "Temporary failure"
+      );
 
       verifyBatchLookups(2L);
 
@@ -336,9 +439,290 @@ class DailyYieldSchedulerTests {
           TODAY
       );
 
-      verifyYieldCall(second, TODAY);
+      verifyTodayYieldCall(second);
 
       verifyNoMoreInteractions(accountRepository, dailyYieldService);
+    }
+  }
+
+  @Nested
+  @DisplayName("Log sanitization")
+  class LogSanitization {
+
+    @Test
+    @DisplayName("Should log account ID without exposing account number or digit")
+    void shouldSanitizeInactiveAccountLog() {
+      SavingsAccount account = savingsAccount(
+          101L,
+          SENSITIVE_ACCOUNT_NUMBER,
+          SENSITIVE_ACCOUNT_DIGIT
+      );
+
+      String sensitiveMessage = "Sensitive inactive account detail";
+
+      givenAccounts(account);
+
+      when(dailyYieldService.processDailyYieldForDate(
+          account.getAccountNumber(),
+          account.getDigit(),
+          TODAY
+      )).thenThrow(
+          new AccountIsNotActiveException(sensitiveMessage)
+      );
+
+      scheduler.processDailyYields();
+
+      List<ILoggingEvent> infoEvents =
+          DailyYieldSchedulerTests.this.eventsAt(Level.INFO).stream()
+              .filter(event ->
+                  event.getFormattedMessage().startsWith(
+                      "Daily yield recovery stopped for inactive"
+                  )
+              )
+              .toList();
+
+      assertEquals(
+          1,
+          infoEvents.size(),
+          "The inactive account should generate one informational log."
+      );
+
+      ILoggingEvent event = infoEvents.getFirst();
+
+      assertTrue(
+          event.getFormattedMessage().contains("accountId=101")
+      );
+
+      assertTrue(
+          event.getFormattedMessage().contains(TODAY.toString())
+      );
+
+      DailyYieldSchedulerTests.this.assertSanitizedLog(
+          event,
+          account.getAccountNumber(),
+          account.getDigit(),
+          sensitiveMessage
+      );
+
+      verifyTodayYieldCall(account);
+    }
+
+    @Test
+    @DisplayName("Should not expose exception details when account processing fails")
+    void shouldSanitizeAccountProcessingFailureLog() {
+      SavingsAccount account = savingsAccount(
+          101L,
+          SENSITIVE_ACCOUNT_NUMBER,
+          SENSITIVE_ACCOUNT_DIGIT
+      );
+
+      givenAccounts(account);
+
+      when(dailyYieldService.processDailyYieldForDate(
+          account.getAccountNumber(),
+          account.getDigit(),
+          TODAY
+      )).thenThrow(
+          new IllegalStateException(SENSITIVE_EXCEPTION_MESSAGE)
+      );
+
+      scheduler.processDailyYields();
+
+      List<ILoggingEvent> errors =
+          DailyYieldSchedulerTests.this.eventsAt(Level.ERROR).stream()
+              .filter(event ->
+                  event.getFormattedMessage().startsWith(
+                      "Daily yield recovery stopped for savings account"
+                  )
+              )
+              .toList();
+
+      assertEquals(
+          1,
+          errors.size(),
+          "The account processing failure should generate one error."
+      );
+
+      ILoggingEvent event = errors.getFirst();
+
+      assertTrue(
+          event.getFormattedMessage().contains("accountId=101")
+      );
+
+      assertTrue(
+          event.getFormattedMessage().contains(TODAY.toString())
+      );
+
+      assertTrue(
+          event.getFormattedMessage().contains(
+              "exceptionType=IllegalStateException"
+          )
+      );
+
+      DailyYieldSchedulerTests.this.assertSanitizedLog(
+          event,
+          account.getAccountNumber(),
+          account.getDigit(),
+          SENSITIVE_EXCEPTION_MESSAGE
+      );
+
+      verifyTodayYieldCall(account);
+    }
+
+    @Test
+    @DisplayName("Should not expose exception details during transient retries")
+    void shouldSanitizeTransientRetryLog() {
+      SavingsAccount account = savingsAccount(
+          101L,
+          SENSITIVE_ACCOUNT_NUMBER,
+          SENSITIVE_ACCOUNT_DIGIT
+      );
+
+      givenAccounts(account);
+
+      when(dailyYieldService.processDailyYieldForDate(
+          account.getAccountNumber(),
+          account.getDigit(),
+          TODAY
+      ))
+          .thenThrow(
+              new PessimisticLockingFailureException(
+                  SENSITIVE_EXCEPTION_MESSAGE
+              )
+          )
+          .thenReturn(DailyYieldProcessingResult.APPLIED);
+
+      scheduler.processDailyYields();
+
+      List<ILoggingEvent> warnings =
+          DailyYieldSchedulerTests.this.eventsAt(Level.WARN);
+
+      assertEquals(
+          1,
+          warnings.size(),
+          "The transient failure should generate one warning."
+      );
+
+      ILoggingEvent warning = warnings.getFirst();
+
+      assertTrue(
+          warning.getFormattedMessage().contains("accountId=101")
+      );
+
+      assertTrue(
+          warning.getFormattedMessage().contains(TODAY.toString())
+      );
+
+      assertTrue(
+          warning.getFormattedMessage().contains("Attempt 1/3")
+      );
+
+      assertTrue(
+          warning.getFormattedMessage().contains(
+              "exceptionType=PessimisticLockingFailureException"
+          )
+      );
+
+      DailyYieldSchedulerTests.this.assertSanitizedLog(
+          warning,
+          account.getAccountNumber(),
+          account.getDigit(),
+          SENSITIVE_EXCEPTION_MESSAGE
+      );
+
+      verify(dailyYieldService, times(2)).processDailyYieldForDate(
+          account.getAccountNumber(),
+          account.getDigit(),
+          TODAY
+      );
+    }
+
+    @Test
+    @DisplayName("Should not expose exception details when processing is interrupted")
+    void shouldSanitizeInterruptionLog() {
+      SavingsAccount account = savingsAccount(
+          101L,
+          SENSITIVE_ACCOUNT_NUMBER,
+          SENSITIVE_ACCOUNT_DIGIT
+      );
+
+      givenFirstBatch(account);
+
+      when(dailyYieldService.processDailyYieldForDate(
+          account.getAccountNumber(),
+          account.getDigit(),
+          TODAY
+      )).thenThrow(
+          new PessimisticLockingFailureException(
+              SENSITIVE_EXCEPTION_MESSAGE
+          )
+      );
+
+      try {
+        Thread.currentThread().interrupt();
+
+        scheduler.processDailyYields();
+
+      } finally {
+        boolean interrupted = Thread.interrupted();
+
+        assertTrue(
+            interrupted,
+            "The scheduler should restore the interrupt flag."
+        );
+      }
+
+      List<ILoggingEvent> warnings =
+          DailyYieldSchedulerTests.this.eventsAt(Level.WARN);
+
+      assertEquals(
+          2,
+          warnings.size(),
+          "The retry and interruption should generate two warnings."
+      );
+
+      ILoggingEvent retryWarning = warnings.get(0);
+      ILoggingEvent interruptionWarning = warnings.get(1);
+
+      assertTrue(
+          retryWarning.getFormattedMessage().contains("accountId=101")
+      );
+
+      assertTrue(
+          retryWarning.getFormattedMessage().contains(
+              "exceptionType=PessimisticLockingFailureException"
+          )
+      );
+
+      assertTrue(
+          interruptionWarning.getFormattedMessage().contains("accountId=101")
+      );
+
+      assertTrue(
+          interruptionWarning.getFormattedMessage().contains(
+              "exceptionType=InterruptedException"
+          )
+      );
+
+      DailyYieldSchedulerTests.this.assertSanitizedLog(
+          retryWarning,
+          account.getAccountNumber(),
+          account.getDigit(),
+          SENSITIVE_EXCEPTION_MESSAGE
+      );
+
+      DailyYieldSchedulerTests.this.assertSanitizedLog(
+          interruptionWarning,
+          account.getAccountNumber(),
+          account.getDigit(),
+          SENSITIVE_EXCEPTION_MESSAGE
+      );
+
+      verify(dailyYieldService, times(1)).processDailyYieldForDate(
+          account.getAccountNumber(),
+          account.getDigit(),
+          TODAY
+      );
     }
   }
 
@@ -422,6 +806,7 @@ class DailyYieldSchedulerTests {
       );
 
       givenAccounts(account);
+
       givenYieldResult(
           account,
           TODAY,
@@ -607,6 +992,31 @@ class DailyYieldSchedulerTests {
     }
   }
 
+  private List<ILoggingEvent> eventsAt(Level level) {
+    return logAppender.list.stream()
+        .filter(event -> event.getLevel().equals(level))
+        .toList();
+  }
+
+  private void assertSanitizedLog(
+      ILoggingEvent event,
+      String... sensitiveValues
+  ) {
+    String message = event.getFormattedMessage();
+
+    assertNull(
+        event.getThrowableProxy(),
+        "The log must not contain an exception stack trace."
+    );
+
+    for (String sensitiveValue : sensitiveValues) {
+      assertFalse(
+          message.contains(sensitiveValue),
+          "The log must not expose sensitive value: " + sensitiveValue
+      );
+    }
+  }
+
   private void givenFirstBatch(SavingsAccount... accounts) {
     when(accountRepository.findNextSavingsAccountsByStatus(
         eq(AccountStatus.ACTIVE),
@@ -657,14 +1067,11 @@ class DailyYieldSchedulerTests {
     )).thenReturn(result);
   }
 
-  private void verifyYieldCall(
-      SavingsAccount account,
-      LocalDate referenceDate
-  ) {
+  private void verifyTodayYieldCall(SavingsAccount account) {
     verify(dailyYieldService).processDailyYieldForDate(
         account.getAccountNumber(),
         account.getDigit(),
-        referenceDate
+        TODAY
     );
   }
 

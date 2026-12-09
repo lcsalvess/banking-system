@@ -11,25 +11,19 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.AuthenticationTrustResolver;
-import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Handles access-denied failures for REST endpoints and returns standardized JSON responses.
+ * Handles access-denied failures for REST endpoints and returns standardized
+ * JSON responses.
  */
 @Component
 public class RestAccessDeniedHandler implements AccessDeniedHandler {
 
   private static final Logger log =
       LoggerFactory.getLogger(RestAccessDeniedHandler.class);
-
-  private static final AuthenticationTrustResolver TRUST_RESOLVER =
-      new AuthenticationTrustResolverImpl();
 
   private final JsonMapper jsonMapper;
   private final Clock clock;
@@ -46,19 +40,9 @@ public class RestAccessDeniedHandler implements AccessDeniedHandler {
       AccessDeniedException exception
   ) throws IOException {
 
-    Authentication authentication =
-        SecurityContextHolder.getContext().getAuthentication();
-
-    String username = authentication != null
-        && authentication.isAuthenticated()
-        && !TRUST_RESOLVER.isAnonymous(authentication)
-        ? authentication.getName()
-        : "anonymous";
-
     log.warn(
-        "Access denied: user={}, path={}, exception={}",
-        username,
-        request.getRequestURI(),
+        "Access denied: method={}, exceptionType={}",
+        request.getMethod(),
         exception.getClass().getSimpleName()
     );
 

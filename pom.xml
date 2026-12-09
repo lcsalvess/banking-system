@@ -59,7 +59,7 @@
         <jjwt.version>0.13.0</jjwt.version>
         <springdoc-openapi.version>3.2.1</springdoc-openapi.version>
         <postgresql.version>42.7.15</postgresql.version>
-        <checkerframework.version>4.4.0</checkerframework.version>
+        <checkerframework.version>4.5.0</checkerframework.version>
         <flyway.version>13.13.0</flyway.version>
         <bucket4j.version>8.23.0</bucket4j.version>
         <caffeine.version>3.3.1</caffeine.version>

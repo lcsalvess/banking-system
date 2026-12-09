@@ -28,17 +28,17 @@ import org.springframework.transaction.CannotCreateTransactionException;
 
 /**
  * Entry point for security and failure events recorded in the audit trail.
- * <p>
- * Unlike {@link AuditService#recordSuccess}, which is fail-closed and
+ *
+ * <p>Unlike {@link AuditService#recordSuccess}, which is fail-closed and
  * participates in the operation's transaction, writes performed here are
  * best-effort: if an audit event cannot be written (for example, because
  * the database is unavailable), the original request failure must not be
- * masked. Write failures are logged and increment the
- * {@value #WRITE_FAILURES_METRIC} counter. Failures to pseudonymize an
- * attempted username are counted separately in
+ * masked. Write failures are logged using sanitized exception metadata
+ * and increment the {@value #WRITE_FAILURES_METRIC} counter. Failures to
+ * pseudonymize an attempted username are counted separately in
  * {@value #PSEUDONYMIZATION_FAILURES_METRIC}.
- * <p>
- * This component must never be called from within an active transaction
+ *
+ * <p>This component must never be called from within an active transaction
  * (see {@link AuditService#recordDetached}).
  */
 @Component
@@ -292,8 +292,8 @@ public class AuditTrailRecorder {
 
   /**
    * Records the completion of an HTTP request as a detached audit event.
-   * <p>
-   * Client failures are deduplicated within the configured window, except
+   *
+   * <p>Client failures are deduplicated within the configured window, except
    * for HTTP 401 responses. Successful responses and server errors are
    * recorded without deduplication.
    *
@@ -371,8 +371,8 @@ public class AuditTrailRecorder {
    * If pseudonymization fails, the event is still recorded with the
    * {@code UNKNOWN} entity identifier, so it keeps its place in the trail
    * but loses username correlation.
-   * <p>
-   * The failure is counted in {@value #PSEUDONYMIZATION_FAILURES_METRIC},
+   *
+   * <p>The failure is counted in {@value #PSEUDONYMIZATION_FAILURES_METRIC},
    * not in the write failures metric, because the audit store itself is
    * not affected. Only a fixed message is logged: the exception chain is
    * omitted on purpose because it could expose details about the secret key.
@@ -391,8 +391,8 @@ public class AuditTrailRecorder {
    * Client errors can be produced at will, and the audit table is
    * append-only. Only the first occurrence of the same failure (actor, IP,
    * endpoint, status, reason) within the window is recorded.
-   * <p>
-   * 401 is excluded: it is only recorded for the login endpoint, where
+   *
+   * <p>401 is excluded: it is only recorded for the login endpoint, where
    * failed attempts are already bounded by the rate limiter and each one
    * has its own LOGIN_FAILURE event. Successes and server errors are
    * never deduplicated.
@@ -434,8 +434,7 @@ public class AuditTrailRecorder {
     return switch (scope) {
       case CLIENT_IP -> scope + "|" + clientIp;
       case USERNAME -> scope + "|" + usernamePseudonym;
-      case USERNAME_AND_IP, USER_ID ->
-          scope + "|" + usernamePseudonym + "|" + clientIp;
+      case USERNAME_AND_IP, USER_ID -> scope + "|" + usernamePseudonym + "|" + clientIp;
     };
   }
 
@@ -465,8 +464,8 @@ public class AuditTrailRecorder {
           && IPV6_LITERAL.matcher(clientIp).matches()) {
         return InetAddress.getByName(clientIp);
       }
-    } catch (UnknownHostException exception) {
-      log.debug("Ignoring invalid IP address in audit event", exception);
+    } catch (UnknownHostException ignored) {
+      log.debug("Ignoring invalid IP address in audit event");
       return null;
     }
 
@@ -499,10 +498,11 @@ public class AuditTrailRecorder {
       }
 
       log.error(
-          "Could not record audit event: eventType={}, outcome={}",
+          "Could not record audit event: eventType={}, outcome={}, "
+              + "exceptionType={}",
           record.eventType(),
           record.outcome(),
-          exception
+          exception.getClass().getSimpleName()
       );
 
       return false;

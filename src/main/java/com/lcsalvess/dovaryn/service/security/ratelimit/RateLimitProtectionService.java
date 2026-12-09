@@ -181,7 +181,6 @@ public class RateLimitProtectionService {
         properties.maxFailedAttempts(),
         RateLimitOperation.LOGIN,
         RateLimitScope.USERNAME_AND_IP,
-        ip,
         now
     );
 
@@ -193,7 +192,6 @@ public class RateLimitProtectionService {
           properties.maxFailedAttemptsPerUsername(),
           RateLimitOperation.LOGIN,
           RateLimitScope.USERNAME,
-          ip,
           now
       );
     } catch (RateLimitExceededException exception) {
@@ -257,7 +255,6 @@ public class RateLimitProtectionService {
         properties.maxFailedAttempts(),
         RateLimitOperation.PASSWORD_CHANGE,
         RateLimitScope.USER_ID,
-        "user:" + userId,
         clock.instant()
     );
 
@@ -312,8 +309,7 @@ public class RateLimitProtectionService {
       throw rejection(
           RateLimitOperation.LOGIN,
           RateLimitScope.CLIENT_IP,
-          Duration.ofNanos(probe.getNanosToWaitForRefill()),
-          ip
+          Duration.ofNanos(probe.getNanosToWaitForRefill())
       );
     }
   }
@@ -330,7 +326,6 @@ public class RateLimitProtectionService {
       int limit,
       RateLimitOperation operation,
       RateLimitScope scope,
-      String subject,
       Instant now
   ) {
     AtomicReference<Instant> windowStartedAt = new AtomicReference<>();
@@ -343,8 +338,7 @@ public class RateLimitProtectionService {
         throw rejection(
             operation,
             scope,
-            Duration.between(now, current.blockedUntil()),
-            subject
+            Duration.between(now, current.blockedUntil())
         );
       }
 
@@ -420,8 +414,7 @@ public class RateLimitProtectionService {
   private RateLimitExceededException rejection(
       RateLimitOperation operation,
       RateLimitScope scope,
-      Duration wait,
-      String subject
+      Duration wait
   ) {
     Map<RateLimitScope, Counter> counters =
         rejectionCounters.get(operation);
@@ -439,10 +432,9 @@ public class RateLimitProtectionService {
 
     log.warn(
         "Request rejected: rate limit exceeded. "
-            + "operation={}, scope={}, subject={}",
+            + "operation={}, scope={}",
         operation.metricTag(),
-        scope.metricTag(),
-        subject
+        scope.metricTag()
     );
 
     return new RateLimitExceededException(

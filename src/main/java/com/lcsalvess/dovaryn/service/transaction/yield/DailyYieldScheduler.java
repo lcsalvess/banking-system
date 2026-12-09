@@ -109,18 +109,20 @@ public class DailyYieldScheduler {
         aborted = true;
 
         log.warn(
-            "Daily yield processing was interrupted after account ID {}",
+            "Daily yield processing was interrupted after "
+                + "accountId={}. exceptionType={}",
             lastId,
-            ex
+            ex.getClass().getSimpleName()
         );
 
       } catch (RuntimeException ex) {
         aborted = true;
 
         log.error(
-            "Daily yield processing stopped while retrieving accounts after ID {}",
+            "Daily yield processing stopped while retrieving "
+                + "accounts after accountId={}. exceptionType={}",
             lastId,
-            ex
+            ex.getClass().getSimpleName()
         );
 
       } finally {
@@ -185,8 +187,8 @@ public class DailyYieldScheduler {
 
         log.info(
             "Daily yield recovery stopped for inactive "
-                + "savings account {} on {}",
-            account.getAccountNumber(),
+                + "savings account accountId={} on {}.",
+            account.getId(),
             processingDate
         );
 
@@ -197,10 +199,11 @@ public class DailyYieldScheduler {
 
         log.error(
             "Daily yield recovery stopped for savings account "
-                + "{} on {}. The date remains pending.",
-            account.getAccountNumber(),
+                + "accountId={} on {}. The date remains pending. "
+                + "exceptionType={}",
+            account.getId(),
             processingDate,
-            ex
+            ex.getClass().getSimpleName()
         );
 
         break;
@@ -228,14 +231,14 @@ public class DailyYieldScheduler {
                | CannotCreateTransactionException ex) {
 
         log.warn(
-            "Failed to process yield for account {} "
-                + "on {}. Attempt {}/{}. "
-                + "A retry will be performed.",
-            account.getAccountNumber(),
+            "Failed to process daily yield for accountId={} "
+                + "on {}. Attempt {}/{}. A retry will be performed. "
+                + "exceptionType={}",
+            account.getId(),
             referenceDate,
             attempt,
             MAX_ATTEMPTS,
-            ex
+            ex.getClass().getSimpleName()
         );
 
         Thread.sleep(RETRY_DELAY_MILLIS * attempt);

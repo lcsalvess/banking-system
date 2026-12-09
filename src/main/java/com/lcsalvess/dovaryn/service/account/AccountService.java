@@ -24,6 +24,7 @@ import com.lcsalvess.dovaryn.service.account.generator.AccountNumberGenerator;
 import com.lcsalvess.dovaryn.service.account.generator.GeneratedAccountNumber;
 import com.lcsalvess.dovaryn.service.client.ClientService;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
+import com.lcsalvess.dovaryn.util.actor.ActorIds;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -185,8 +186,8 @@ public class AccountService {
 
     eventPublisher.publishEvent(
         new AccountOperationEvent(
-            savedAccount.getId(),
             AccountOperationType.CREATED,
+            savedAccount.getId(),
             actorId
         )
     );
@@ -217,8 +218,8 @@ public class AccountService {
 
     eventPublisher.publishEvent(
         new AccountOperationEvent(
-            account.getId(),
             AccountOperationType.CANCELLED,
+            account.getId(),
             actorId
         )
     );
@@ -340,6 +341,6 @@ public class AccountService {
   }
 
   private String getCurrentActorId() {
-    return String.valueOf(currentUserService.getCurrentUser().getId());
+    return ActorIds.forUser(currentUserService.getCurrentUser().getId());
   }
 }

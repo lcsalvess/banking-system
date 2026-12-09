@@ -11,7 +11,7 @@ import java.util.UUID;
  *
  * @param type            the type of transaction performed
  * @param transactionCode the unique identifier of the transaction
- * @param actorId         the internal user ID or system actor identifier
+ * @param actorId         identifier of the actor who performed the operation
  */
 public record TransactionOperationEvent(
     TransactionType type,

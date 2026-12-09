@@ -41,6 +41,7 @@ import com.lcsalvess.dovaryn.service.client.ClientService;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
 import com.lcsalvess.dovaryn.testsupport.ClientTestFactory;
 import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
+import com.lcsalvess.dovaryn.util.actor.ActorIds;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -84,7 +85,7 @@ public class AccountServiceTests {
       .withId(47L)
       .build();
 
-  private static final String ACTOR_ID = String.valueOf(TEST_USER.getId());
+  private static final String ACTOR_ID = ActorIds.forUser(TEST_USER.getId());
 
   private static final Long CLIENT_ID = 1L;
   private static final Long SAVED_ACCOUNT_ID = 10L;
@@ -427,7 +428,7 @@ public class AccountServiceTests {
       verify(currentUserService).getCurrentUser();
       verify(accountRepository).saveAndFlush(accountCaptor.capture());
       verify(eventPublisher).publishEvent(
-          new AccountOperationEvent(SAVED_ACCOUNT_ID, AccountOperationType.CREATED, ACTOR_ID)
+          new AccountOperationEvent(AccountOperationType.CREATED, SAVED_ACCOUNT_ID, ACTOR_ID)
       );
       verifyNoMoreInteractionsOnMocks();
 
@@ -551,7 +552,7 @@ public class AccountServiceTests {
       verifyAccountLookupForUpdate(account);
       verify(currentUserService).getCurrentUser();
       verify(eventPublisher).publishEvent(
-          new AccountOperationEvent(account.getId(), AccountOperationType.CANCELLED, ACTOR_ID)
+          new AccountOperationEvent(AccountOperationType.CANCELLED, account.getId(), ACTOR_ID)
       );
       verifyNoMoreInteractionsOnMocks();
     }

@@ -20,7 +20,7 @@ import com.lcsalvess.dovaryn.event.user.UserOperationType;
 import com.lcsalvess.dovaryn.event.user.UserRoleChangedEvent;
 import com.lcsalvess.dovaryn.service.audit.listener.AuditEventListener;
 import com.lcsalvess.dovaryn.service.audit.recording.AuditService;
-import com.lcsalvess.dovaryn.util.actor.SystemActor;
+import com.lcsalvess.dovaryn.util.actor.ActorIds;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -34,7 +34,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class AuditEventListenerTests {
 
-  private static final String ACTOR_ID = "43";
+  private static final String ACTOR_ID = ActorIds.forUser(43L);
 
   @Mock
   private AuditService auditService;
@@ -59,7 +59,7 @@ class AuditEventListenerTests {
       AuditEventType expectedType
   ) {
     listener.handleUserOperation(
-        new UserOperationEvent(42L, ACTOR_ID, operation)
+        new UserOperationEvent(operation, 42L, ACTOR_ID)
     );
 
     verify(auditService).recordSuccess(
@@ -102,7 +102,7 @@ class AuditEventListenerTests {
       AuditEventType expectedType
   ) {
     listener.handleClientOperation(
-        new ClientOperationEvent(7L, operation, ACTOR_ID)
+        new ClientOperationEvent(operation, 7L, ACTOR_ID)
     );
 
     verify(auditService).recordSuccess(
@@ -124,7 +124,7 @@ class AuditEventListenerTests {
       AuditEventType expectedType
   ) {
     listener.handleAccountOperation(
-        new AccountOperationEvent(9L, operation, ACTOR_ID)
+        new AccountOperationEvent(operation, 9L, ACTOR_ID)
     );
 
     verify(auditService).recordSuccess(
@@ -175,7 +175,7 @@ class AuditEventListenerTests {
         new TransactionOperationEvent(
             TransactionType.YIELD,
             transactionCode,
-            SystemActor.NAME
+            ActorIds.forSystem()
         )
     );
 
@@ -193,7 +193,7 @@ class AuditEventListenerTests {
     TransactionOperationEvent event = new TransactionOperationEvent(
         TransactionType.YIELD,
         null,
-        SystemActor.NAME
+        ActorIds.forSystem()
     );
 
     assertThrows(

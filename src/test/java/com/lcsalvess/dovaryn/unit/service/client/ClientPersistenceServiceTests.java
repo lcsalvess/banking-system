@@ -23,6 +23,7 @@ import com.lcsalvess.dovaryn.service.client.ClientPersistenceService;
 import com.lcsalvess.dovaryn.service.client.ClientUpdateData;
 import com.lcsalvess.dovaryn.service.client.ClientUpdateData.AddressUpdateData;
 import com.lcsalvess.dovaryn.testsupport.ClientTestFactory;
+import com.lcsalvess.dovaryn.util.actor.ActorIds;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.lang.reflect.Method;
@@ -56,7 +57,7 @@ class ClientPersistenceServiceTests {
   private static final String PROVIDER =
       "com.lcsalvess.dovaryn.unit.service.client.ClientPersistenceServiceTests#";
 
-  private static final String ACTOR_ID = "44";
+  private static final String ACTOR_ID = ActorIds.forUser(44L);
 
   private static final Long CLIENT_ID = 1L;
   private static final String POSTAL_CODE = "01001000";

@@ -11,6 +11,7 @@ import com.lcsalvess.dovaryn.exception.user.UserNotFoundException;
 import com.lcsalvess.dovaryn.repository.UserRepository;
 import com.lcsalvess.dovaryn.service.security.ratelimit.PasswordChangeAttempt;
 import com.lcsalvess.dovaryn.service.security.ratelimit.RateLimitProtectionService;
+import com.lcsalvess.dovaryn.util.actor.ActorIds;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -104,13 +105,13 @@ public class PasswordChangeService {
 
     user.changePassword(passwordEncoder.encode(dto.newPassword()));
 
-    String actorId = String.valueOf(userId);
+    String actorId = ActorIds.forUser(userId);
 
     eventPublisher.publishEvent(
         new UserOperationEvent(
+            UserOperationType.PASSWORD_CHANGED,
             user.getId(),
-            actorId,
-            UserOperationType.PASSWORD_CHANGED
+            actorId
         )
     );
   }

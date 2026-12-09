@@ -9,6 +9,7 @@ import com.lcsalvess.dovaryn.entity.audit.AuditEventType;
 import com.lcsalvess.dovaryn.entity.audit.AuditOutcome;
 import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.exception.security.RateLimitScope;
+import com.lcsalvess.dovaryn.util.actor.ActorIds;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.InetAddress;
@@ -411,7 +412,7 @@ public class AuditTrailRecorder {
       String reason
   ) {
     String subject = actor != null
-        ? "user:" + actor.getId()
+        ? ActorIds.forUser(actor.getId())
         : "anonymous";
 
     return String.join(

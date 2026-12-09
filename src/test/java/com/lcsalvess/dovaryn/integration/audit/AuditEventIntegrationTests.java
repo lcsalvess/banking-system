@@ -13,6 +13,7 @@ import com.lcsalvess.dovaryn.event.client.ClientOperationType;
 import com.lcsalvess.dovaryn.event.user.UserOperationEvent;
 import com.lcsalvess.dovaryn.event.user.UserOperationType;
 import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
+import com.lcsalvess.dovaryn.util.actor.ActorIds;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -147,9 +148,9 @@ class AuditEventIntegrationTests {
     transactionTemplate.executeWithoutResult(status ->
         eventPublisher.publishEvent(
             new UserOperationEvent(
+                UserOperationType.CREATED,
                 userId,
-                String.valueOf(actor.getId()),
-                UserOperationType.CREATED
+                ActorIds.forUser(actor.getId())
             )
         )
     );
@@ -179,9 +180,9 @@ class AuditEventIntegrationTests {
     transactionTemplate.executeWithoutResult(status ->
         eventPublisher.publishEvent(
             new ClientOperationEvent(
-                clientId,
                 ClientOperationType.CREATED,
-                String.valueOf(actor.getId())
+                clientId,
+                ActorIds.forUser(actor.getId())
             )
         )
     );
@@ -209,9 +210,9 @@ class AuditEventIntegrationTests {
     transactionTemplate.executeWithoutResult(status ->
         eventPublisher.publishEvent(
             new AccountOperationEvent(
-                accountId,
                 AccountOperationType.CREATED,
-                String.valueOf(actor.getId())
+                accountId,
+                ActorIds.forUser(actor.getId())
             )
         )
     );
@@ -242,17 +243,17 @@ class AuditEventIntegrationTests {
         () -> transactionTemplate.executeWithoutResult(status -> {
           eventPublisher.publishEvent(
               new ClientOperationEvent(
-                  clientId,
                   ClientOperationType.UPDATED,
-                  String.valueOf(actor.getId())
+                  clientId,
+                  ActorIds.forUser(actor.getId())
               )
           );
 
           eventPublisher.publishEvent(
               new AccountOperationEvent(
-                  accountId,
                   AccountOperationType.CANCELLED,
-                  String.valueOf(actor.getId())
+                  accountId,
+                  ActorIds.forUser(actor.getId())
               )
           );
 
@@ -275,9 +276,9 @@ class AuditEventIntegrationTests {
         () -> transactionTemplate.executeWithoutResult(status -> {
           eventPublisher.publishEvent(
               new UserOperationEvent(
+                  UserOperationType.CREATED,
                   userId,
-                  String.valueOf(actor.getId()),
-                  UserOperationType.CREATED
+                  ActorIds.forUser(actor.getId())
               )
           );
 

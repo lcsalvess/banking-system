@@ -17,6 +17,7 @@ import com.lcsalvess.dovaryn.service.address.AddressData;
 import com.lcsalvess.dovaryn.service.address.AddressService;
 import com.lcsalvess.dovaryn.service.client.ClientUpdateData.AddressUpdateData;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
+import com.lcsalvess.dovaryn.util.actor.ActorIds;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -200,6 +201,6 @@ public class ClientService {
   }
 
   private String getCurrentActorId() {
-    return String.valueOf(currentUserService.getCurrentUser().getId());
+    return ActorIds.forUser(currentUserService.getCurrentUser().getId());
   }
 }

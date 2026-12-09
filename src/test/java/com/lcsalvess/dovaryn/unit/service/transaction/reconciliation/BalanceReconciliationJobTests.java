@@ -331,11 +331,16 @@ class BalanceReconciliationJobTests {
       List<ILoggingEvent> errors = logAppender.list.stream()
           .filter(e -> e.getLevel() == Level.ERROR)
           .toList();
+
       assertThat(errors).hasSize(1);
       assertThat(errors.getFirst().getFormattedMessage())
-          .isEqualTo("Scheduled balance reconciliation failed.");
-      assertThat(errors.getFirst().getThrowableProxy().getMessage())
-          .isEqualTo("database unavailable");
+          .isEqualTo(
+              "Scheduled balance reconciliation failed. "
+                  + "exceptionType=IllegalStateException"
+          );
+      assertThat(errors.getFirst().getThrowableProxy()).isNull();
+      assertThat(errors.getFirst().getFormattedMessage())
+          .doesNotContain("database unavailable");
     }
   }
 

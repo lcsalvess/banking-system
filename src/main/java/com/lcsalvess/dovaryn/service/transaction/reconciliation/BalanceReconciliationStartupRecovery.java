@@ -11,8 +11,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Performs startup recovery for account balance reconciliation.
- * <p>
- * Runs an initial reconciliation after application startup and retries
+ *
+ * <p>Runs an initial reconciliation after application startup and retries
  * failed executions before relying on the next scheduled run.
  */
 @Component
@@ -43,8 +43,8 @@ public class BalanceReconciliationStartupRecovery {
 
   /**
    * Submits the initial balance reconciliation task after the application is ready.
-   * <p>
-   * Scheduling failures are logged without interrupting application startup.
+   *
+   * <p>Scheduling failures are logged without interrupting application startup.
    */
   @EventListener(ApplicationReadyEvent.class)
   public void onApplicationReady() {
@@ -52,8 +52,8 @@ public class BalanceReconciliationStartupRecovery {
       startupRecoveryExecutor.execute(this::reconcileWithRetries);
     } catch (RuntimeException ex) {
       log.error(
-          "Could not schedule startup balance reconciliation.",
-          ex
+          "Could not schedule startup balance reconciliation. exceptionType={}",
+          ex.getClass().getSimpleName()
       );
     }
   }
@@ -75,21 +75,21 @@ public class BalanceReconciliationStartupRecovery {
           log.error(
               "Startup balance reconciliation failed after "
                   + "{} attempts. The next scheduled run "
-                  + "may retry.",
+                  + "may retry. exceptionType={}",
               MAX_ATTEMPTS,
-              ex
+              ex.getClass().getSimpleName()
           );
-          // A execução termina naturalmente após a última tentativa.
+          // Execution ends naturally after the final attempt.
         } else {
           long delayMillis = RETRY_DELAYS_MILLIS[attempt - 1];
 
           log.warn(
               "Startup balance reconciliation attempt {} of {} "
-                  + "failed. Retrying in {} ms. Cause: {}",
+                  + "failed. Retrying in {} ms. exceptionType={}",
               attempt,
               MAX_ATTEMPTS,
               delayMillis,
-              ex.getMessage()
+              ex.getClass().getSimpleName()
           );
 
           if (!waitBeforeRetry(delayMillis)) {

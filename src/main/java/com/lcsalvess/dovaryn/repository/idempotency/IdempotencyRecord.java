@@ -5,13 +5,13 @@ import java.util.UUID;
 /**
  * Represents a persisted transaction idempotency record.
  *
- * @param idempotencyKey the unique key identifying the original request
- * @param operationType the type of financial operation
- * @param requestHash the fingerprint of the original request payload
+ * @param idempotencyKey  the unique key identifying the original request
+ * @param operationType   the type of financial operation
+ * @param requestHash     the fingerprint of the original request payload
  * @param transactionCode the associated transaction identifier, or {@code null}
- *     if the operation has not been completed
+ *                        if the operation has not been completed
  */
-public record TransactionIdempotencyRecord(
+public record IdempotencyRecord(
     UUID idempotencyKey,
     String operationType,
     String requestHash,

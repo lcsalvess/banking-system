@@ -1,6 +1,6 @@
 package com.lcsalvess.dovaryn.service.transaction.idempotency;
 
-import com.lcsalvess.dovaryn.repository.idempotency.TransactionIdempotencyRepository;
+import com.lcsalvess.dovaryn.repository.idempotency.IdempotencyRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -11,24 +11,24 @@ import org.springframework.scheduling.annotation.Scheduled;
  * <p>Uses a configurable retention period to prevent the idempotency
  * table from accumulating outdated records.
  */
-public class TransactionIdempotencyCleanupJob {
+public class IdempotencyCleanupJob {
 
   private static final Logger log =
-      LoggerFactory.getLogger(TransactionIdempotencyCleanupJob.class);
+      LoggerFactory.getLogger(IdempotencyCleanupJob.class);
 
-  private final TransactionIdempotencyRepository idempotencyRepository;
+  private final IdempotencyRepository idempotencyRepository;
   private final int retentionDays;
 
   /**
    * Creates the cleanup job after validating the retention period.
    *
    * @param idempotencyRepository the repository used to delete expired records
-   * @param retentionDays the number of days records are retained
+   * @param retentionDays         the number of days records are retained
    * @return the configured transaction idempotency cleanup job
    * @throws IllegalArgumentException if the retention period is less than one day
    */
-  public static TransactionIdempotencyCleanupJob create(
-      TransactionIdempotencyRepository idempotencyRepository,
+  public static IdempotencyCleanupJob create(
+      IdempotencyRepository idempotencyRepository,
       int retentionDays
   ) {
     if (retentionDays < 1) {
@@ -37,7 +37,7 @@ public class TransactionIdempotencyCleanupJob {
       );
     }
 
-    return new TransactionIdempotencyCleanupJob(
+    return new IdempotencyCleanupJob(
         idempotencyRepository,
         retentionDays
     );
@@ -46,8 +46,8 @@ public class TransactionIdempotencyCleanupJob {
   /**
    * Private constructor that only assigns the provided values.
    */
-  private TransactionIdempotencyCleanupJob(
-      TransactionIdempotencyRepository idempotencyRepository,
+  private IdempotencyCleanupJob(
+      IdempotencyRepository idempotencyRepository,
       int retentionDays
   ) {
     this.idempotencyRepository = idempotencyRepository;

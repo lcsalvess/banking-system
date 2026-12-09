@@ -14,9 +14,9 @@ import java.util.HexFormat;
  * <p>Uses SHA-256 to identify request payloads and distinguish operations
  * with different transaction types, account details, or amounts.
  */
-public final class TransactionRequestFingerprint {
+public final class RequestFingerprint {
 
-  private TransactionRequestFingerprint() {
+  private RequestFingerprint() {
   }
 
   /**

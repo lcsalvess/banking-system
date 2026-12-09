@@ -15,7 +15,7 @@ import com.lcsalvess.dovaryn.dto.request.transaction.AccountOperationRequestDto;
 import com.lcsalvess.dovaryn.dto.response.transaction.TransactionResponseDto;
 import com.lcsalvess.dovaryn.entity.transaction.TransactionType;
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
-import com.lcsalvess.dovaryn.service.transaction.idempotency.TransactionIdempotencyService;
+import com.lcsalvess.dovaryn.service.transaction.idempotency.IdempotencyService;
 import com.lcsalvess.dovaryn.service.transaction.query.TransactionQueryService;
 import com.lcsalvess.dovaryn.unit.config.WebMvcTestSecurityConfig;
 import com.lcsalvess.dovaryn.web.controller.transaction.TransactionController;
@@ -65,7 +65,7 @@ class JacksonConfigTests {
   private TransactionQueryService transactionQueryService;
 
   @MockitoBean
-  private TransactionIdempotencyService transactionIdempotencyService;
+  private IdempotencyService idempotencyService;
 
   @Nested
   @DisplayName("POST /api/v1/transactions/deposits")
@@ -76,7 +76,7 @@ class JacksonConfigTests {
     @Test
     @DisplayName("Should accept strings for identifiers and a number for the amount")
     void shouldAcceptStringIdentifiersAndNumericAmount() throws Exception {
-      when(transactionIdempotencyService.deposit(
+      when(idempotencyService.deposit(
           any(UUID.class),
           any(AccountOperationRequestDto.class)
       )).thenReturn(new TransactionResponseDto(
@@ -95,11 +95,11 @@ class JacksonConfigTests {
               .content(VALID_BODY))
           .andExpect(status().isCreated());
 
-      verify(transactionIdempotencyService).deposit(
+      verify(idempotencyService).deposit(
           any(UUID.class),
           any(AccountOperationRequestDto.class)
       );
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
 
@@ -119,7 +119,7 @@ class JacksonConfigTests {
           .andExpect(jsonPath("$.status").value(400))
           .andExpect(jsonPath("$.message").value(ApiErrorMessages.INVALID_REQUEST_DATA));
 
-      verifyNoInteractions(transactionIdempotencyService, transactionQueryService);
+      verifyNoInteractions(idempotencyService, transactionQueryService);
     }
 
     @Test
@@ -134,7 +134,7 @@ class JacksonConfigTests {
           .andExpect(jsonPath("$.message")
               .value(ApiErrorMessages.MISSING_REQUIRED_PARAMETER));
 
-      verifyNoInteractions(transactionIdempotencyService, transactionQueryService);
+      verifyNoInteractions(idempotencyService, transactionQueryService);
     }
 
     @Test
@@ -150,7 +150,7 @@ class JacksonConfigTests {
           .andExpect(jsonPath("$.message")
               .value(ApiErrorMessages.INVALID_REQUEST_PARAMETER));
 
-      verifyNoInteractions(transactionIdempotencyService, transactionQueryService);
+      verifyNoInteractions(idempotencyService, transactionQueryService);
     }
   }
 

@@ -13,23 +13,21 @@ import org.springframework.stereotype.Component;
 /**
  * Removes expired idempotency records after application startup.
  *
- * <p>The cleanup runs asynchronously so that application readiness
- * does not depend on the completion of the cleanup task.
+ * <p>The cleanup runs asynchronously so that application readiness does not
+ * depend on the completion of the cleanup task.
  */
 @Component
 @Profile("!test")
-public class TransactionIdempotencyCleanupStartupRecovery {
+public class IdempotencyCleanupStartupRecovery {
 
   private static final Logger log =
-      LoggerFactory.getLogger(
-          TransactionIdempotencyCleanupStartupRecovery.class
-      );
+      LoggerFactory.getLogger(IdempotencyCleanupStartupRecovery.class);
 
-  private final TransactionIdempotencyCleanupJob cleanupJob;
+  private final IdempotencyCleanupJob cleanupJob;
   private final TaskExecutor taskExecutor;
 
-  public TransactionIdempotencyCleanupStartupRecovery(
-      TransactionIdempotencyCleanupJob cleanupJob,
+  public IdempotencyCleanupStartupRecovery(
+      IdempotencyCleanupJob cleanupJob,
       @Qualifier(TaskExecutorConfig.STARTUP_RECOVERY_EXECUTOR)
       TaskExecutor taskExecutor
   ) {
@@ -38,25 +36,26 @@ public class TransactionIdempotencyCleanupStartupRecovery {
   }
 
   /**
-   * Schedules the cleanup of expired transaction idempotency records after application startup.
+   * Schedules the cleanup of expired idempotency records after application startup.
    *
    * <p>Executes the cleanup asynchronously using a dedicated task executor
-   * and logs unexpected runtime exceptions without interrupting the application.
+   * and logs sanitized exception metadata without interrupting the application.
    */
   @EventListener(ApplicationReadyEvent.class)
   public void cleanUpExpiredRequestsOnStartup() {
     taskExecutor.execute(() -> {
       try {
         log.info(
-            "Triggering transaction idempotency cleanup after application startup."
+            "Triggering idempotency cleanup after application startup."
         );
 
         cleanupJob.cleanUp();
 
       } catch (RuntimeException ex) {
         log.error(
-            "Transaction idempotency cleanup after startup failed unexpectedly.",
-            ex
+            "Idempotency cleanup after startup failed unexpectedly. "
+                + "exceptionType={}",
+            ex.getClass().getSimpleName()
         );
       }
     });

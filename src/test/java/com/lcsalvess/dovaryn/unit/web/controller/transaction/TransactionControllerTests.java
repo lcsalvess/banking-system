@@ -23,7 +23,7 @@ import com.lcsalvess.dovaryn.exception.account.InvalidAccountDigitException;
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.exception.transaction.InsufficientBalanceException;
 import com.lcsalvess.dovaryn.exception.transaction.TransactionNotFoundException;
-import com.lcsalvess.dovaryn.service.transaction.idempotency.TransactionIdempotencyService;
+import com.lcsalvess.dovaryn.service.transaction.idempotency.IdempotencyService;
 import com.lcsalvess.dovaryn.service.transaction.query.TransactionQueryService;
 import com.lcsalvess.dovaryn.unit.config.WebMvcTestSecurityConfig;
 import com.lcsalvess.dovaryn.validation.messages.ValidationMessages;
@@ -76,7 +76,7 @@ public class TransactionControllerTests {
   private TransactionQueryService transactionQueryService;
 
   @MockitoBean
-  private TransactionIdempotencyService transactionIdempotencyService;
+  private IdempotencyService idempotencyService;
 
   @Nested
   @DisplayName("POST /api/v1/transactions/deposits")
@@ -91,7 +91,7 @@ public class TransactionControllerTests {
       TransactionResponseDto expected =
           mockTransaction(TransactionType.DEPOSIT);
 
-      when(transactionIdempotencyService.deposit(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.deposit(IDEMPOTENCY_KEY, request))
           .thenReturn(expected);
 
       MvcResult result = mockMvc.perform(post(URL)
@@ -104,8 +104,8 @@ public class TransactionControllerTests {
 
       assertTransactionEquals(expected, readTransaction(result));
 
-      verify(transactionIdempotencyService).deposit(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).deposit(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
 
@@ -120,7 +120,7 @@ public class TransactionControllerTests {
     ) throws Exception {
       performValidationError(URL, request, field, message);
 
-      verifyNoInteractions(transactionIdempotencyService, transactionQueryService);
+      verifyNoInteractions(idempotencyService, transactionQueryService);
     }
 
     @Test
@@ -128,7 +128,7 @@ public class TransactionControllerTests {
     void shouldReturnBadRequestWhenRequestBodyIsMissing() throws Exception {
       performMissingBody(URL);
 
-      verifyNoInteractions(transactionIdempotencyService, transactionQueryService);
+      verifyNoInteractions(idempotencyService, transactionQueryService);
     }
 
     @Test
@@ -136,7 +136,7 @@ public class TransactionControllerTests {
     void shouldReturnBadRequestWhenDigitIsInvalid() throws Exception {
       AccountOperationRequestDto request = operationRequest();
 
-      when(transactionIdempotencyService.deposit(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.deposit(IDEMPOTENCY_KEY, request))
           .thenThrow(
               new InvalidAccountDigitException(
                   ApiErrorMessages.INVALID_ACCOUNT_DIGIT
@@ -145,8 +145,8 @@ public class TransactionControllerTests {
 
       performPost(URL, request, 400, ApiErrorMessages.INVALID_ACCOUNT_DIGIT);
 
-      verify(transactionIdempotencyService).deposit(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).deposit(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
 
@@ -155,7 +155,7 @@ public class TransactionControllerTests {
     void shouldReturnNotFoundWhenAccountDoesNotExist() throws Exception {
       AccountOperationRequestDto request = operationRequest();
 
-      when(transactionIdempotencyService.deposit(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.deposit(IDEMPOTENCY_KEY, request))
           .thenThrow(
               new AccountNotFoundException(
                   ApiErrorMessages.ACCOUNT_NOT_FOUND
@@ -164,8 +164,8 @@ public class TransactionControllerTests {
 
       performPost(URL, request, 404, ApiErrorMessages.ACCOUNT_NOT_FOUND);
 
-      verify(transactionIdempotencyService).deposit(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).deposit(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
 
@@ -174,7 +174,7 @@ public class TransactionControllerTests {
     void shouldReturnConflictWhenAccountIsNotActive() throws Exception {
       AccountOperationRequestDto request = operationRequest();
 
-      when(transactionIdempotencyService.deposit(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.deposit(IDEMPOTENCY_KEY, request))
           .thenThrow(
               new AccountIsNotActiveException(
                   ApiErrorMessages.ACCOUNT_IS_NOT_ACTIVE
@@ -183,8 +183,8 @@ public class TransactionControllerTests {
 
       performPost(URL, request, 409, ApiErrorMessages.ACCOUNT_IS_NOT_ACTIVE);
 
-      verify(transactionIdempotencyService).deposit(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).deposit(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
 
@@ -193,13 +193,13 @@ public class TransactionControllerTests {
     void shouldReturnInternalServerErrorWhenServiceFails() throws Exception {
       AccountOperationRequestDto request = operationRequest();
 
-      when(transactionIdempotencyService.deposit(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.deposit(IDEMPOTENCY_KEY, request))
           .thenThrow(new RuntimeException());
 
       performPost(URL, request, 500, ApiErrorMessages.INTERNAL_SERVER_ERROR);
 
-      verify(transactionIdempotencyService).deposit(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).deposit(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
   }
@@ -217,7 +217,7 @@ public class TransactionControllerTests {
       TransactionResponseDto expected =
           mockTransaction(TransactionType.WITHDRAWAL);
 
-      when(transactionIdempotencyService.withdraw(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.withdraw(IDEMPOTENCY_KEY, request))
           .thenReturn(expected);
 
       MvcResult result = mockMvc.perform(post(URL)
@@ -230,8 +230,8 @@ public class TransactionControllerTests {
 
       assertTransactionEquals(expected, readTransaction(result));
 
-      verify(transactionIdempotencyService).withdraw(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).withdraw(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
 
@@ -246,7 +246,7 @@ public class TransactionControllerTests {
     ) throws Exception {
       performValidationError(URL, request, field, message);
 
-      verifyNoInteractions(transactionIdempotencyService, transactionQueryService);
+      verifyNoInteractions(idempotencyService, transactionQueryService);
     }
 
     @Test
@@ -254,7 +254,7 @@ public class TransactionControllerTests {
     void shouldReturnBadRequestWhenRequestBodyIsMissing() throws Exception {
       performMissingBody(URL);
 
-      verifyNoInteractions(transactionIdempotencyService, transactionQueryService);
+      verifyNoInteractions(idempotencyService, transactionQueryService);
     }
 
     @Test
@@ -262,7 +262,7 @@ public class TransactionControllerTests {
     void shouldReturnBadRequestWhenDigitIsInvalid() throws Exception {
       AccountOperationRequestDto request = operationRequest();
 
-      when(transactionIdempotencyService.withdraw(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.withdraw(IDEMPOTENCY_KEY, request))
           .thenThrow(
               new InvalidAccountDigitException(
                   ApiErrorMessages.INVALID_ACCOUNT_DIGIT
@@ -271,8 +271,8 @@ public class TransactionControllerTests {
 
       performPost(URL, request, 400, ApiErrorMessages.INVALID_ACCOUNT_DIGIT);
 
-      verify(transactionIdempotencyService).withdraw(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).withdraw(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
 
@@ -281,7 +281,7 @@ public class TransactionControllerTests {
     void shouldReturnNotFoundWhenAccountDoesNotExist() throws Exception {
       AccountOperationRequestDto request = operationRequest();
 
-      when(transactionIdempotencyService.withdraw(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.withdraw(IDEMPOTENCY_KEY, request))
           .thenThrow(
               new AccountNotFoundException(
                   ApiErrorMessages.ACCOUNT_NOT_FOUND
@@ -290,8 +290,8 @@ public class TransactionControllerTests {
 
       performPost(URL, request, 404, ApiErrorMessages.ACCOUNT_NOT_FOUND);
 
-      verify(transactionIdempotencyService).withdraw(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).withdraw(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
 
@@ -300,7 +300,7 @@ public class TransactionControllerTests {
     void shouldReturnConflictWhenBalanceIsInsufficient() throws Exception {
       AccountOperationRequestDto request = operationRequest();
 
-      when(transactionIdempotencyService.withdraw(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.withdraw(IDEMPOTENCY_KEY, request))
           .thenThrow(
               new InsufficientBalanceException(
                   ApiErrorMessages.INSUFFICIENT_BALANCE
@@ -309,8 +309,8 @@ public class TransactionControllerTests {
 
       performPost(URL, request, 409, ApiErrorMessages.INSUFFICIENT_BALANCE);
 
-      verify(transactionIdempotencyService).withdraw(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).withdraw(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
 
@@ -319,7 +319,7 @@ public class TransactionControllerTests {
     void shouldReturnConflictWhenAccountIsNotActive() throws Exception {
       AccountOperationRequestDto request = operationRequest();
 
-      when(transactionIdempotencyService.withdraw(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.withdraw(IDEMPOTENCY_KEY, request))
           .thenThrow(
               new AccountIsNotActiveException(
                   ApiErrorMessages.ACCOUNT_IS_NOT_ACTIVE
@@ -328,8 +328,8 @@ public class TransactionControllerTests {
 
       performPost(URL, request, 409, ApiErrorMessages.ACCOUNT_IS_NOT_ACTIVE);
 
-      verify(transactionIdempotencyService).withdraw(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).withdraw(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
 
@@ -338,13 +338,13 @@ public class TransactionControllerTests {
     void shouldReturnInternalServerErrorWhenServiceFails() throws Exception {
       AccountOperationRequestDto request = operationRequest();
 
-      when(transactionIdempotencyService.withdraw(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.withdraw(IDEMPOTENCY_KEY, request))
           .thenThrow(new RuntimeException());
 
       performPost(URL, request, 500, ApiErrorMessages.INTERNAL_SERVER_ERROR);
 
-      verify(transactionIdempotencyService).withdraw(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).withdraw(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
   }
@@ -362,7 +362,7 @@ public class TransactionControllerTests {
       TransactionResponseDto expected =
           mockTransaction(TransactionType.TRANSFER_SENT);
 
-      when(transactionIdempotencyService.transfer(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.transfer(IDEMPOTENCY_KEY, request))
           .thenReturn(expected);
 
       MvcResult result = mockMvc.perform(post(URL)
@@ -375,8 +375,8 @@ public class TransactionControllerTests {
 
       assertTransactionEquals(expected, readTransaction(result));
 
-      verify(transactionIdempotencyService).transfer(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).transfer(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
 
@@ -391,7 +391,7 @@ public class TransactionControllerTests {
     ) throws Exception {
       performValidationError(URL, request, field, message);
 
-      verifyNoInteractions(transactionIdempotencyService, transactionQueryService);
+      verifyNoInteractions(idempotencyService, transactionQueryService);
     }
 
     @Test
@@ -399,7 +399,7 @@ public class TransactionControllerTests {
     void shouldReturnBadRequestWhenRequestBodyIsMissing() throws Exception {
       performMissingBody(URL);
 
-      verifyNoInteractions(transactionIdempotencyService, transactionQueryService);
+      verifyNoInteractions(idempotencyService, transactionQueryService);
     }
 
     @Test
@@ -407,7 +407,7 @@ public class TransactionControllerTests {
     void shouldReturnBadRequestWhenDigitIsInvalid() throws Exception {
       TransferRequestDto request = transferRequest();
 
-      when(transactionIdempotencyService.transfer(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.transfer(IDEMPOTENCY_KEY, request))
           .thenThrow(
               new InvalidAccountDigitException(
                   ApiErrorMessages.INVALID_ACCOUNT_DIGIT
@@ -416,8 +416,8 @@ public class TransactionControllerTests {
 
       performPost(URL, request, 400, ApiErrorMessages.INVALID_ACCOUNT_DIGIT);
 
-      verify(transactionIdempotencyService).transfer(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).transfer(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
 
@@ -426,7 +426,7 @@ public class TransactionControllerTests {
     void shouldReturnNotFoundWhenAnAccountDoesNotExist() throws Exception {
       TransferRequestDto request = transferRequest();
 
-      when(transactionIdempotencyService.transfer(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.transfer(IDEMPOTENCY_KEY, request))
           .thenThrow(
               new AccountNotFoundException(
                   ApiErrorMessages.ACCOUNT_NOT_FOUND
@@ -435,8 +435,8 @@ public class TransactionControllerTests {
 
       performPost(URL, request, 404, ApiErrorMessages.ACCOUNT_NOT_FOUND);
 
-      verify(transactionIdempotencyService).transfer(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).transfer(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
 
@@ -445,7 +445,7 @@ public class TransactionControllerTests {
     void shouldReturnConflictWhenAccountsAreSame() throws Exception {
       TransferRequestDto request = transferRequest();
 
-      when(transactionIdempotencyService.transfer(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.transfer(IDEMPOTENCY_KEY, request))
           .thenThrow(
               new AccountsAreSameException(
                   ApiErrorMessages.SAME_SOURCE_AND_DESTINATION_ACCOUNT
@@ -459,8 +459,8 @@ public class TransactionControllerTests {
           ApiErrorMessages.SAME_SOURCE_AND_DESTINATION_ACCOUNT
       );
 
-      verify(transactionIdempotencyService).transfer(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).transfer(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
 
@@ -469,7 +469,7 @@ public class TransactionControllerTests {
     void shouldReturnConflictWhenBalanceIsInsufficient() throws Exception {
       TransferRequestDto request = transferRequest();
 
-      when(transactionIdempotencyService.transfer(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.transfer(IDEMPOTENCY_KEY, request))
           .thenThrow(
               new InsufficientBalanceException(
                   ApiErrorMessages.INSUFFICIENT_BALANCE
@@ -478,8 +478,8 @@ public class TransactionControllerTests {
 
       performPost(URL, request, 409, ApiErrorMessages.INSUFFICIENT_BALANCE);
 
-      verify(transactionIdempotencyService).transfer(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).transfer(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
 
@@ -488,7 +488,7 @@ public class TransactionControllerTests {
     void shouldReturnConflictWhenAccountIsNotActive() throws Exception {
       TransferRequestDto request = transferRequest();
 
-      when(transactionIdempotencyService.transfer(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.transfer(IDEMPOTENCY_KEY, request))
           .thenThrow(
               new AccountIsNotActiveException(
                   ApiErrorMessages.ACCOUNT_IS_NOT_ACTIVE
@@ -497,8 +497,8 @@ public class TransactionControllerTests {
 
       performPost(URL, request, 409, ApiErrorMessages.ACCOUNT_IS_NOT_ACTIVE);
 
-      verify(transactionIdempotencyService).transfer(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).transfer(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
 
@@ -507,13 +507,13 @@ public class TransactionControllerTests {
     void shouldReturnInternalServerErrorWhenServiceFails() throws Exception {
       TransferRequestDto request = transferRequest();
 
-      when(transactionIdempotencyService.transfer(IDEMPOTENCY_KEY, request))
+      when(idempotencyService.transfer(IDEMPOTENCY_KEY, request))
           .thenThrow(new RuntimeException());
 
       performPost(URL, request, 500, ApiErrorMessages.INTERNAL_SERVER_ERROR);
 
-      verify(transactionIdempotencyService).transfer(IDEMPOTENCY_KEY, request);
-      verifyNoMoreInteractions(transactionIdempotencyService);
+      verify(idempotencyService).transfer(IDEMPOTENCY_KEY, request);
+      verifyNoMoreInteractions(idempotencyService);
       verifyNoInteractions(transactionQueryService);
     }
   }

@@ -6,14 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.lcsalvess.dovaryn.dto.request.transaction.AccountOperationRequestDto;
 import com.lcsalvess.dovaryn.dto.request.transaction.TransferRequestDto;
-import com.lcsalvess.dovaryn.service.transaction.idempotency.TransactionRequestFingerprint;
+import com.lcsalvess.dovaryn.service.transaction.idempotency.RequestFingerprint;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 @DisplayName("Transaction request fingerprint")
-class TransactionRequestFingerprintTests {
+class RequestFingerprintTests {
 
   @Nested
   @DisplayName("Deposit fingerprints")
@@ -286,18 +286,18 @@ class TransactionRequestFingerprintTests {
   private static String fingerprintForDeposit(
       AccountOperationRequestDto request
   ) {
-    return TransactionRequestFingerprint.forDeposit(request);
+    return RequestFingerprint.forDeposit(request);
   }
 
   private static String fingerprintForWithdrawal(
       AccountOperationRequestDto request
   ) {
-    return TransactionRequestFingerprint.forWithdrawal(request);
+    return RequestFingerprint.forWithdrawal(request);
   }
 
   private static String fingerprintForTransfer(
       TransferRequestDto request
   ) {
-    return TransactionRequestFingerprint.forTransfer(request);
+    return RequestFingerprint.forTransfer(request);
   }
 }

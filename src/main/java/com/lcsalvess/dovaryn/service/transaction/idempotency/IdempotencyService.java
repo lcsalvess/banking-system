@@ -6,8 +6,8 @@ import com.lcsalvess.dovaryn.dto.response.transaction.TransactionResponseDto;
 import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.exception.transaction.IdempotencyKeyConflictException;
 import com.lcsalvess.dovaryn.repository.TransactionRepository;
-import com.lcsalvess.dovaryn.repository.idempotency.TransactionIdempotencyRecord;
-import com.lcsalvess.dovaryn.repository.idempotency.TransactionIdempotencyRepository;
+import com.lcsalvess.dovaryn.repository.idempotency.IdempotencyRecord;
+import com.lcsalvess.dovaryn.repository.idempotency.IdempotencyRepository;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
 import com.lcsalvess.dovaryn.service.transaction.TransactionService;
 import com.lcsalvess.dovaryn.service.transaction.query.TransactionQueryService;
@@ -26,16 +26,16 @@ import org.springframework.transaction.annotation.Transactional;
  * the original transaction result.
  */
 @Service
-public class TransactionIdempotencyService {
+public class IdempotencyService {
 
-  private final TransactionIdempotencyRepository idempotencyRepository;
+  private final IdempotencyRepository idempotencyRepository;
   private final TransactionRepository transactionRepository;
   private final TransactionService transactionService;
   private final TransactionQueryService transactionQueryService;
   private final CurrentUserService currentUserService;
 
-  public TransactionIdempotencyService(
-      TransactionIdempotencyRepository idempotencyRepository,
+  public IdempotencyService(
+      IdempotencyRepository idempotencyRepository,
       TransactionRepository transactionRepository,
       TransactionService transactionService,
       TransactionQueryService transactionQueryService,
@@ -55,10 +55,10 @@ public class TransactionIdempotencyService {
    * transaction result without executing the deposit again.
    *
    * @param idempotencyKey the unique key identifying the operation
-   * @param request the deposit request data
+   * @param request        the deposit request data
    * @return the response containing the resulting transaction
    * @throws IdempotencyKeyConflictException if the key was previously used
-   *     with a different operation or request payload
+   *                                         with a different operation or request payload
    */
   @Transactional
   public TransactionResponseDto deposit(
@@ -67,8 +67,8 @@ public class TransactionIdempotencyService {
   ) {
     return execute(
         idempotencyKey,
-        TransactionIdempotencyOperation.DEPOSIT,
-        TransactionRequestFingerprint.forDeposit(request),
+        IdempotencyOperation.DEPOSIT,
+        RequestFingerprint.forDeposit(request),
         () -> transactionService.deposit(request)
     );
   }
@@ -80,10 +80,10 @@ public class TransactionIdempotencyService {
    * transaction result without executing the withdrawal again.
    *
    * @param idempotencyKey the unique key identifying the operation
-   * @param request the withdrawal request data
+   * @param request        the withdrawal request data
    * @return the response containing the resulting transaction
    * @throws IdempotencyKeyConflictException if the key was previously used
-   *     with a different operation or request payload
+   *                                         with a different operation or request payload
    */
   @Transactional
   public TransactionResponseDto withdraw(
@@ -92,8 +92,8 @@ public class TransactionIdempotencyService {
   ) {
     return execute(
         idempotencyKey,
-        TransactionIdempotencyOperation.WITHDRAWAL,
-        TransactionRequestFingerprint.forWithdrawal(request),
+        IdempotencyOperation.WITHDRAWAL,
+        RequestFingerprint.forWithdrawal(request),
         () -> transactionService.withdraw(request)
     );
   }
@@ -105,10 +105,10 @@ public class TransactionIdempotencyService {
    * transaction result without executing the transfer again.
    *
    * @param idempotencyKey the unique key identifying the operation
-   * @param request the transfer request data
+   * @param request        the transfer request data
    * @return the response containing the resulting transaction
    * @throws IdempotencyKeyConflictException if the key was previously used
-   *     with a different operation or request payload
+   *                                         with a different operation or request payload
    */
   @Transactional
   public TransactionResponseDto transfer(
@@ -117,15 +117,15 @@ public class TransactionIdempotencyService {
   ) {
     return execute(
         idempotencyKey,
-        TransactionIdempotencyOperation.TRANSFER,
-        TransactionRequestFingerprint.forTransfer(request),
+        IdempotencyOperation.TRANSFER,
+        RequestFingerprint.forTransfer(request),
         () -> transactionService.transfer(request)
     );
   }
 
   private TransactionResponseDto execute(
       UUID idempotencyKey,
-      TransactionIdempotencyOperation operation,
+      IdempotencyOperation operation,
       String requestHash,
       Supplier<TransactionResponseDto> operationExecutor
   ) {
@@ -175,10 +175,10 @@ public class TransactionIdempotencyService {
   private TransactionResponseDto recoverExistingResult(
       long userId,
       UUID idempotencyKey,
-      TransactionIdempotencyOperation operation,
+      IdempotencyOperation operation,
       String requestHash
   ) {
-    TransactionIdempotencyRecord existing =
+    IdempotencyRecord existing =
         idempotencyRepository.findByUserIdAndKey(
             userId,
             idempotencyKey

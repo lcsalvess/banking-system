@@ -1,7 +1,7 @@
 package com.lcsalvess.dovaryn.config.transaction;
 
-import com.lcsalvess.dovaryn.repository.idempotency.TransactionIdempotencyRepository;
-import com.lcsalvess.dovaryn.service.transaction.idempotency.TransactionIdempotencyCleanupJob;
+import com.lcsalvess.dovaryn.repository.idempotency.IdempotencyRepository;
+import com.lcsalvess.dovaryn.service.transaction.idempotency.IdempotencyCleanupJob;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Configuration;
  * to remove expired idempotency records.
  */
 @Configuration(proxyBeanMethods = false)
-public class TransactionIdempotencyCleanupConfiguration {
+public class IdempotencyCleanupConfiguration {
 
   /**
    * Creates the transaction idempotency cleanup job.
@@ -21,15 +21,15 @@ public class TransactionIdempotencyCleanupConfiguration {
    * <p>Uses the configured retention period, defaulting to seven days.
    *
    * @param idempotencyRepository the repository used to delete expired records
-   * @param retentionDays the number of days records are retained
+   * @param retentionDays         the number of days records are retained
    * @return the configured transaction idempotency cleanup job
    */
   @Bean
-  public TransactionIdempotencyCleanupJob transactionIdempotencyCleanupJob(
-      TransactionIdempotencyRepository idempotencyRepository,
+  public IdempotencyCleanupJob idempotencyCleanupJob(
+      IdempotencyRepository idempotencyRepository,
       @Value("${core.transaction.idempotency.retention-days:7}") int retentionDays
   ) {
-    return TransactionIdempotencyCleanupJob.create(
+    return IdempotencyCleanupJob.create(
         idempotencyRepository,
         retentionDays
     );

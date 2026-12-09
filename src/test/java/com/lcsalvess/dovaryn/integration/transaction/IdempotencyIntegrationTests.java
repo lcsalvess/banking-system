@@ -1,6 +1,5 @@
 package com.lcsalvess.dovaryn.integration.transaction;
 
-import static com.lcsalvess.dovaryn.testsupport.ClientTestFactory.clientBuilder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -22,12 +21,12 @@ import com.lcsalvess.dovaryn.repository.AccountRepository;
 import com.lcsalvess.dovaryn.repository.AddressRepository;
 import com.lcsalvess.dovaryn.repository.ClientRepository;
 import com.lcsalvess.dovaryn.repository.UserRepository;
-import com.lcsalvess.dovaryn.repository.idempotency.TransactionIdempotencyRepository;
+import com.lcsalvess.dovaryn.repository.idempotency.IdempotencyRepository;
 import com.lcsalvess.dovaryn.service.account.generator.AccountNumberGenerator;
 import com.lcsalvess.dovaryn.service.account.generator.GeneratedAccountNumber;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
 import com.lcsalvess.dovaryn.service.transaction.TransactionService;
-import com.lcsalvess.dovaryn.service.transaction.idempotency.TransactionIdempotencyService;
+import com.lcsalvess.dovaryn.service.transaction.idempotency.IdempotencyService;
 import com.lcsalvess.dovaryn.testsupport.ClientTestFactory;
 import com.lcsalvess.dovaryn.testsupport.LedgerTestCleaner;
 import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
@@ -59,15 +58,15 @@ import org.springframework.transaction.support.DefaultTransactionDefinition;
 @ActiveProfiles("test")
 @SpringBootTest
 @DisplayName("Transaction idempotency integration")
-class TransactionIdempotencyIntegrationTests {
+class IdempotencyIntegrationTests {
 
   private static final int TIMEOUT_SECONDS = 30;
 
   @Autowired
-  private TransactionIdempotencyService transactionIdempotencyService;
+  private IdempotencyService idempotencyService;
 
   @Autowired
-  private TransactionIdempotencyRepository idempotencyRepository;
+  private IdempotencyRepository idempotencyRepository;
 
   @Autowired
   private TransactionService transactionService;
@@ -139,13 +138,13 @@ class TransactionIdempotencyIntegrationTests {
           operation(account, "100.00");
 
       TransactionResponseDto firstResponse =
-          transactionIdempotencyService.deposit(
+          idempotencyService.deposit(
               idempotencyKey,
               firstRequest
           );
 
       TransactionResponseDto retryResponse =
-          transactionIdempotencyService.deposit(
+          idempotencyService.deposit(
               idempotencyKey,
               retryRequest
           );
@@ -172,13 +171,13 @@ class TransactionIdempotencyIntegrationTests {
       UUID idempotencyKey = UUID.randomUUID();
 
       TransactionResponseDto firstResponse =
-          transactionIdempotencyService.deposit(
+          idempotencyService.deposit(
               idempotencyKey,
               operation(account, "100")
           );
 
       TransactionResponseDto retryResponse =
-          transactionIdempotencyService.deposit(
+          idempotencyService.deposit(
               idempotencyKey,
               operation(account, "100.00")
           );
@@ -203,13 +202,13 @@ class TransactionIdempotencyIntegrationTests {
           transfer(source, destination, "100.00");
 
       TransactionResponseDto firstResponse =
-          transactionIdempotencyService.transfer(
+          idempotencyService.transfer(
               idempotencyKey,
               firstRequest
           );
 
       TransactionResponseDto retryResponse =
-          transactionIdempotencyService.transfer(
+          idempotencyService.transfer(
               idempotencyKey,
               retryRequest
           );
@@ -235,7 +234,7 @@ class TransactionIdempotencyIntegrationTests {
       User otherUser = createUser();
 
       TransactionResponseDto firstResponse =
-          transactionIdempotencyService.deposit(
+          idempotencyService.deposit(
               idempotencyKey,
               operation(account, "100.00")
           );
@@ -244,7 +243,7 @@ class TransactionIdempotencyIntegrationTests {
       when(currentUserService.getUsername()).thenReturn(otherUser.getUsername());
 
       TransactionResponseDto secondResponse =
-          transactionIdempotencyService.deposit(
+          idempotencyService.deposit(
               idempotencyKey,
               operation(account, "100.00")
           );
@@ -270,14 +269,14 @@ class TransactionIdempotencyIntegrationTests {
       CheckingAccount account = createCheckingAccount("0.00");
       UUID idempotencyKey = UUID.randomUUID();
 
-      transactionIdempotencyService.deposit(
+      idempotencyService.deposit(
           idempotencyKey,
           operation(account, "100.00")
       );
 
       assertThrows(
           IdempotencyKeyConflictException.class,
-          () -> transactionIdempotencyService.deposit(
+          () -> idempotencyService.deposit(
               idempotencyKey,
               operation(account, "200.00")
           )
@@ -295,14 +294,14 @@ class TransactionIdempotencyIntegrationTests {
       CheckingAccount secondAccount = createCheckingAccount("0.00");
       UUID idempotencyKey = UUID.randomUUID();
 
-      transactionIdempotencyService.deposit(
+      idempotencyService.deposit(
           idempotencyKey,
           operation(firstAccount, "100.00")
       );
 
       assertThrows(
           IdempotencyKeyConflictException.class,
-          () -> transactionIdempotencyService.deposit(
+          () -> idempotencyService.deposit(
               idempotencyKey,
               operation(secondAccount, "100.00")
           )
@@ -320,14 +319,14 @@ class TransactionIdempotencyIntegrationTests {
       CheckingAccount account = createCheckingAccount("0.00");
       UUID idempotencyKey = UUID.randomUUID();
 
-      transactionIdempotencyService.deposit(
+      idempotencyService.deposit(
           idempotencyKey,
           operation(account, "100.00")
       );
 
       assertThrows(
           IdempotencyKeyConflictException.class,
-          () -> transactionIdempotencyService.withdraw(
+          () -> idempotencyService.withdraw(
               idempotencyKey,
               operation(account, "100.00")
           )
@@ -354,7 +353,7 @@ class TransactionIdempotencyIntegrationTests {
 
       assertThrows(
           InsufficientBalanceException.class,
-          () -> transactionIdempotencyService.withdraw(
+          () -> idempotencyService.withdraw(
               idempotencyKey,
               withdrawalRequest
           )
@@ -371,7 +370,7 @@ class TransactionIdempotencyIntegrationTests {
       );
 
       TransactionResponseDto response =
-          transactionIdempotencyService.withdraw(
+          idempotencyService.withdraw(
               idempotencyKey,
               withdrawalRequest
           );
@@ -414,7 +413,7 @@ class TransactionIdempotencyIntegrationTests {
         );
 
         blockedCall = executor.submit(
-            () -> transactionIdempotencyService.deposit(
+            () -> idempotencyService.deposit(
                 idempotencyKey,
                 operation(account, "100.00")
             )
@@ -458,11 +457,11 @@ class TransactionIdempotencyIntegrationTests {
           operation(account, "100.00");
 
       List<Callable<TransactionResponseDto>> tasks = List.of(
-          () -> transactionIdempotencyService.deposit(
+          () -> idempotencyService.deposit(
               idempotencyKey,
               firstRequest
           ),
-          () -> transactionIdempotencyService.deposit(
+          () -> idempotencyService.deposit(
               idempotencyKey,
               secondRequest
           )
@@ -537,7 +536,7 @@ class TransactionIdempotencyIntegrationTests {
     return () -> {
       try {
         TransactionResponseDto response =
-            transactionIdempotencyService.deposit(
+            idempotencyService.deposit(
                 idempotencyKey,
                 request
             );

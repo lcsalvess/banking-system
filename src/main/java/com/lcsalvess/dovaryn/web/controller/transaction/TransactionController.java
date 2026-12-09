@@ -3,7 +3,7 @@ package com.lcsalvess.dovaryn.web.controller.transaction;
 import com.lcsalvess.dovaryn.dto.request.transaction.AccountOperationRequestDto;
 import com.lcsalvess.dovaryn.dto.request.transaction.TransferRequestDto;
 import com.lcsalvess.dovaryn.dto.response.transaction.TransactionResponseDto;
-import com.lcsalvess.dovaryn.service.transaction.idempotency.TransactionIdempotencyService;
+import com.lcsalvess.dovaryn.service.transaction.idempotency.IdempotencyService;
 import com.lcsalvess.dovaryn.service.transaction.query.TransactionQueryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -45,14 +45,14 @@ public class TransactionController {
           + "-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 
   private final TransactionQueryService transactionQueryService;
-  private final TransactionIdempotencyService transactionIdempotencyService;
+  private final IdempotencyService idempotencyService;
 
   public TransactionController(
       TransactionQueryService transactionQueryService,
-      TransactionIdempotencyService transactionIdempotencyService
+      IdempotencyService idempotencyService
   ) {
     this.transactionQueryService = transactionQueryService;
-    this.transactionIdempotencyService = transactionIdempotencyService;
+    this.idempotencyService = idempotencyService;
   }
 
   /**
@@ -130,7 +130,7 @@ public class TransactionController {
 
       @Valid @RequestBody AccountOperationRequestDto dto
   ) {
-    return transactionIdempotencyService.deposit(idempotencyKey, dto);
+    return idempotencyService.deposit(idempotencyKey, dto);
   }
 
   /**
@@ -181,7 +181,7 @@ public class TransactionController {
 
       @Valid @RequestBody AccountOperationRequestDto dto
   ) {
-    return transactionIdempotencyService.withdraw(idempotencyKey, dto);
+    return idempotencyService.withdraw(idempotencyKey, dto);
   }
 
   /**
@@ -232,6 +232,6 @@ public class TransactionController {
 
       @Valid @RequestBody TransferRequestDto dto
   ) {
-    return transactionIdempotencyService.transfer(idempotencyKey, dto);
+    return idempotencyService.transfer(idempotencyKey, dto);
   }
 }

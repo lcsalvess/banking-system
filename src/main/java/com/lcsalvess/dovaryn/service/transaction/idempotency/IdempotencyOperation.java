@@ -6,7 +6,7 @@ package com.lcsalvess.dovaryn.service.transaction.idempotency;
  * <p>Distinguishes deposits, withdrawals, and transfers when identifying
  * and validating repeated transaction requests.
  */
-public enum TransactionIdempotencyOperation {
+public enum IdempotencyOperation {
   DEPOSIT,
   WITHDRAWAL,
   TRANSFER

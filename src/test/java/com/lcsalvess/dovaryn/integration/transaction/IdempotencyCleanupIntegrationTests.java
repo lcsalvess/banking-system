@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.repository.UserRepository;
-import com.lcsalvess.dovaryn.repository.idempotency.TransactionIdempotencyRepository;
+import com.lcsalvess.dovaryn.repository.idempotency.IdempotencyRepository;
 import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,10 +18,10 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("test")
 @SpringBootTest
 @DisplayName("Transaction idempotency cleanup integration")
-class TransactionIdempotencyCleanupIntegrationTests {
+class IdempotencyCleanupIntegrationTests {
 
   @Autowired
-  private TransactionIdempotencyRepository idempotencyRepository;
+  private IdempotencyRepository idempotencyRepository;
 
   @Autowired
   private UserRepository userRepository;

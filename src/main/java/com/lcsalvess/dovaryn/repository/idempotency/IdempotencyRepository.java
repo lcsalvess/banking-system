@@ -13,7 +13,7 @@ import org.springframework.stereotype.Repository;
  * existing record retrieval, and expiration cleanup using JDBC.
  */
 @Repository
-public class TransactionIdempotencyRepository {
+public class IdempotencyRepository {
 
   private static final String INSERT_SQL =
       """
@@ -61,7 +61,7 @@ public class TransactionIdempotencyRepository {
 
   private final JdbcTemplate jdbcTemplate;
 
-  public TransactionIdempotencyRepository(JdbcTemplate jdbcTemplate) {
+  public IdempotencyRepository(JdbcTemplate jdbcTemplate) {
     this.jdbcTemplate = jdbcTemplate;
   }
 
@@ -105,7 +105,7 @@ public class TransactionIdempotencyRepository {
    * @return an optional containing the matching idempotency record,
    *     or empty if no record exists
    */
-  public Optional<TransactionIdempotencyRecord> findByUserIdAndKey(
+  public Optional<IdempotencyRecord> findByUserIdAndKey(
       long userId,
       UUID idempotencyKey
   ) {
@@ -115,7 +115,7 @@ public class TransactionIdempotencyRepository {
           ps.setLong(1, userId);
           ps.setObject(2, idempotencyKey, Types.OTHER);
         },
-        (rs, rowNum) -> new TransactionIdempotencyRecord(
+        (rs, rowNum) -> new IdempotencyRecord(
             rs.getObject("idempotency_key", UUID.class),
             rs.getString("operation_type"),
             rs.getString("request_hash"),

@@ -2,8 +2,15 @@ package com.lcsalvess.dovaryn.unit.service.security.ratelimit;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.lcsalvess.dovaryn.exception.security.RateLimitExceededException;
 import com.lcsalvess.dovaryn.exception.security.RateLimitOperation;
 import com.lcsalvess.dovaryn.exception.security.RateLimitScope;
@@ -27,11 +34,13 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntFunction;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.slf4j.LoggerFactory;
 
 @DisplayName("RateLimitProtectionService")
 class RateLimitProtectionServiceTests {
@@ -53,9 +62,15 @@ class RateLimitProtectionServiceTests {
   private static final Duration LOCK_DURATION = Duration.ofMinutes(5);
   private static final long MAXIMUM_TRACKED_KEYS = 1000;
 
+  private static final long SENSITIVE_USER_ID = 987654321L;
+
   private MutableClock clock;
   private SimpleMeterRegistry meterRegistry;
   private RateLimitProtectionService service;
+
+  private Logger logger;
+  private Level previousLogLevel;
+  private ListAppender<ILoggingEvent> logAppender;
 
   @BeforeEach
   void setUp() {
@@ -67,9 +82,28 @@ class RateLimitProtectionServiceTests {
         IP_REFILL_PERIOD,
         MAX_FAILED_ATTEMPTS,
         MAX_FAILED_ATTEMPTS_PER_USERNAME,
-        FAILURE_WINDOW,
         LOCK_DURATION
     );
+
+    logger = (Logger) LoggerFactory.getLogger(
+        RateLimitProtectionService.class
+    );
+
+    previousLogLevel = logger.getLevel();
+    logger.setLevel(Level.WARN);
+
+    logAppender = new ListAppender<>();
+    logAppender.setContext((LoggerContext) LoggerFactory.getILoggerFactory());
+    logAppender.start();
+
+    logger.addAppender(logAppender);
+  }
+
+  @AfterEach
+  void tearDown() {
+    logger.detachAppender(logAppender);
+    logAppender.stop();
+    logger.setLevel(previousLogLevel);
   }
 
   @Nested
@@ -86,7 +120,6 @@ class RateLimitProtectionServiceTests {
           REFILL_PERIOD,
           100,
           100,
-          FAILURE_WINDOW,
           LOCK_DURATION
       );
     }
@@ -178,28 +211,29 @@ class RateLimitProtectionServiceTests {
     }
 
     @Test
-    @DisplayName("Should not count a user attempt when the IP limit rejects the request")
+    @DisplayName(
+        "Should not count a user attempt when the IP limit rejects the request"
+    )
     void shouldNotCountAttemptRejectedByClientIp() {
       service = createService(
           1,
           Duration.ofSeconds(10),
           MAX_FAILED_ATTEMPTS,
           MAX_FAILED_ATTEMPTS_PER_USERNAME,
-          FAILURE_WINDOW,
           LOCK_DURATION
       );
 
-      service.beginAttempt(TEST_IP, TEST_USERNAME); // Count 1
+      service.beginAttempt(TEST_IP, TEST_USERNAME);
 
       assertRateLimited(
           () -> service.beginAttempt(TEST_IP, TEST_USERNAME)
       );
 
       clock.advance(Duration.ofSeconds(10));
-      service.beginAttempt(TEST_IP, TEST_USERNAME); // Count 2
+      service.beginAttempt(TEST_IP, TEST_USERNAME);
 
       clock.advance(Duration.ofSeconds(10));
-      service.beginAttempt(TEST_IP, TEST_USERNAME); // Count 3, starts the lock
+      service.beginAttempt(TEST_IP, TEST_USERNAME);
 
       clock.advance(Duration.ofSeconds(10));
 
@@ -254,7 +288,6 @@ class RateLimitProtectionServiceTests {
           IP_REFILL_PERIOD,
           1,
           1,
-          FAILURE_WINDOW,
           LOCK_DURATION
       );
 
@@ -309,7 +342,6 @@ class RateLimitProtectionServiceTests {
 
       assertEquals(240L, exception.getRetryAfterSeconds());
 
-      // The original lock expires five minutes after it started.
       clock.advance(Duration.ofMinutes(4));
 
       assertDoesNotThrow(() -> service.beginAttempt(TEST_IP, TEST_USERNAME));
@@ -350,11 +382,7 @@ class RateLimitProtectionServiceTests {
     @Test
     @DisplayName("Should clear the count and lock after a successful login")
     void shouldClearStateAfterSuccessfulLogin() {
-      final LoginAttempt lastAttempt = beginAttemptsAndGetLast(
-          TEST_IP,
-          TEST_USERNAME,
-          MAX_FAILED_ATTEMPTS
-      );
+      final LoginAttempt lastAttempt = beginDefaultAttemptsAndGetLast();
 
       assertRateLimited(
           () -> service.beginAttempt(TEST_IP, TEST_USERNAME)
@@ -373,11 +401,11 @@ class RateLimitProtectionServiceTests {
     @DisplayName("Should undo the count for a cancelled attempt")
     void shouldReleaseCancelledAttempt() {
       service.beginAttempt(TEST_IP, TEST_USERNAME);
-      final LoginAttempt cancelled = service.beginAttempt(TEST_IP, TEST_USERNAME);
+      final LoginAttempt cancelled =
+          service.beginAttempt(TEST_IP, TEST_USERNAME);
 
       service.cancelAttempt(cancelled);
 
-      // One count remained; two new attempts reach the limit.
       beginAttempts(TEST_IP, TEST_USERNAME, MAX_FAILED_ATTEMPTS - 1);
 
       assertRateLimited(
@@ -388,11 +416,7 @@ class RateLimitProtectionServiceTests {
     @Test
     @DisplayName("Should lift the lock started by a cancelled attempt")
     void shouldLiftLockStartedByCancelledAttempt() {
-      final LoginAttempt lastAttempt = beginAttemptsAndGetLast(
-          TEST_IP,
-          TEST_USERNAME,
-          MAX_FAILED_ATTEMPTS
-      );
+      final LoginAttempt lastAttempt = beginDefaultAttemptsAndGetLast();
 
       service.cancelAttempt(lastAttempt);
 
@@ -404,13 +428,16 @@ class RateLimitProtectionServiceTests {
     }
 
     @Test
-    @DisplayName("Should not affect a newer sequence when an older attempt is cancelled")
+    @DisplayName(
+        "Should not affect a newer sequence when an older attempt is cancelled"
+    )
     void shouldNotAffectNewerSequenceWhenCancellingOldAttempt() {
-      final LoginAttempt oldAttempt = service.beginAttempt(TEST_IP, TEST_USERNAME);
+      final LoginAttempt oldAttempt =
+          service.beginAttempt(TEST_IP, TEST_USERNAME);
 
       clock.advance(FAILURE_WINDOW);
 
-      service.beginAttempt(TEST_IP, TEST_USERNAME); // New sequence, count 1
+      service.beginAttempt(TEST_IP, TEST_USERNAME);
 
       service.cancelAttempt(oldAttempt);
 
@@ -472,7 +499,6 @@ class RateLimitProtectionServiceTests {
           IP_REFILL_PERIOD,
           MAX_FAILED_ATTEMPTS,
           MAX_FAILED_ATTEMPTS_PER_USERNAME,
-          FAILURE_WINDOW,
           lock
       );
     }
@@ -530,7 +556,6 @@ class RateLimitProtectionServiceTests {
         "Should not count a username-rejected attempt against the username/IP pair"
     )
     void shouldReleaseUsernameAndIpWhenRejectedByUsername() {
-      // The test IP accumulates two attempts; the other IPs complete the username limit.
       beginAttempts(TEST_IP, TEST_USERNAME, MAX_FAILED_ATTEMPTS - 1);
       beginAttemptsFromDistinctIps(
           1,
@@ -539,7 +564,6 @@ class RateLimitProtectionServiceTests {
 
       clock.advance(Duration.ofMinutes(1));
 
-      // Rejected by the username limit: it must not count against the username/IP pair.
       final RateLimitExceededException rejected =
           assertRateLimitedAndGetException(
               () -> service.beginAttempt(TEST_IP, TEST_USERNAME)
@@ -551,7 +575,6 @@ class RateLimitProtectionServiceTests {
           RateLimitScope.USERNAME
       );
 
-      // The username lock expires; the pair should be available.
       clock.advance(Duration.ofMinutes(4));
 
       assertDoesNotThrow(() -> service.beginAttempt(TEST_IP, TEST_USERNAME));
@@ -560,10 +583,8 @@ class RateLimitProtectionServiceTests {
     @Test
     @DisplayName("Should reset the username counter after a successful login")
     void shouldClearUsernameCounterAfterSuccessfulLogin() {
-      final LoginAttempt lastAttempt = beginAttemptsFromDistinctIpsAndGetLast(
-          1,
-          MAX_FAILED_ATTEMPTS_PER_USERNAME - 1
-      );
+      final LoginAttempt lastAttempt =
+          beginUsernameAttemptsBeforeLimitAndGetLast();
 
       service.recordSuccessfulLogin(lastAttempt);
 
@@ -580,17 +601,11 @@ class RateLimitProtectionServiceTests {
       }
     }
 
-    private LoginAttempt beginAttemptsFromDistinctIpsAndGetLast(
-        int firstIpNumber,
-        int count
-    ) {
+    private LoginAttempt beginUsernameAttemptsBeforeLimitAndGetLast() {
       LoginAttempt lastAttempt = null;
 
-      for (int i = 0; i < count; i++) {
-        lastAttempt = service.beginAttempt(
-            ipNumber(firstIpNumber + i),
-            TEST_USERNAME
-        );
+      for (int i = 1; i < MAX_FAILED_ATTEMPTS_PER_USERNAME; i++) {
+        lastAttempt = service.beginAttempt(ipNumber(i), TEST_USERNAME);
       }
 
       return lastAttempt;
@@ -639,16 +654,18 @@ class RateLimitProtectionServiceTests {
     private static final long USER_ID = 1L;
     private static final long OTHER_USER_ID = 2L;
 
-    private void beginPasswordChangeAttempts(long userId, int attempts) {
-      for (int attempt = 0; attempt < attempts; attempt++) {
-        service.beginPasswordChangeAttempt(userId);
+    private void beginPasswordChangeAttempts() {
+      for (int attempt = 0; attempt < MAX_FAILED_ATTEMPTS; attempt++) {
+        service.beginPasswordChangeAttempt(USER_ID);
       }
     }
 
     @Test
-    @DisplayName("Should reject the next attempt at the limit with PASSWORD_CHANGE as the reason")
+    @DisplayName(
+        "Should reject the next attempt at the limit with PASSWORD_CHANGE as the reason"
+    )
     void shouldRejectAttemptAfterLimit() {
-      beginPasswordChangeAttempts(USER_ID, MAX_FAILED_ATTEMPTS);
+      beginPasswordChangeAttempts();
 
       final RateLimitExceededException exception =
           assertRateLimitedAndGetException(
@@ -660,22 +677,29 @@ class RateLimitProtectionServiceTests {
           RateLimitOperation.PASSWORD_CHANGE,
           RateLimitScope.USER_ID
       );
-      assertEquals(LOCK_DURATION.toSeconds(), exception.getRetryAfterSeconds());
+      assertEquals(
+          LOCK_DURATION.toSeconds(),
+          exception.getRetryAfterSeconds()
+      );
     }
 
     @Test
     @DisplayName("Should keep counters independent per user")
     void shouldKeepIndependentCountersPerUser() {
-      beginPasswordChangeAttempts(USER_ID, MAX_FAILED_ATTEMPTS);
+      beginPasswordChangeAttempts();
 
       assertRateLimited(() -> service.beginPasswordChangeAttempt(USER_ID));
-      assertDoesNotThrow(() -> service.beginPasswordChangeAttempt(OTHER_USER_ID));
+      assertDoesNotThrow(
+          () -> service.beginPasswordChangeAttempt(OTHER_USER_ID)
+      );
     }
 
     @Test
-    @DisplayName("Should not block login attempts or be blocked by login limits")
+    @DisplayName(
+        "Should not block login attempts or be blocked by login limits"
+    )
     void shouldBeIndependentFromLoginLimits() {
-      beginPasswordChangeAttempts(USER_ID, MAX_FAILED_ATTEMPTS);
+      beginPasswordChangeAttempts();
       assertRateLimited(() -> service.beginPasswordChangeAttempt(USER_ID));
 
       assertDoesNotThrow(() -> service.beginAttempt(TEST_IP, TEST_USERNAME));
@@ -683,7 +707,9 @@ class RateLimitProtectionServiceTests {
       beginAttempts(OTHER_IP, "other.user", MAX_FAILED_ATTEMPTS);
       assertRateLimited(() -> service.beginAttempt(OTHER_IP, "other.user"));
 
-      assertDoesNotThrow(() -> service.beginPasswordChangeAttempt(OTHER_USER_ID));
+      assertDoesNotThrow(
+          () -> service.beginPasswordChangeAttempt(OTHER_USER_ID)
+      );
     }
 
     @Test
@@ -691,11 +717,12 @@ class RateLimitProtectionServiceTests {
     void shouldResetCounterAfterSuccessfulPasswordChange() {
       service.beginPasswordChangeAttempt(USER_ID);
       service.beginPasswordChangeAttempt(USER_ID);
-      final PasswordChangeAttempt last = service.beginPasswordChangeAttempt(USER_ID);
+      final PasswordChangeAttempt last =
+          service.beginPasswordChangeAttempt(USER_ID);
 
       service.recordSuccessfulCurrentPasswordVerification(last);
 
-      beginPasswordChangeAttempts(USER_ID, MAX_FAILED_ATTEMPTS);
+      beginPasswordChangeAttempts();
       assertRateLimited(() -> service.beginPasswordChangeAttempt(USER_ID));
     }
 
@@ -704,23 +731,30 @@ class RateLimitProtectionServiceTests {
     void shouldReleaseCancelledAttempt() {
       service.beginPasswordChangeAttempt(USER_ID);
       service.beginPasswordChangeAttempt(USER_ID);
-      final PasswordChangeAttempt third = service.beginPasswordChangeAttempt(USER_ID);
+      final PasswordChangeAttempt third =
+          service.beginPasswordChangeAttempt(USER_ID);
 
       service.cancelPasswordChangeAttempt(third);
 
-      assertDoesNotThrow(() -> service.beginPasswordChangeAttempt(USER_ID));
-      assertRateLimited(() -> service.beginPasswordChangeAttempt(USER_ID));
+      assertDoesNotThrow(
+          () -> service.beginPasswordChangeAttempt(USER_ID)
+      );
+      assertRateLimited(
+          () -> service.beginPasswordChangeAttempt(USER_ID)
+      );
     }
 
     @Test
     @DisplayName("Should allow attempts after the lock expires")
     void shouldAllowAttemptsAfterLockDuration() {
-      beginPasswordChangeAttempts(USER_ID, MAX_FAILED_ATTEMPTS);
+      beginPasswordChangeAttempts();
       assertRateLimited(() -> service.beginPasswordChangeAttempt(USER_ID));
 
       clock.advance(LOCK_DURATION);
 
-      assertDoesNotThrow(() -> service.beginPasswordChangeAttempt(USER_ID));
+      assertDoesNotThrow(
+          () -> service.beginPasswordChangeAttempt(USER_ID)
+      );
     }
   }
 
@@ -737,7 +771,10 @@ class RateLimitProtectionServiceTests {
       );
       assertEquals(
           0.0,
-          rejectionCount(RateLimitOperation.LOGIN, RateLimitScope.USERNAME_AND_IP)
+          rejectionCount(
+              RateLimitOperation.LOGIN,
+              RateLimitScope.USERNAME_AND_IP
+          )
       );
       assertEquals(
           0.0,
@@ -745,7 +782,10 @@ class RateLimitProtectionServiceTests {
       );
       assertEquals(
           0.0,
-          rejectionCount(RateLimitOperation.PASSWORD_CHANGE, RateLimitScope.USER_ID)
+          rejectionCount(
+              RateLimitOperation.PASSWORD_CHANGE,
+              RateLimitScope.USER_ID
+          )
       );
     }
 
@@ -757,7 +797,6 @@ class RateLimitProtectionServiceTests {
           IP_REFILL_PERIOD,
           MAX_FAILED_ATTEMPTS,
           MAX_FAILED_ATTEMPTS_PER_USERNAME,
-          FAILURE_WINDOW,
           LOCK_DURATION
       );
 
@@ -773,7 +812,10 @@ class RateLimitProtectionServiceTests {
       );
       assertEquals(
           0.0,
-          rejectionCount(RateLimitOperation.LOGIN, RateLimitScope.USERNAME_AND_IP)
+          rejectionCount(
+              RateLimitOperation.LOGIN,
+              RateLimitScope.USERNAME_AND_IP
+          )
       );
       assertEquals(
           0.0,
@@ -795,7 +837,10 @@ class RateLimitProtectionServiceTests {
 
       assertEquals(
           2.0,
-          rejectionCount(RateLimitOperation.LOGIN, RateLimitScope.USERNAME_AND_IP)
+          rejectionCount(
+              RateLimitOperation.LOGIN,
+              RateLimitScope.USERNAME_AND_IP
+          )
       );
       assertEquals(
           0.0,
@@ -824,7 +869,10 @@ class RateLimitProtectionServiceTests {
       );
       assertEquals(
           0.0,
-          rejectionCount(RateLimitOperation.LOGIN, RateLimitScope.USERNAME_AND_IP)
+          rejectionCount(
+              RateLimitOperation.LOGIN,
+              RateLimitScope.USERNAME_AND_IP
+          )
       );
       assertEquals(
           0.0,
@@ -843,7 +891,10 @@ class RateLimitProtectionServiceTests {
 
       assertEquals(
           1.0,
-          rejectionCount(RateLimitOperation.PASSWORD_CHANGE, RateLimitScope.USER_ID)
+          rejectionCount(
+              RateLimitOperation.PASSWORD_CHANGE,
+              RateLimitScope.USER_ID
+          )
       );
       assertEquals(
           0.0,
@@ -851,7 +902,10 @@ class RateLimitProtectionServiceTests {
       );
       assertEquals(
           0.0,
-          rejectionCount(RateLimitOperation.LOGIN, RateLimitScope.USERNAME_AND_IP)
+          rejectionCount(
+              RateLimitOperation.LOGIN,
+              RateLimitScope.USERNAME_AND_IP
+          )
       );
       assertEquals(
           0.0,
@@ -872,6 +926,163 @@ class RateLimitProtectionServiceTests {
   }
 
   @Nested
+  @DisplayName("Rejection logging")
+  class RejectionLoggingTests {
+
+    private ILoggingEvent lastWarningEvent() {
+      List<ILoggingEvent> warningEvents = logAppender.list.stream()
+          .filter(event -> event.getLevel().equals(Level.WARN))
+          .toList();
+
+      assertEquals(1, warningEvents.size());
+
+      return warningEvents.getFirst();
+    }
+
+    @Test
+    @DisplayName("Should not expose client IP addresses in rejection logs")
+    void shouldNotExposeClientIpInRejectionLogs() {
+      service = createService(
+          1,
+          IP_REFILL_PERIOD,
+          MAX_FAILED_ATTEMPTS,
+          MAX_FAILED_ATTEMPTS_PER_USERNAME,
+          LOCK_DURATION
+      );
+
+      service.beginAttempt(TEST_IP, TEST_USERNAME);
+
+      final RateLimitExceededException exception =
+          assertRateLimitedAndGetException(
+              () -> service.beginAttempt(TEST_IP, TEST_USERNAME)
+          );
+
+      assertRejection(
+          exception,
+          RateLimitOperation.LOGIN,
+          RateLimitScope.CLIENT_IP
+      );
+
+      final String message = lastWarningEvent().getFormattedMessage();
+
+      assertTrue(
+          message.contains(
+              "operation=" + RateLimitOperation.LOGIN.metricTag()
+          )
+      );
+      assertTrue(
+          message.contains(
+              "scope=" + RateLimitScope.CLIENT_IP.metricTag()
+          )
+      );
+      assertFalse(message.contains(TEST_IP));
+      assertFalse(message.contains(TEST_USERNAME));
+    }
+
+    @Test
+    @DisplayName(
+        "Should not expose username or IP addresses in username/IP rejection logs"
+    )
+    void shouldNotExposeUsernameAndIpInRejectionLogs() {
+      beginAttempts(TEST_IP, TEST_USERNAME, MAX_FAILED_ATTEMPTS);
+
+      final RateLimitExceededException exception =
+          assertRateLimitedAndGetException(
+              () -> service.beginAttempt(TEST_IP, TEST_USERNAME)
+          );
+
+      assertRejection(
+          exception,
+          RateLimitOperation.LOGIN,
+          RateLimitScope.USERNAME_AND_IP
+      );
+
+      final String message = lastWarningEvent().getFormattedMessage();
+
+      assertTrue(
+          message.contains(
+              "operation=" + RateLimitOperation.LOGIN.metricTag()
+          )
+      );
+      assertTrue(
+          message.contains(
+              "scope=" + RateLimitScope.USERNAME_AND_IP.metricTag()
+          )
+      );
+      assertFalse(message.contains(TEST_IP));
+      assertFalse(message.contains(TEST_USERNAME));
+    }
+
+    @Test
+    @DisplayName("Should not expose usernames in username rejection logs")
+    void shouldNotExposeUsernameInRejectionLogs() {
+      for (int i = 1; i <= MAX_FAILED_ATTEMPTS_PER_USERNAME; i++) {
+        service.beginAttempt(ipNumber(i), TEST_USERNAME);
+      }
+
+      final RateLimitExceededException exception =
+          assertRateLimitedAndGetException(
+              () -> service.beginAttempt(ipNumber(100), TEST_USERNAME)
+          );
+
+      assertRejection(
+          exception,
+          RateLimitOperation.LOGIN,
+          RateLimitScope.USERNAME
+      );
+
+      final String message = lastWarningEvent().getFormattedMessage();
+
+      assertTrue(
+          message.contains(
+              "operation=" + RateLimitOperation.LOGIN.metricTag()
+          )
+      );
+      assertTrue(
+          message.contains(
+              "scope=" + RateLimitScope.USERNAME.metricTag()
+          )
+      );
+      assertFalse(message.contains(TEST_USERNAME));
+      assertFalse(message.contains(ipNumber(100)));
+    }
+
+    @Test
+    @DisplayName("Should not expose user IDs in password change rejection logs")
+    void shouldNotExposeUserIdInRejectionLogs() {
+      for (int attempt = 0; attempt < MAX_FAILED_ATTEMPTS; attempt++) {
+        service.beginPasswordChangeAttempt(SENSITIVE_USER_ID);
+      }
+
+      final RateLimitExceededException exception =
+          assertRateLimitedAndGetException(
+              () -> service.beginPasswordChangeAttempt(SENSITIVE_USER_ID)
+          );
+
+      assertRejection(
+          exception,
+          RateLimitOperation.PASSWORD_CHANGE,
+          RateLimitScope.USER_ID
+      );
+
+      final String message = lastWarningEvent().getFormattedMessage();
+
+      assertTrue(
+          message.contains(
+              "operation=" + RateLimitOperation.PASSWORD_CHANGE.metricTag()
+          )
+      );
+      assertTrue(
+          message.contains(
+              "scope=" + RateLimitScope.USER_ID.metricTag()
+          )
+      );
+      assertFalse(message.contains(String.valueOf(SENSITIVE_USER_ID)));
+      assertFalse(message.contains("user:" + SENSITIVE_USER_ID));
+    }
+  }
+
+  @Nested
   @DisplayName("Handling concurrent requests")
   class ConcurrencyTests {
 
@@ -885,7 +1096,6 @@ class RateLimitProtectionServiceTests {
           IP_REFILL_PERIOD,
           5,
           100,
-          FAILURE_WINDOW,
           LOCK_DURATION
       );
 
@@ -904,7 +1114,6 @@ class RateLimitProtectionServiceTests {
           IP_REFILL_PERIOD,
           3,
           10,
-          FAILURE_WINDOW,
           LOCK_DURATION
       );
 
@@ -922,42 +1131,50 @@ class RateLimitProtectionServiceTests {
     private int countAdmittedConcurrently(IntFunction<String> ipForThread)
         throws Exception {
 
-      final ExecutorService executor = Executors.newFixedThreadPool(THREADS);
       final CountDownLatch ready = new CountDownLatch(THREADS);
       final CountDownLatch start = new CountDownLatch(1);
       final AtomicInteger admitted = new AtomicInteger();
       final AtomicInteger rejected = new AtomicInteger();
       final List<Future<Void>> futures = new ArrayList<>();
 
-      try {
-        for (int i = 0; i < THREADS; i++) {
-          final String ip = ipForThread.apply(i);
+      try (ExecutorService executor = Executors.newFixedThreadPool(THREADS)) {
+        try {
+          for (int i = 0; i < THREADS; i++) {
+            final String ip = ipForThread.apply(i);
 
-          final Callable<Void> task = () -> {
-            ready.countDown();
-            start.await();
+            final Callable<Void> task = () -> {
+              ready.countDown();
+              start.await();
 
-            try {
-              service.beginAttempt(ip, TEST_USERNAME);
-              admitted.incrementAndGet();
-            } catch (RateLimitExceededException exception) {
-              rejected.incrementAndGet();
-            }
+              try {
+                service.beginAttempt(ip, TEST_USERNAME);
+                admitted.incrementAndGet();
+              } catch (RateLimitExceededException exception) {
+                rejected.incrementAndGet();
+              }
 
-            return null;
-          };
+              return null;
+            };
 
-          futures.add(executor.submit(task));
+            futures.add(executor.submit(task));
+          }
+
+          try {
+            assertTrue(
+                ready.await(10, TimeUnit.SECONDS),
+                "All worker threads should be ready"
+            );
+          } finally {
+            start.countDown();
+          }
+
+          for (final Future<Void> future : futures) {
+            future.get(10, TimeUnit.SECONDS);
+          }
+        } catch (Exception | Error exception) {
+          executor.shutdownNow();
+          throw exception;
         }
-
-        ready.await();
-        start.countDown();
-
-        for (final Future<Void> future : futures) {
-          future.get(10, TimeUnit.SECONDS);
-        }
-      } finally {
-        executor.shutdownNow();
       }
 
       assertEquals(THREADS, admitted.get() + rejected.get());
@@ -971,7 +1188,6 @@ class RateLimitProtectionServiceTests {
       Duration ipRefillPeriod,
       int maxFailedAttempts,
       int maxFailedAttemptsPerUsername,
-      Duration failureWindow,
       Duration lockDuration
   ) {
     final LoginRateLimitProperties properties = new LoginRateLimitProperties(
@@ -979,7 +1195,7 @@ class RateLimitProtectionServiceTests {
         ipRefillPeriod,
         maxFailedAttempts,
         maxFailedAttemptsPerUsername,
-        failureWindow,
+        FAILURE_WINDOW,
         lockDuration,
         MAXIMUM_TRACKED_KEYS
     );
@@ -997,15 +1213,11 @@ class RateLimitProtectionServiceTests {
     }
   }
 
-  private LoginAttempt beginAttemptsAndGetLast(
-      String ip,
-      String username,
-      int attempts
-  ) {
+  private LoginAttempt beginDefaultAttemptsAndGetLast() {
     LoginAttempt lastAttempt = null;
 
-    for (int attempt = 0; attempt < attempts; attempt++) {
-      lastAttempt = service.beginAttempt(ip, username);
+    for (int attempt = 0; attempt < MAX_FAILED_ATTEMPTS; attempt++) {
+      lastAttempt = service.beginAttempt(TEST_IP, TEST_USERNAME);
     }
 
     return lastAttempt;

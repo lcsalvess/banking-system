@@ -403,6 +403,20 @@ public class AuditTrailRecorder {
         && httpStatus != 401;
   }
 
+  private static String deduplicationSubject(User actor) {
+    if (actor == null) {
+      return "anonymous";
+    }
+
+    Long id = actor.getId();
+
+    // Best-effort path: an actor without a valid ID must not make
+    // deduplication throw and mask the original request failure.
+    return id != null && id > 0
+        ? ActorIds.forUser(id)
+        : "unknown";
+  }
+
   private static String httpFailureKey(
       User actor,
       String clientIp,
@@ -411,9 +425,7 @@ public class AuditTrailRecorder {
       int httpStatus,
       String reason
   ) {
-    String subject = actor != null
-        ? ActorIds.forUser(actor.getId())
-        : "anonymous";
+    String subject = deduplicationSubject(actor);
 
     return String.join(
         "|",

@@ -767,6 +767,62 @@ class AuditTrailRecorderTests {
       assertEquals(1.0, counter("audit.detached.deduplicated"));
     }
 
+    @Test
+    @DisplayName("Should record HTTP failures of actors without a valid ID")
+    void shouldNotFailWhenActorHasNoValidId() {
+      // The factory leaves the ID unset (null) unless withId is called.
+      User actorWithoutId = UserTestFactory.userBuilder().build();
+
+      assertDoesNotThrow(() -> {
+        recorder.recordHttpRequestCompleted(
+            actorWithoutId, "GET", "/api/v1/users", IP, 403, null, null
+        );
+
+        recorder.recordHttpRequestCompleted(
+            actorWithoutId, "GET", "/api/v1/users", IP, 403, null, null
+        );
+      });
+
+      verify(auditService, times(1)).recordDetached(any());
+      assertEquals(1.0, counter("audit.detached.deduplicated"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0L, -1L})
+    @DisplayName(
+        "Should deduplicate HTTP failures when actor ID is non-positive"
+    )
+    void shouldNotFailWhenActorHasNonPositiveId(long actorId) {
+      User actorWithoutValidId = UserTestFactory.userBuilder()
+          .withId(actorId)
+          .build();
+
+      assertDoesNotThrow(() -> {
+        recorder.recordHttpRequestCompleted(
+            actorWithoutValidId,
+            "GET",
+            "/api/v1/users",
+            IP,
+            403,
+            null,
+            null
+        );
+
+        recorder.recordHttpRequestCompleted(
+            actorWithoutValidId,
+            "GET",
+            "/api/v1/users",
+            IP,
+            403,
+            null,
+            null
+        );
+      });
+
+      verify(auditService, times(1)).recordDetached(any());
+      assertEquals(1.0, counter("audit.detached.deduplicated"));
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {200, 401, 500})
     @DisplayName("Should never deduplicate successes, 401 or server errors")

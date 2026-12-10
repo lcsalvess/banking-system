@@ -37,6 +37,21 @@
         <property name="message" value="Trailing whitespace is not allowed."/>
     </module>
 
+    <!--
+        Exceptions may carry sensitive data (row values, identifiers, SQL).
+        Loggers must receive only sanitized metadata, such as the exception
+        type, never the exception, its stack trace, or its message.
+        Complements the ArchUnit rule, which cannot see Throwable arguments
+        passed through Object parameters.
+    -->
+    <module name="RegexpMultiline">
+        <property name="id" value="NoThrowableInLogCalls"/>
+        <property name="format"
+                  value="\blog\.(?:trace|debug|info|warn|error)\((?:[^;]*?,\s*(?:e|ex|exc|exception|cause|throwable|t)\s*\)|[^;]*?\.(?:getMessage|getLocalizedMessage)\(\))"/>
+        <property name="message"
+                  value="Do not log exceptions or their messages; log getClass().getSimpleName() instead."/>
+    </module>
+
     <module name="NewlineAtEndOfFile"/>
 
     <module name="LineLength">

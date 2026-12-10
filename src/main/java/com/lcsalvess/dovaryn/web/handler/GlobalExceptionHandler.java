@@ -97,7 +97,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       AuthenticationServiceException exception) {
 
     if (isDatabaseFailure(exception)) {
-      log.error("Authentication unavailable: database failure.", exception);
+      log.error(
+          "Authentication unavailable: database failure. exceptionType={}, causeType={}",
+          exception.getClass().getSimpleName(),
+          causeTypeOf(exception)
+      );
 
       return ResponseEntity
           .status(HttpStatus.SERVICE_UNAVAILABLE)
@@ -108,7 +112,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
           ));
     }
 
-    log.error("Authentication failed due to an internal error.", exception);
+    log.error(
+        "Authentication failed due to an internal error. exceptionType={}, causeType={}",
+        exception.getClass().getSimpleName(),
+        causeTypeOf(exception)
+    );
 
     return ResponseEntity
         .status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -507,7 +515,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   public ApiErrorResponse handleAddressProviderUnavailable(
       AddressProviderUnavailableException ex) {
 
-    log.error("Address lookup provider unavailable.", ex);
+    log.error(
+        "Address lookup provider unavailable. exceptionType={}, causeType={}",
+        ex.getClass().getSimpleName(),
+        causeTypeOf(ex)
+    );
 
     return ApiErrorResponse.of(
         clock,
@@ -530,7 +542,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
   public ApiErrorResponse handleDatabaseUnavailable(Exception exception) {
 
-    log.error("Database unavailable.", exception);
+    log.error(
+        "Database unavailable. exceptionType={}, causeType={}",
+        exception.getClass().getSimpleName(),
+        causeTypeOf(exception)
+    );
 
     return ApiErrorResponse.of(
         clock,
@@ -550,7 +566,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   public ApiErrorResponse handlePessimisticLockingFailure(
       PessimisticLockingFailureException exception) {
 
-    log.warn("Could not acquire database lock.", exception);
+    log.warn(
+        "Could not acquire database lock. exceptionType={}, causeType={}",
+        exception.getClass().getSimpleName(),
+        causeTypeOf(exception)
+    );
 
     return ApiErrorResponse.of(
         clock,
@@ -571,7 +591,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
   public ApiErrorResponse handleUnexpectedException(Exception exception) {
 
-    log.error("Unexpected error while processing request.", exception);
+    log.error(
+        "Unexpected error while processing request. exceptionType={}, causeType={}",
+        exception.getClass().getSimpleName(),
+        causeTypeOf(exception)
+    );
 
     return ApiErrorResponse.of(
         clock,
@@ -640,8 +664,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   private static boolean isDatabaseFailure(Throwable throwable) {
     for (Throwable cause = throwable;
-        cause != null;
-        cause = cause.getCause()) {
+         cause != null;
+         cause = cause.getCause()) {
 
       if (cause instanceof DataAccessException
           || cause instanceof TransactionException) {
@@ -652,10 +676,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     return false;
   }
 
+  private static String causeTypeOf(Throwable throwable) {
+    Throwable cause = throwable.getCause();
+
+    return cause == null
+        ? "none"
+        : cause.getClass().getSimpleName();
+  }
+
   private static String sqlStateOf(Throwable throwable) {
     for (Throwable cause = throwable;
-        cause != null;
-        cause = cause.getCause()) {
+         cause != null;
+         cause = cause.getCause()) {
 
       if (cause instanceof JDBCException jdbcException) {
         java.sql.SQLException sqlException =
@@ -678,8 +710,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   private static String constraintNameOf(Throwable throwable) {
     for (Throwable cause = throwable;
-        cause != null;
-        cause = cause.getCause()) {
+         cause != null;
+         cause = cause.getCause()) {
 
       if (cause instanceof ConstraintViolationException violation
           && violation.getConstraintName() != null) {

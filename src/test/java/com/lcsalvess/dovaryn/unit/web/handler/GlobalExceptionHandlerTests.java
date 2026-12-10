@@ -982,6 +982,27 @@ class GlobalExceptionHandlerTests {
     }
 
     @Test
+    void shouldLogRootCauseTypeOfWrappedExceptionsWithoutSensitiveDetails()
+        throws Exception {
+
+      assertSanitizedHandlerLog(
+          new IllegalStateException(
+              "Sensitive wrapper detail",
+              new RuntimeException(
+                  "Sensitive intermediate detail",
+                  new SQLException("Sensitive root detail")
+              )
+          ),
+          "Unexpected error while processing request.",
+          "IllegalStateException",
+          "SQLException",
+          "Sensitive wrapper detail",
+          "Sensitive intermediate detail",
+          "Sensitive root detail"
+      );
+    }
+
+    @Test
     void shouldLogUnexpectedExceptionWithoutSensitiveDetails()
         throws Exception {
 
@@ -1027,8 +1048,8 @@ class GlobalExceptionHandlerTests {
       Throwable exception,
       String expectedMessage,
       String exceptionType,
-      String causeType,
-      String sensitiveDetail
+      String rootCauseType,
+      String... sensitiveDetails
   ) throws Exception {
 
     List<ILoggingEvent> events = captureHandlerLogs(() ->
@@ -1050,10 +1071,12 @@ class GlobalExceptionHandlerTests {
     ));
 
     assertTrue(formattedMessage.contains(
-        "causeType=" + causeType
+        "rootCauseType=" + rootCauseType
     ));
 
-    assertFalse(formattedMessage.contains(sensitiveDetail));
+    for (String sensitiveDetail : sensitiveDetails) {
+      assertFalse(formattedMessage.contains(sensitiveDetail));
+    }
 
     // The exception itself must never be attached to the log event.
     assertNull(event.getThrowableProxy());

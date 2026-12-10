@@ -4,10 +4,14 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.lcsalvess.dovaryn.DovarynApplication;
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import java.util.Set;
+import org.slf4j.Logger;
 
 /**
  * Enforces architectural boundaries between application packages.
@@ -51,6 +55,26 @@ public class ArchitectureRulesTests {
               "..repository..",
               "..dto.."
           );
+
+  private static final Set<String> LOG_METHODS =
+      Set.of("trace", "debug", "info", "warn", "error");
+
+  private static final DescribedPredicate<JavaMethodCall> LOG_CALL_WITH_THROWABLE =
+      DescribedPredicate.describe(
+          "log a Throwable argument",
+          call -> call.getTargetOwner().isAssignableTo(Logger.class)
+              && LOG_METHODS.contains(call.getName())
+              && call.getTarget().getRawParameterTypes().stream()
+                  .anyMatch(type -> type.isAssignableTo(Throwable.class))
+      );
+
+  // Exceptions can carry sensitive data. Log sanitized metadata instead,
+  // such as the exception type. Calls that pass a Throwable through an
+  // Object parameter are covered by the NoThrowableInLogCalls Checkstyle rule.
+  @ArchTest
+  public static final ArchRule LOGGERS_MUST_NOT_RECEIVE_THROWABLES =
+      noClasses()
+          .should().callMethodWhere(LOG_CALL_WITH_THROWABLE);
 
   @ArchTest
   public static final ArchRule PACKAGES_MUST_BE_FREE_OF_CYCLES =

@@ -20,6 +20,7 @@ import org.postgresql.util.PSQLException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -98,9 +99,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     if (isDatabaseFailure(exception)) {
       log.error(
-          "Authentication unavailable: database failure. exceptionType={}, causeType={}",
+          "Authentication unavailable: database failure. exceptionType={}, rootCauseType={}",
           exception.getClass().getSimpleName(),
-          causeTypeOf(exception)
+          rootCauseTypeOf(exception)
       );
 
       return ResponseEntity
@@ -113,9 +114,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     log.error(
-        "Authentication failed due to an internal error. exceptionType={}, causeType={}",
+        "Authentication failed due to an internal error. exceptionType={}, rootCauseType={}",
         exception.getClass().getSimpleName(),
-        causeTypeOf(exception)
+        rootCauseTypeOf(exception)
     );
 
     return ResponseEntity
@@ -516,9 +517,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       AddressProviderUnavailableException ex) {
 
     log.error(
-        "Address lookup provider unavailable. exceptionType={}, causeType={}",
+        "Address lookup provider unavailable. exceptionType={}, rootCauseType={}",
         ex.getClass().getSimpleName(),
-        causeTypeOf(ex)
+        rootCauseTypeOf(ex)
     );
 
     return ApiErrorResponse.of(
@@ -543,9 +544,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   public ApiErrorResponse handleDatabaseUnavailable(Exception exception) {
 
     log.error(
-        "Database unavailable. exceptionType={}, causeType={}",
+        "Database unavailable. exceptionType={}, rootCauseType={}",
         exception.getClass().getSimpleName(),
-        causeTypeOf(exception)
+        rootCauseTypeOf(exception)
     );
 
     return ApiErrorResponse.of(
@@ -567,9 +568,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       PessimisticLockingFailureException exception) {
 
     log.warn(
-        "Could not acquire database lock. exceptionType={}, causeType={}",
+        "Could not acquire database lock. exceptionType={}, rootCauseType={}",
         exception.getClass().getSimpleName(),
-        causeTypeOf(exception)
+        rootCauseTypeOf(exception)
     );
 
     return ApiErrorResponse.of(
@@ -592,9 +593,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   public ApiErrorResponse handleUnexpectedException(Exception exception) {
 
     log.error(
-        "Unexpected error while processing request. exceptionType={}, causeType={}",
+        "Unexpected error while processing request. exceptionType={}, rootCauseType={}",
         exception.getClass().getSimpleName(),
-        causeTypeOf(exception)
+        rootCauseTypeOf(exception)
     );
 
     return ApiErrorResponse.of(
@@ -676,12 +677,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     return false;
   }
 
-  private static String causeTypeOf(Throwable throwable) {
-    Throwable cause = throwable.getCause();
+  private static String rootCauseTypeOf(Throwable throwable) {
+    Throwable rootCause = NestedExceptionUtils.getRootCause(throwable);
 
-    return cause == null
+    return rootCause == null
         ? "none"
-        : cause.getClass().getSimpleName();
+        : rootCause.getClass().getSimpleName();
   }
 
   private static String sqlStateOf(Throwable throwable) {
@@ -690,7 +691,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
          cause = cause.getCause()) {
 
       if (cause instanceof JDBCException jdbcException) {
-        java.sql.SQLException sqlException =
+        SQLException sqlException =
             jdbcException.getSQLException();
 
         if (sqlException != null

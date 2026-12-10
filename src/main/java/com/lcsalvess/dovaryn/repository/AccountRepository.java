@@ -2,6 +2,7 @@ package com.lcsalvess.dovaryn.repository;
 
 import com.lcsalvess.dovaryn.entity.account.Account;
 import com.lcsalvess.dovaryn.entity.account.AccountStatus;
+import com.lcsalvess.dovaryn.entity.account.AccountType;
 import com.lcsalvess.dovaryn.entity.account.SavingsAccount;
 import java.util.List;
 import java.util.Optional;
@@ -41,6 +42,21 @@ public interface AccountRepository extends
    * @return the matching account, if found
    */
   Optional<Account> findByAccountNumber(String accountNumber);
+
+  /**
+   * Checks whether a client already holds an account of the given type
+   * with the specified status.
+   *
+   * @param clientId the client identifier
+   * @param type     the account type
+   * @param status   the account status
+   * @return {@code true} if a matching account exists
+   */
+  boolean existsByClientIdAndTypeAndStatus(
+      Long clientId,
+      AccountType type,
+      AccountStatus status
+  );
 
   /**
    * Acquires a pessimistic write lock on an account row and returns its identifier.

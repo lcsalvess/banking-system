@@ -1,6 +1,5 @@
 package com.lcsalvess.dovaryn.integration.account;
 
-import static com.lcsalvess.dovaryn.testsupport.ClientTestFactory.clientBuilder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 

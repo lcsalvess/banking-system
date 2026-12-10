@@ -10,6 +10,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -41,6 +42,21 @@ public class ClientPersistenceService {
     this.updateTimer = Timer.builder("client.persistence.update")
         .description("Time spent updating a client within the transaction (excluding commit time)")
         .register(meterRegistry);
+  }
+
+  /**
+   * Retrieves and pessimistically locks a client for account creation.
+   *
+   * <p>Requires an existing transaction.
+   *
+   * @param id the identifier of the client
+   * @return the locked client entity
+   * @throws ClientNotFoundException if the client does not exist
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Client findEntityByIdForUpdate(Long id) {
+    return clientRepository.findWithLockById(id)
+        .orElseThrow(ClientNotFoundException::new);
   }
 
   /**

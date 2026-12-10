@@ -150,6 +150,17 @@ public class ClientService {
   }
 
   /**
+   * Retrieves and pessimistically locks a client for account creation.
+   *
+   * @param id the identifier of the client
+   * @return the locked client entity
+   * @throws ClientNotFoundException if the client does not exist
+   */
+  public Client findEntityByIdForUpdate(Long id) {
+    return clientPersistenceService.findEntityByIdForUpdate(id);
+  }
+
+  /**
    * Retrieves a client by its identifier and converts it into a response DTO.
    *
    * @param id the identifier of the client to retrieve

@@ -174,7 +174,9 @@ public class AccountService {
    */
   @Transactional
   public AccountResponseDto create(AccountRequestDto dto) {
-    Client client = clientService.findEntityById(dto.clientId());
+    Client client = clientService.findEntityByIdForUpdate(dto.clientId());
+
+    validateAccountDoesNotExist(client.getId(), dto.type());
 
     String actorId = getCurrentActorId();
 
@@ -256,6 +258,18 @@ public class AccountService {
       case CHECKING -> ApiErrorMessages.CHECKING_ACCOUNT_ALREADY_EXISTS;
       case SAVINGS -> ApiErrorMessages.SAVINGS_ACCOUNT_ALREADY_EXISTS;
     };
+  }
+
+  private void validateAccountDoesNotExist(Long clientId, AccountType type) {
+    boolean accountExists = accountRepository.existsByClientIdAndTypeAndStatus(
+        clientId,
+        type,
+        AccountStatus.ACTIVE
+    );
+
+    if (accountExists) {
+      throw new AccountAlreadyExistsException(getDuplicateAccountMessage(type));
+    }
   }
 
   private Account saveAccount(Account account) {

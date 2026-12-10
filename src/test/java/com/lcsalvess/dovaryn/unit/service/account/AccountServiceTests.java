@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -62,6 +63,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -407,7 +409,12 @@ public class AccountServiceTests {
       AccountRequestDto request = new AccountRequestDto(CLIENT_ID, type);
       Client client = client();
 
-      when(clientService.findEntityById(CLIENT_ID)).thenReturn(client);
+      when(clientService.findEntityByIdForUpdate(CLIENT_ID)).thenReturn(client);
+      when(accountRepository.existsByClientIdAndTypeAndStatus(
+          CLIENT_ID,
+          type,
+          AccountStatus.ACTIVE
+      )).thenReturn(false);
       when(accountNumberGenerator.generate()).thenReturn(new GeneratedAccountNumber(number, digit));
       when(currentUserService.getCurrentUser()).thenReturn(TEST_USER);
 
@@ -423,13 +430,27 @@ public class AccountServiceTests {
 
       ArgumentCaptor<Account> accountCaptor = ArgumentCaptor.forClass(Account.class);
 
-      verify(clientService).findEntityById(CLIENT_ID);
-      verify(accountNumberGenerator).generate();
-      verify(currentUserService).getCurrentUser();
-      verify(accountRepository).saveAndFlush(accountCaptor.capture());
-      verify(eventPublisher).publishEvent(
+      InOrder inOrder = inOrder(
+          clientService,
+          accountRepository,
+          currentUserService,
+          accountNumberGenerator,
+          eventPublisher
+      );
+
+      inOrder.verify(clientService).findEntityByIdForUpdate(CLIENT_ID);
+      inOrder.verify(accountRepository).existsByClientIdAndTypeAndStatus(
+          CLIENT_ID,
+          type,
+          AccountStatus.ACTIVE
+      );
+      inOrder.verify(currentUserService).getCurrentUser();
+      inOrder.verify(accountNumberGenerator).generate();
+      inOrder.verify(accountRepository).saveAndFlush(accountCaptor.capture());
+      inOrder.verify(eventPublisher).publishEvent(
           new AccountOperationEvent(AccountOperationType.CREATED, SAVED_ACCOUNT_ID, ACTOR_ID)
       );
+
       verifyNoMoreInteractionsOnMocks();
 
       assertInstanceOf(expectedClass, accountCaptor.getValue());
@@ -445,7 +466,7 @@ public class AccountServiceTests {
     void shouldThrowWhenClientDoesNotExist() {
       AccountRequestDto request = new AccountRequestDto(CLIENT_ID, AccountType.CHECKING);
 
-      when(clientService.findEntityById(CLIENT_ID))
+      when(clientService.findEntityByIdForUpdate(CLIENT_ID))
           .thenThrow(new ClientNotFoundException());
 
       assertThrowsWithMessage(
@@ -454,7 +475,44 @@ public class AccountServiceTests {
           () -> accountService.create(request)
       );
 
-      verify(clientService).findEntityById(CLIENT_ID);
+      verify(clientService).findEntityByIdForUpdate(CLIENT_ID);
+      verifyNoMoreInteractionsOnMocks();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource(PROVIDER + "activeDuplicateScenarios")
+    @DisplayName("Should throw before generating account number when active account exists")
+    void shouldThrowBeforeGeneratingAccountNumberWhenActiveAccountExists(
+        String scenario,
+        AccountType type,
+        String message
+    ) {
+      AccountRequestDto request = new AccountRequestDto(CLIENT_ID, type);
+      Client client = client();
+
+      when(clientService.findEntityByIdForUpdate(CLIENT_ID)).thenReturn(client);
+      when(accountRepository.existsByClientIdAndTypeAndStatus(
+          CLIENT_ID,
+          type,
+          AccountStatus.ACTIVE
+      )).thenReturn(true);
+
+      assertThrowsWithMessage(
+          AccountAlreadyExistsException.class,
+          message,
+          () -> accountService.create(request)
+      );
+
+      verify(clientService).findEntityByIdForUpdate(CLIENT_ID);
+      verify(accountRepository).existsByClientIdAndTypeAndStatus(
+          CLIENT_ID,
+          type,
+          AccountStatus.ACTIVE
+      );
+      verify(accountNumberGenerator, never()).generate();
+      verify(currentUserService, never()).getCurrentUser();
+      verify(accountRepository, never()).saveAndFlush(any(Account.class));
+      verifyNoInteractions(eventPublisher);
       verifyNoMoreInteractionsOnMocks();
     }
 
@@ -470,7 +528,12 @@ public class AccountServiceTests {
     ) {
       final AccountRequestDto request = new AccountRequestDto(CLIENT_ID, type);
 
-      when(clientService.findEntityById(CLIENT_ID)).thenReturn(client());
+      when(clientService.findEntityByIdForUpdate(CLIENT_ID)).thenReturn(client());
+      when(accountRepository.existsByClientIdAndTypeAndStatus(
+          CLIENT_ID,
+          type,
+          AccountStatus.ACTIVE
+      )).thenReturn(false);
       when(accountNumberGenerator.generate())
           .thenReturn(new GeneratedAccountNumber(number, digit));
       when(currentUserService.getCurrentUser()).thenReturn(TEST_USER);
@@ -493,7 +556,12 @@ public class AccountServiceTests {
           () -> accountService.create(request)
       );
 
-      verify(clientService).findEntityById(CLIENT_ID);
+      verify(clientService).findEntityByIdForUpdate(CLIENT_ID);
+      verify(accountRepository).existsByClientIdAndTypeAndStatus(
+          CLIENT_ID,
+          type,
+          AccountStatus.ACTIVE
+      );
       verify(accountNumberGenerator).generate();
       verify(currentUserService).getCurrentUser();
       verify(accountRepository).saveAndFlush(any(Account.class));
@@ -511,7 +579,12 @@ public class AccountServiceTests {
       AccountRequestDto request =
           new AccountRequestDto(CLIENT_ID, AccountType.CHECKING);
 
-      when(clientService.findEntityById(CLIENT_ID)).thenReturn(client());
+      when(clientService.findEntityByIdForUpdate(CLIENT_ID)).thenReturn(client());
+      when(accountRepository.existsByClientIdAndTypeAndStatus(
+          CLIENT_ID,
+          AccountType.CHECKING,
+          AccountStatus.ACTIVE
+      )).thenReturn(false);
       when(accountNumberGenerator.generate())
           .thenReturn(new GeneratedAccountNumber(CHECKING_NUMBER, CHECKING_DIGIT));
       when(currentUserService.getCurrentUser()).thenReturn(TEST_USER);
@@ -525,7 +598,12 @@ public class AccountServiceTests {
 
       assertSame(exception, thrown);
 
-      verify(clientService).findEntityById(CLIENT_ID);
+      verify(clientService).findEntityByIdForUpdate(CLIENT_ID);
+      verify(accountRepository).existsByClientIdAndTypeAndStatus(
+          CLIENT_ID,
+          AccountType.CHECKING,
+          AccountStatus.ACTIVE
+      );
       verify(accountNumberGenerator).generate();
       verify(currentUserService).getCurrentUser();
       verify(accountRepository).saveAndFlush(any(Account.class));
@@ -662,6 +740,22 @@ public class AccountServiceTests {
             CHECKING_NUMBER, CHECKING_DIGIT),
         Arguments.of("savings account", AccountType.SAVINGS, SavingsAccount.class,
             SAVINGS_NUMBER, SAVINGS_DIGIT)
+    );
+  }
+
+  @SuppressWarnings("unused") // used via @MethodSource (referenced by String)
+  static Stream<Arguments> activeDuplicateScenarios() {
+    return Stream.of(
+        Arguments.of(
+            "checking account already exists",
+            AccountType.CHECKING,
+            ApiErrorMessages.CHECKING_ACCOUNT_ALREADY_EXISTS
+        ),
+        Arguments.of(
+            "savings account already exists",
+            AccountType.SAVINGS,
+            ApiErrorMessages.SAVINGS_ACCOUNT_ALREADY_EXISTS
+        )
     );
   }
 

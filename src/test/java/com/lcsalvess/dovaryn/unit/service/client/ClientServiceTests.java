@@ -272,6 +272,45 @@ public class ClientServiceTests {
   }
 
   @Nested
+  @DisplayName("findEntityByIdForUpdate(Long)")
+  class FindEntityByIdForUpdate {
+
+    @Test
+    @DisplayName("Should delegate to the persistence service and return the locked client")
+    void shouldReturnLockedClientWhenIdExists() {
+      when(clientPersistenceService.findEntityByIdForUpdate(CLIENT_ID))
+          .thenReturn(baseClient);
+
+      Client result = clientService.findEntityByIdForUpdate(CLIENT_ID);
+
+      assertSame(baseClient, result);
+
+      verify(clientPersistenceService).findEntityByIdForUpdate(CLIENT_ID);
+      verifyNoMoreInteractionsOnMocks();
+    }
+
+    @Test
+    @DisplayName("Should propagate when client does not exist")
+    void shouldPropagateWhenClientDoesNotExist() {
+      ClientNotFoundException exception =
+          new ClientNotFoundException(ApiErrorMessages.CLIENT_NOT_FOUND);
+
+      when(clientPersistenceService.findEntityByIdForUpdate(CLIENT_ID))
+          .thenThrow(exception);
+
+      ClientNotFoundException thrown = assertThrows(
+          ClientNotFoundException.class,
+          () -> clientService.findEntityByIdForUpdate(CLIENT_ID)
+      );
+
+      assertSame(exception, thrown);
+
+      verify(clientPersistenceService).findEntityByIdForUpdate(CLIENT_ID);
+      verifyNoMoreInteractionsOnMocks();
+    }
+  }
+
+  @Nested
   @DisplayName("findById(Long)")
   class FindById {
 
@@ -714,18 +753,24 @@ public class ClientServiceTests {
     // If create/update (or the class) become @Transactional here again,
     // the connection would stay open during the postal code lookup.
     @Test
-    @DisplayName("create and update should not run inside a transaction")
-    void createAndUpdateShouldNotBeTransactional() throws NoSuchMethodException {
+    @DisplayName("create, update and findEntityByIdForUpdate should not run inside a transaction")
+    void clientServiceMethodsShouldNotBeTransactional() throws NoSuchMethodException {
       Method create = ClientService.class.getMethod("create", ClientRequestDto.class);
       Method update = ClientService.class.getMethod(
           "update",
           Long.class,
           ClientUpdateRequestDto.class
       );
+      final Method findEntityByIdForUpdate =
+          ClientService.class.getMethod("findEntityByIdForUpdate", Long.class);
 
       assertFalse(AnnotatedElementUtils.hasAnnotation(ClientService.class, Transactional.class));
       assertFalse(AnnotatedElementUtils.hasAnnotation(create, Transactional.class));
       assertFalse(AnnotatedElementUtils.hasAnnotation(update, Transactional.class));
+      assertFalse(AnnotatedElementUtils.hasAnnotation(
+          findEntityByIdForUpdate,
+          Transactional.class
+      ));
     }
   }
 

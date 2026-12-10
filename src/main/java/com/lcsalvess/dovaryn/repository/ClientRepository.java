@@ -1,9 +1,12 @@
 package com.lcsalvess.dovaryn.repository;
 
 import com.lcsalvess.dovaryn.entity.client.Client;
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 
 /**
  * Provides persistence operations and queries for clients.
@@ -22,7 +25,7 @@ public interface ClientRepository extends JpaRepository<Client, Long> {
    * Retrieves clients whose names contain the specified text,
    * ignoring case differences.
    *
-   * @param name the text to search for in client names
+   * @param name     the text to search for in client names
    * @param pageable the pagination and sorting configuration
    * @return a page containing the matching clients
    */
@@ -30,4 +33,15 @@ public interface ClientRepository extends JpaRepository<Client, Long> {
       String name,
       Pageable pageable
   );
+
+  /**
+   * Retrieves and pessimistically locks a client for account creation.
+   *
+   * <p>Must be called within an active transaction.
+   *
+   * @param id the identifier of the client
+   * @return the locked client, if found
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  Optional<Client> findWithLockById(Long id);
 }

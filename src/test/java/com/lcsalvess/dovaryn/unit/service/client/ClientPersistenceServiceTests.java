@@ -1,6 +1,7 @@
 package com.lcsalvess.dovaryn.unit.service.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -45,6 +46,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @ExtendWith(MockitoExtension.class)
@@ -91,6 +93,42 @@ class ClientPersistenceServiceTests {
         eventPublisher,
         meterRegistry
     );
+  }
+
+  @Nested
+  @DisplayName("findEntityByIdForUpdate(Long)")
+  class FindEntityByIdForUpdate {
+
+    @Test
+    @DisplayName("Should return the locked client when ID exists")
+    void shouldReturnLockedClientWhenIdExists() {
+      Client client = client();
+
+      when(clientRepository.findWithLockById(CLIENT_ID))
+          .thenReturn(Optional.of(client));
+
+      Client result = clientPersistenceService.findEntityByIdForUpdate(CLIENT_ID);
+
+      assertSame(client, result);
+
+      verify(clientRepository).findWithLockById(CLIENT_ID);
+      verifyNoMoreInteractionsOnMocks();
+    }
+
+    @Test
+    @DisplayName("Should throw when client does not exist")
+    void shouldThrowWhenClientDoesNotExist() {
+      when(clientRepository.findWithLockById(CLIENT_ID))
+          .thenReturn(Optional.empty());
+
+      assertClientNotFound(
+          () -> clientPersistenceService.findEntityByIdForUpdate(CLIENT_ID)
+      );
+
+      verify(clientRepository).findWithLockById(CLIENT_ID);
+      verifyNoInteractions(eventPublisher);
+      verifyNoMoreInteractions(clientRepository);
+    }
   }
 
   @Nested
@@ -448,6 +486,21 @@ class ClientPersistenceServiceTests {
 
       assertTrue(AnnotatedElementUtils.hasAnnotation(create, Transactional.class));
       assertTrue(AnnotatedElementUtils.hasAnnotation(update, Transactional.class));
+    }
+
+    @Test
+    @DisplayName("findEntityByIdForUpdate should require an existing transaction")
+    void findEntityByIdForUpdateShouldRequireExistingTransaction() throws NoSuchMethodException {
+      Method method = ClientPersistenceService.class.getMethod(
+          "findEntityByIdForUpdate",
+          Long.class
+      );
+
+      Transactional transactional =
+          AnnotatedElementUtils.findMergedAnnotation(method, Transactional.class);
+
+      assertNotNull(transactional);
+      assertEquals(Propagation.MANDATORY, transactional.propagation());
     }
   }
 

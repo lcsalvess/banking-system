@@ -15,6 +15,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.NonNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -38,6 +40,8 @@ import org.springframework.web.servlet.HandlerMapping;
  * HTTP response.
  */
 public class AuditTrailFilter extends OncePerRequestFilter {
+
+  private static final Logger log = LoggerFactory.getLogger(AuditTrailFilter.class);
 
   private static final String API_BASE_PATH = "/api/v1";
   private static final String LOGIN_PATH = "/api/v1/auth/login";
@@ -180,8 +184,10 @@ public class AuditTrailFilter extends OncePerRequestFilter {
           correlationIdOf(response)
       );
     } catch (RuntimeException exception) {
-      logger.warn("Could not record the HTTP outcome in the audit trail",
-          exception);
+      log.warn(
+          "Could not record the HTTP outcome in the audit trail: exceptionType={}",
+          exception.getClass().getSimpleName()
+      );
     }
   }
 

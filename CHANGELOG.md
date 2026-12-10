@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Interactive API documentation through Swagger UI in the `local` profile.
 - Versioned database schema management using Flyway migrations.
 - Automated unit and integration tests using PostgreSQL.
+- Micrometer metrics for balance reconciliation: run duration, run outcome, reported discrepancies by type, and gauges for the last successful run timestamp and affected accounts.
+- Architecture tests (ArchUnit) enforcing package cycle prevention, entity boundaries, and service dependency boundaries.
+- Semantic pull request title validation in CI.
 
 ### Security
 
@@ -35,5 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - HMAC-SHA-256 pseudonymization of attempted usernames in failed and blocked login audit events.
 - Database privilege separation between application runtime and Flyway migration roles.
 - Database-level protection of append-only audit records.
+- Sanitized operational logs: sensitive transaction, client, account, and user data is redacted from log output, and logs carry actor IDs instead of personal identifiers.
+- Exception logging restricted to sanitized metadata (exception type only) across the global exception handler, JWT authentication filter, access denied handler, rate limiting, audit trail, daily yield, and balance reconciliation, enforced by a Checkstyle rule and an architecture test.
 
 [Unreleased]: https://github.com/lcsalvess/banking-system/compare/v1.0.0...HEAD

@@ -274,6 +274,32 @@ class LeastPrivilegeSmokeTests {
   }
 
   @Test
+  @DisplayName("Runtime can execute only the explicitly granted employee ID function")
+  void shouldRestrictTriggerFunctionExecution() throws SQLException {
+    List<String> triggerFunctions = List.of(
+        "dovaryn_core.audit_events_reject_change()",
+        "dovaryn_core.transactions_reject_change()",
+        "dovaryn_core.validate_user_identity_before_insert()",
+        "dovaryn_core.prevent_user_identity_update()"
+    );
+
+    assertTrue(
+        appHasFunctionPrivilege(
+            "dovaryn_core.next_employee_id()",
+            "EXECUTE"
+        ),
+        "Runtime role must be able to execute next_employee_id()."
+    );
+
+    for (String function : triggerFunctions) {
+      assertFalse(
+          appHasFunctionPrivilege(function, "EXECUTE"),
+          () -> "Runtime role must not directly execute trigger function: " + function
+      );
+    }
+  }
+
+  @Test
   @DisplayName("Migration role can invoke the administrative helper repeatedly")
   void shouldAllowMigratorToInvokeAdministrativeHelper() throws SQLException {
     String sql =
@@ -578,6 +604,11 @@ class LeastPrivilegeSmokeTests {
           "GRANT DELETE ON TABLE dovaryn_core.transactions TO "
               + appUser
       );
+
+      statement.execute(
+          "GRANT EXECUTE ON FUNCTION dovaryn_core.audit_events_reject_change() TO "
+              + appUser
+      );
     }
 
     Flyway.configure()
@@ -595,6 +626,14 @@ class LeastPrivilegeSmokeTests {
     assertEquals(PERMISSION_DENIED, exception.getSQLState());
 
     assertFalse(
+        appHasFunctionPrivilege(
+            "dovaryn_core.audit_events_reject_change()",
+            "EXECUTE"
+        ),
+        "The callback must revoke unexpected EXECUTE privileges on trigger functions."
+    );
+
+    assertFalse(
         hasSchemaPrivilege(migratorUser, "public", "CREATE"),
         "The callback must keep public closed after subsequent migrations."
     );
@@ -608,10 +647,30 @@ class LeastPrivilegeSmokeTests {
     );
          Statement statement = connection.createStatement()) {
 
-      statement.execute("DROP TABLE IF EXISTS dovaryn_core.privilege_default_probe");
-      statement.execute("DROP SEQUENCE IF EXISTS dovaryn_core.privilege_default_probe_seq");
-      statement.execute("CREATE TABLE dovaryn_core.privilege_default_probe (id integer)");
-      statement.execute("CREATE SEQUENCE dovaryn_core.privilege_default_probe_seq");
+      statement.execute(
+          "DROP TABLE IF EXISTS dovaryn_core.privilege_default_probe"
+      );
+      statement.execute(
+          "DROP SEQUENCE IF EXISTS dovaryn_core.privilege_default_probe_seq"
+      );
+      statement.execute(
+          "DROP FUNCTION IF EXISTS dovaryn_core.privilege_default_probe()"
+      );
+
+      statement.execute(
+          "CREATE TABLE dovaryn_core.privilege_default_probe (id integer)"
+      );
+      statement.execute(
+          "CREATE SEQUENCE dovaryn_core.privilege_default_probe_seq"
+      );
+      statement.execute(
+          """
+          CREATE FUNCTION dovaryn_core.privilege_default_probe()
+          RETURNS integer
+          LANGUAGE sql
+          AS 'SELECT 1'
+          """
+      );
 
       try {
         for (String privilege : List.of("SELECT", "INSERT", "UPDATE", "DELETE")) {
@@ -633,9 +692,38 @@ class LeastPrivilegeSmokeTests {
               () -> "A new sequence must not default to " + privilege
           );
         }
+
+        assertFalse(
+            appHasFunctionPrivilege(
+                "dovaryn_core.privilege_default_probe()",
+                "EXECUTE"
+            ),
+            "A new function must not grant EXECUTE to the runtime role."
+        );
+
+        SQLException exception = assertThrows(
+            SQLException.class,
+            () -> executeAsApp(
+                "SELECT dovaryn_core.privilege_default_probe()"
+            ),
+            "Runtime role must not execute a newly created function."
+        );
+
+        assertEquals(
+            PERMISSION_DENIED,
+            exception.getSQLState(),
+            "Expected permission denied (42501) for the new function."
+        );
       } finally {
-        statement.execute("DROP TABLE IF EXISTS dovaryn_core.privilege_default_probe");
-        statement.execute("DROP SEQUENCE IF EXISTS dovaryn_core.privilege_default_probe_seq");
+        statement.execute(
+            "DROP TABLE IF EXISTS dovaryn_core.privilege_default_probe"
+        );
+        statement.execute(
+            "DROP SEQUENCE IF EXISTS dovaryn_core.privilege_default_probe_seq"
+        );
+        statement.execute(
+            "DROP FUNCTION IF EXISTS dovaryn_core.privilege_default_probe()"
+        );
       }
     }
   }
@@ -777,6 +865,30 @@ class LeastPrivilegeSmokeTests {
       statement.setString(3, privilege);
 
       try (var resultSet = statement.executeQuery()) {
+        assertTrue(resultSet.next());
+        return resultSet.getBoolean(1);
+      }
+    }
+  }
+
+  private static boolean appHasFunctionPrivilege(
+      String function,
+      String privilege
+  ) throws SQLException {
+    String sql =
+        """
+        SELECT has_function_privilege(current_user, ?, ?)
+        """;
+
+    try (Connection connection = DriverManager.getConnection(
+        url, appUser, appPassword
+    );
+         PreparedStatement statement = connection.prepareStatement(sql)) {
+
+      statement.setString(1, function);
+      statement.setString(2, privilege);
+
+      try (ResultSet resultSet = statement.executeQuery()) {
         assertTrue(resultSet.next());
         return resultSet.getBoolean(1);
       }

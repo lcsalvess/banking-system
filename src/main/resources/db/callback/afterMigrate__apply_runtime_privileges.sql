@@ -18,7 +18,7 @@ $$
         IF current_user <> 'dovaryn_migrator' THEN
             RAISE EXCEPTION
                 'Runtime privileges must be applied by dovaryn_migrator, but Flyway is running as %. Check spring.flyway.user and the corresponding DB_*_MIGRATOR_USERNAME setting.',
-                current_user;
+                        current_user;
         END IF;
 
         -- Start from a clean slate so the result is deterministic on existing databases.
@@ -206,6 +206,16 @@ $$
             dovaryn_core.users_id_seq
             TO dovaryn_api;
 
+        -- Trigger functions are invoked by their associated triggers.
+        -- The runtime role does not need direct EXECUTE privileges on them.
+        REVOKE ALL PRIVILEGES
+            ON FUNCTION
+            dovaryn_core.audit_events_reject_change(),
+            dovaryn_core.transactions_reject_change(),
+            dovaryn_core.validate_user_identity_before_insert(),
+            dovaryn_core.prevent_user_identity_update()
+            FROM PUBLIC, dovaryn_api;
+
         -- The application can generate employee IDs only through this function.
         -- Revoke PUBLIC and any previous runtime grant before granting EXECUTE.
         REVOKE ALL PRIVILEGES
@@ -217,33 +227,51 @@ $$
             TO dovaryn_api;
 
         -- Future objects created by dovaryn_migrator must not receive
-        -- default privileges for dovaryn_api.
+        -- default privileges that expose them to the runtime role.
         --
         -- Clear global defaults and schema-specific defaults.
-        -- The public entries remove legacy grants left by earlier
-        -- versions of this callback, while dovaryn_core protects
-        -- the dedicated application schema.
+        -- Function EXECUTE is revoked globally because PostgreSQL grants
+        -- it to PUBLIC by default. Schema-specific REVOKEs also clear
+        -- any previous schema-level grants.
 
-        -- Global defaults.
+        -- ============================================================
+        -- Global defaults
+        -- ============================================================
+
         ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator
             REVOKE ALL PRIVILEGES ON TABLES FROM dovaryn_api;
 
         ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator
             REVOKE ALL PRIVILEGES ON SEQUENCES FROM dovaryn_api;
 
-        -- Legacy schema defaults.
+        ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator
+            REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, dovaryn_api;
+
+        -- ============================================================
+        -- Legacy schema defaults
+        -- ============================================================
+
         ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator IN SCHEMA public
             REVOKE ALL PRIVILEGES ON TABLES FROM dovaryn_api;
 
         ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator IN SCHEMA public
             REVOKE ALL PRIVILEGES ON SEQUENCES FROM dovaryn_api;
 
-        -- Dedicated application schema defaults.
+        ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator IN SCHEMA public
+            REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, dovaryn_api;
+
+        -- ============================================================
+        -- Dedicated application schema defaults
+        -- ============================================================
+
         ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator IN SCHEMA dovaryn_core
             REVOKE ALL PRIVILEGES ON TABLES FROM dovaryn_api;
 
         ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator IN SCHEMA dovaryn_core
             REVOKE ALL PRIVILEGES ON SEQUENCES FROM dovaryn_api;
+
+        ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator IN SCHEMA dovaryn_core
+            REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, dovaryn_api;
 
         -- ============================================================
         -- Finalize legacy schema access after V35

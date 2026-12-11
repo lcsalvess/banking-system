@@ -65,7 +65,7 @@
 
 - A scheduled job compares account balances with the `balance_after` snapshot of the latest transaction and logs any mismatches, including the first transaction where the balance chain diverges when it can be identified.
 - Reconciliation is diagnostic only: it does not modify account balances or transaction history automatically.
-- The job runs daily at 03:00 by default in `America/Sao_Paulo`; its schedule can be configured with `core.transaction.reconciliation.cron`.
+- The job runs daily at 03:00 by default in `America/Sao_Paulo`; its schedule can be configured with `core.balance.reconciliation.cron`.
 - The diagnostic check also runs asynchronously after application startup, except in the `test` profile. Startup execution makes up to three total attempts if an execution error occurs; persistent errors are logged, and the next scheduled run may try again.
 
 ## Users

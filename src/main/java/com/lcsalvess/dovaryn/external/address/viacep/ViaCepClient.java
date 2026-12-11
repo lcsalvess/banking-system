@@ -30,7 +30,7 @@ public class ViaCepClient implements AddressProvider {
   public ViaCepClient(
       RestClient.Builder restClientBuilder,
       JdkClientHttpRequestFactory requestFactory,
-      @Value("${integration.address.viacep.base-url}") String baseUrl,
+      @Value("${external.address.viacep.base-url}") String baseUrl,
       AddressLookupResponseValidator responseValidator
   ) {
     this.restClient = restClientBuilder.clone()

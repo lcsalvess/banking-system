@@ -225,8 +225,8 @@ Expired audit query snapshots are deleted every 5 minutes by default, using the 
 
 The base URLs for the address lookup providers are defined in `application.properties`:
 
-- `integration.address.viacep.base-url`
-- `integration.address.brasilapi.base-url`
+- `external.address.viacep.base-url`
+- `external.address.brasilapi.base-url`
 
 ## Running
 

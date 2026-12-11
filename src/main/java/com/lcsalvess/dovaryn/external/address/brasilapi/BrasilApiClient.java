@@ -27,7 +27,7 @@ public class BrasilApiClient implements AddressProvider {
   public BrasilApiClient(
       RestClient.Builder restClientBuilder,
       JdkClientHttpRequestFactory requestFactory,
-      @Value("${integration.address.brasilapi.base-url}") String baseUrl,
+      @Value("${external.address.brasilapi.base-url}") String baseUrl,
       AddressLookupResponseValidator responseValidator
   ) {
     this.restClient = restClientBuilder.clone()

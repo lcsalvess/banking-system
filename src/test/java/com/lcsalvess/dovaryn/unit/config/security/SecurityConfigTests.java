@@ -126,8 +126,8 @@ import org.springframework.web.context.WebApplicationContext;
     "springdoc.api-docs.enabled=true",
     "springdoc.swagger-ui.enabled=true",
 
-    "jwt.secret=" + SecurityConfigTests.SECRET,
-    "jwt.expiration=3600"
+    "core.security.jwt.secret=" + SecurityConfigTests.SECRET,
+    "core.security.jwt.expiration=3600"
 })
 class SecurityConfigTests {
 
@@ -139,7 +139,7 @@ class SecurityConfigTests {
   private static final String OTHER_SECRET =
       "b3V0cmEtY2hhdmUtc2VjcmV0YS1jb21wbGV0YW1lbnRlLWRpZmVyZW50ZS02NA==";
 
-  @Value("${jwt.issuer}")
+  @Value("${core.security.jwt.issuer}")
   private String jwtIssuer;
 
   private static final String USERNAME = "security.user.test";

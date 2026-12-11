@@ -128,7 +128,7 @@ class RuntimePrivilegesEndToEndTests {
         () -> "classpath:db/migration,classpath:db/callback"
     );
 
-    registry.add("jwt.secret", () -> JWT_SECRET);
+    registry.add("core.security.jwt.secret", () -> JWT_SECRET);
     registry.add("app.admin.bootstrap.required", () -> "false");
     registry.add(
         "core.audit.pseudonymization.key",

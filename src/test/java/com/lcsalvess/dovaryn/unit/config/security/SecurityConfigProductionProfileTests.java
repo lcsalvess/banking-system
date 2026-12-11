@@ -62,8 +62,8 @@ import org.springframework.web.context.WebApplicationContext;
     "springdoc.api-docs.enabled=true",
     "springdoc.swagger-ui.enabled=true",
 
-    "jwt.secret=" + SecurityConfigTests.SECRET,
-    "jwt.expiration=3600",
+    "core.security.jwt.secret=" + SecurityConfigTests.SECRET,
+    "core.security.jwt.expiration=3600",
 })
 class SecurityConfigProductionProfileTests {
 

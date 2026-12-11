@@ -68,12 +68,12 @@ public interface AccountRepository extends
    */
   @Query(
       value =
-          """
-          SELECT id
-          FROM public.accounts
-          WHERE account_number = :accountNumber
-          FOR UPDATE
-          """,
+        """
+        SELECT id
+        FROM accounts
+        WHERE account_number = :accountNumber
+        FOR UPDATE
+        """,
       nativeQuery = true
   )
   Optional<Long> lockIdByAccountNumber(
@@ -96,7 +96,10 @@ public interface AccountRepository extends
    *
    * @return the next sequence value
    */
-  @Query(value = "SELECT nextval('account_number_seq')", nativeQuery = true)
+  @Query(
+      value = "SELECT nextval('account_number_seq')",
+      nativeQuery = true
+  )
   Long getNextAccountNumber();
 
   /**

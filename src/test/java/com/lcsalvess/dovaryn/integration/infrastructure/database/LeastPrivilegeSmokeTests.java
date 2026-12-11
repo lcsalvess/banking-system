@@ -31,8 +31,14 @@ import org.junit.jupiter.api.Test;
  * <p>Regular tests run as the schema owner, so missing grants (such as UPDATE
  * on checking_accounts) would otherwise go unnoticed.
  *
- * <p>Also verifies that the ledger append-only triggers (V27) exist and are
- * enabled because privileges alone do not protect the schema owner.
+ * <p>Also verifies that application objects and Flyway history reside in the
+ * dedicated {@code dovaryn_core} schema, that the runtime role cannot create
+ * objects in either schema, and that ledger append-only triggers remain enabled.
+ *
+ * <p>The {@code afterMigrate} callback automatically invokes a restricted
+ * administrative helper after V35 to revoke the migration role's temporary
+ * CREATE privilege on {@code public}. No post-migration administrator action
+ * is required.
  *
  * <p>Does not use the Spring application context. Tests are skipped when the
  * required environment variables are missing. The CI {@code least-privilege}
@@ -41,12 +47,14 @@ import org.junit.jupiter.api.Test;
  *
  * <p>Must run before {@code RuntimePrivilegesEndToEndTests} against the same
  * database. This test verifies migrations from an empty database, including
- * the Flyway session timezone. The CI job runs both classes in separate steps,
- * in this order.
+ * the Flyway session timezone and the transition to {@code dovaryn_core}. The
+ * CI job runs both classes in separate steps, in this order.
  */
 class LeastPrivilegeSmokeTests {
 
   private static final String PERMISSION_DENIED = "42501";
+
+  private static final String CORE_SCHEMA = "dovaryn_core";
 
   private static String url;
   private static String migratorUser;
@@ -55,7 +63,7 @@ class LeastPrivilegeSmokeTests {
   private static String appPassword;
 
   @BeforeAll
-  static void migrateAsMigrator() {
+  static void migrateAsMigrator() throws SQLException {
     url = System.getenv("PRIVILEGE_TEST_DB_URL");
     migratorUser = System.getenv("PRIVILEGE_TEST_MIGRATOR_USER");
     migratorPassword = System.getenv("PRIVILEGE_TEST_MIGRATOR_PASSWORD");
@@ -68,19 +76,223 @@ class LeastPrivilegeSmokeTests {
         "PRIVILEGE_TEST_* environment variables are not set"
     );
 
+    assertTrue(
+        hasSchemaPrivilege(migratorUser, "public", "CREATE"),
+        "Bootstrap must grant temporary CREATE on public before V35."
+    );
+
     Flyway.configure()
         .dataSource(url, migratorUser, migratorPassword)
+        .defaultSchema(CORE_SCHEMA)
         .locations("classpath:db/migration", "classpath:db/callback")
         .callbacks(timezoneVerificationCallback())
         .load()
         .migrate();
+
+    assertFalse(
+        hasSchemaPrivilege(migratorUser, "public", "CREATE"),
+        "The afterMigrate callback must revoke temporary CREATE on public."
+    );
+  }
+
+  @Test
+  @DisplayName("Application objects and Flyway history reside only in the dedicated schema")
+  void shouldKeepApplicationObjectsInDedicatedSchema() throws SQLException {
+    String sql =
+        """
+        SELECT
+            to_regclass('dovaryn_core.accounts') IS NOT NULL
+            AND to_regclass('dovaryn_core.addresses') IS NOT NULL
+            AND to_regclass('dovaryn_core.audit_events') IS NOT NULL
+            AND to_regclass('dovaryn_core.audit_event_query_snapshots') IS NOT NULL
+            AND to_regclass('dovaryn_core.audit_event_query_snapshot_items') IS NOT NULL
+            AND to_regclass('dovaryn_core.checking_accounts') IS NOT NULL
+            AND to_regclass('dovaryn_core.clients') IS NOT NULL
+            AND to_regclass('dovaryn_core.savings_accounts') IS NOT NULL
+            AND to_regclass('dovaryn_core.transaction_idempotency_requests') IS NOT NULL
+            AND to_regclass('dovaryn_core.transactions') IS NOT NULL
+            AND to_regclass('dovaryn_core.users') IS NOT NULL
+            AND to_regclass('dovaryn_core.flyway_schema_history') IS NOT NULL
+            AND to_regclass('dovaryn_core.account_number_seq') IS NOT NULL
+            AND to_regclass('dovaryn_core.employee_id_seq') IS NOT NULL
+            AND to_regprocedure('dovaryn_core.next_employee_id()') IS NOT NULL
+            AND to_regprocedure('dovaryn_core.audit_events_reject_change()') IS NOT NULL
+            AND to_regprocedure('dovaryn_core.transactions_reject_change()') IS NOT NULL
+            AND to_regprocedure('dovaryn_core.validate_user_identity_before_insert()') IS NOT NULL
+            AND to_regprocedure('dovaryn_core.prevent_user_identity_update()') IS NOT NULL
+            AND to_regclass('public.accounts') IS NULL
+            AND to_regclass('public.addresses') IS NULL
+            AND to_regclass('public.audit_events') IS NULL
+            AND to_regclass('public.audit_event_query_snapshots') IS NULL
+            AND to_regclass('public.audit_event_query_snapshot_items') IS NULL
+            AND to_regclass('public.checking_accounts') IS NULL
+            AND to_regclass('public.clients') IS NULL
+            AND to_regclass('public.savings_accounts') IS NULL
+            AND to_regclass('public.transaction_idempotency_requests') IS NULL
+            AND to_regclass('public.transactions') IS NULL
+            AND to_regclass('public.users') IS NULL
+            AND to_regclass('public.flyway_schema_history') IS NULL
+            AND to_regclass('public.account_number_seq') IS NULL
+            AND to_regclass('public.employee_id_seq') IS NULL
+            AND to_regprocedure('public.next_employee_id()') IS NULL
+            AND to_regprocedure('public.audit_events_reject_change()') IS NULL
+            AND to_regprocedure('public.transactions_reject_change()') IS NULL
+            AND to_regprocedure('public.validate_user_identity_before_insert()') IS NULL
+            AND to_regprocedure('public.prevent_user_identity_update()') IS NULL
+        """;
+
+    try (Connection connection = DriverManager.getConnection(
+        url, migratorUser, migratorPassword
+    );
+         Statement statement = connection.createStatement();
+         ResultSet resultSet = statement.executeQuery(sql)) {
+      assertTrue(resultSet.next());
+      assertTrue(
+          resultSet.getBoolean(1),
+          "Application objects and Flyway history must reside exclusively in dovaryn_core."
+      );
+    }
+  }
+
+  @Test
+  @DisplayName("Runtime role has only the required schema privileges")
+  void shouldRestrictRuntimeSchemaPrivileges() throws SQLException {
+    String sql =
+        """
+        SELECT
+            has_schema_privilege(current_user, 'dovaryn_core', 'USAGE'),
+            has_schema_privilege(current_user, 'dovaryn_core', 'CREATE'),
+            has_schema_privilege(current_user, 'public', 'CREATE')
+        """;
+
+    try (Connection connection = DriverManager.getConnection(
+        url, appUser, appPassword
+    );
+         Statement statement = connection.createStatement();
+         ResultSet resultSet = statement.executeQuery(sql)) {
+      assertTrue(resultSet.next());
+      assertTrue(resultSet.getBoolean(1), "Runtime role must have USAGE on dovaryn_core.");
+      assertFalse(resultSet.getBoolean(2), "Runtime role must not have CREATE on dovaryn_core.");
+      assertFalse(resultSet.getBoolean(3), "Runtime role must not have CREATE on public.");
+    }
+  }
+
+  @Test
+  @DisplayName("Migration role retains only the required schema privileges after V35")
+  void shouldFinalizeMigratorLegacySchemaPrivileges() throws SQLException {
+    String sql =
+        """
+        SELECT
+            EXISTS (
+                SELECT 1
+                FROM dovaryn_core.flyway_schema_history
+                WHERE version = '35'
+                  AND success
+            ),
+            has_schema_privilege(
+                'dovaryn_migrator', 'dovaryn_core', 'CREATE'
+            ),
+            has_schema_privilege(
+                'dovaryn_migrator', 'public', 'CREATE'
+            )
+        """;
+
+    try (Connection connection = DriverManager.getConnection(
+        url, migratorUser, migratorPassword
+    );
+         Statement statement = connection.createStatement();
+         ResultSet resultSet = statement.executeQuery(sql)) {
+
+      assertTrue(resultSet.next());
+
+      assertTrue(resultSet.getBoolean(1), "V35 must be successfully applied.");
+      assertTrue(
+          resultSet.getBoolean(2),
+          "Migrator must retain CREATE on dovaryn_core."
+      );
+      assertFalse(
+          resultSet.getBoolean(3),
+          "Migrator must not retain CREATE on public after V35."
+      );
+    }
+  }
+
+  @Test
+  @DisplayName("Administrative helper has restricted ownership and execution")
+  void shouldRestrictAdministrativeHelper() throws SQLException {
+    String sql =
+        """
+        SELECT
+            p.proowner = n.nspowner,
+            p.prosecdef,
+            COALESCE(
+                p.proconfig @> ARRAY['search_path=pg_catalog, pg_temp'],
+                FALSE
+            ),
+            has_schema_privilege(
+                'dovaryn_migrator', 'dovaryn_admin', 'USAGE'
+            ),
+            NOT has_schema_privilege(
+                'dovaryn_migrator', 'dovaryn_admin', 'CREATE'
+            ),
+            NOT has_schema_privilege(
+                'dovaryn_api', 'dovaryn_admin', 'USAGE'
+            ),
+            has_function_privilege(
+                'dovaryn_migrator', p.oid, 'EXECUTE'
+            ),
+            NOT has_function_privilege(
+                'dovaryn_api', p.oid, 'EXECUTE'
+            )
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE p.oid =
+            to_regprocedure(
+                'dovaryn_admin.revoke_migrator_create_on_public()'
+            )
+        """;
+
+    try (Connection connection = DriverManager.getConnection(
+        url, migratorUser, migratorPassword
+    );
+         Statement statement = connection.createStatement();
+         ResultSet resultSet = statement.executeQuery(sql)) {
+
+      assertTrue(resultSet.next(), "Administrative helper must exist.");
+
+      assertTrue(resultSet.getBoolean(1), "Function owner must own its schema.");
+      assertTrue(resultSet.getBoolean(2), "Function must use SECURITY DEFINER.");
+      assertTrue(resultSet.getBoolean(3), "Function search_path must be fixed.");
+      assertTrue(resultSet.getBoolean(4), "Migrator must have schema USAGE.");
+      assertTrue(resultSet.getBoolean(5), "Migrator must not have schema CREATE.");
+      assertTrue(resultSet.getBoolean(6), "Runtime must not access the admin schema.");
+      assertTrue(resultSet.getBoolean(7), "Migrator must execute the helper.");
+      assertTrue(resultSet.getBoolean(8), "Runtime must not execute the helper.");
+
+      assertFalse(resultSet.next(), "Only one administrative helper is expected.");
+    }
+  }
+
+  @Test
+  @DisplayName("Migration role can invoke the administrative helper repeatedly")
+  void shouldAllowMigratorToInvokeAdministrativeHelper() throws SQLException {
+    String sql =
+        "SELECT dovaryn_admin.revoke_migrator_create_on_public()";
+
+    assertDoesNotThrow(() -> executeAsMigrator(sql));
+    assertDoesNotThrow(() -> executeAsMigrator(sql));
+
+    assertFalse(
+        hasSchemaPrivilege(migratorUser, "public", "CREATE"),
+        "Repeated helper invocation must not reopen CREATE on public."
+    );
   }
 
   @Test
   @DisplayName("Runtime role can lock the base account table with FOR UPDATE")
   void shouldLockAccountBaseTable() {
     assertDoesNotThrow(() -> executeAsApp(
-        "SELECT id FROM public.accounts FOR UPDATE"
+        "SELECT id FROM dovaryn_core.accounts FOR UPDATE"
     ));
   }
 
@@ -89,28 +301,28 @@ class LeastPrivilegeSmokeTests {
   void shouldAllowRuntimeOperations() {
     List<String> allowed = List.of(
         // SELECT privileges
-        "SELECT 1 FROM public.accounts LIMIT 1",
-        "SELECT 1 FROM public.addresses LIMIT 1",
-        "SELECT 1 FROM public.audit_events LIMIT 1",
-        "SELECT 1 FROM public.audit_event_query_snapshots LIMIT 1",
-        "SELECT 1 FROM public.audit_event_query_snapshot_items LIMIT 1",
-        "SELECT 1 FROM public.checking_accounts LIMIT 1",
-        "SELECT 1 FROM public.clients LIMIT 1",
-        "SELECT 1 FROM public.savings_accounts LIMIT 1",
-        "SELECT 1 FROM public.transactions LIMIT 1",
-        "SELECT 1 FROM public.users LIMIT 1",
+        "SELECT 1 FROM dovaryn_core.accounts LIMIT 1",
+        "SELECT 1 FROM dovaryn_core.addresses LIMIT 1",
+        "SELECT 1 FROM dovaryn_core.audit_events LIMIT 1",
+        "SELECT 1 FROM dovaryn_core.audit_event_query_snapshots LIMIT 1",
+        "SELECT 1 FROM dovaryn_core.audit_event_query_snapshot_items LIMIT 1",
+        "SELECT 1 FROM dovaryn_core.checking_accounts LIMIT 1",
+        "SELECT 1 FROM dovaryn_core.clients LIMIT 1",
+        "SELECT 1 FROM dovaryn_core.savings_accounts LIMIT 1",
+        "SELECT 1 FROM dovaryn_core.transactions LIMIT 1",
+        "SELECT 1 FROM dovaryn_core.users LIMIT 1",
 
         // Accounts: permitted UPDATE columns
-        "UPDATE public.accounts "
+        "UPDATE dovaryn_core.accounts "
             + "SET balance = balance, status = status WHERE false",
 
         // Clients: permitted UPDATE columns
-        "UPDATE public.clients "
+        "UPDATE dovaryn_core.clients "
             + "SET name = name, email = email, phone_number = phone_number "
             + "WHERE false",
 
         // Addresses: permitted UPDATE columns
-        "UPDATE public.addresses SET "
+        "UPDATE dovaryn_core.addresses SET "
             + "city = city, "
             + "complement = complement, "
             + "neighborhood = neighborhood, "
@@ -121,14 +333,14 @@ class LeastPrivilegeSmokeTests {
             + "WHERE false",
 
         // Savings accounts: permitted UPDATE columns
-        "UPDATE public.savings_accounts "
+        "UPDATE dovaryn_core.savings_accounts "
             + "SET last_yield_date = last_yield_date, "
             + "last_yield_processed_date = last_yield_processed_date "
             + "WHERE false",
 
         // Users: permitted UPDATE columns.
         // full_name is intentionally excluded after the legacy backfill.
-        "UPDATE public.users "
+        "UPDATE dovaryn_core.users "
             + "SET password = password, "
             + "active = active, "
             + "token_version = token_version, "
@@ -137,19 +349,19 @@ class LeastPrivilegeSmokeTests {
             + "WHERE false",
 
         // Employee ID generation: function execution is permitted.
-        "SELECT public.next_employee_id()",
+        "SELECT dovaryn_core.next_employee_id()",
 
         // Audit query snapshots: permitted DELETE operations
-        "DELETE FROM public.audit_event_query_snapshots WHERE false",
-        "DELETE FROM public.audit_event_query_snapshot_items WHERE false",
+        "DELETE FROM dovaryn_core.audit_event_query_snapshots WHERE false",
+        "DELETE FROM dovaryn_core.audit_event_query_snapshot_items WHERE false",
 
         // Idempotency records
-        "UPDATE public.transaction_idempotency_requests "
+        "UPDATE dovaryn_core.transaction_idempotency_requests "
             + "SET created_at = created_at WHERE false",
-        "DELETE FROM public.transaction_idempotency_requests WHERE false",
+        "DELETE FROM dovaryn_core.transaction_idempotency_requests WHERE false",
 
         // Sequence access
-        "SELECT nextval('public.account_number_seq')"
+        "SELECT nextval('dovaryn_core.account_number_seq')"
     );
 
     for (String sql : allowed) {
@@ -164,16 +376,16 @@ class LeastPrivilegeSmokeTests {
   @DisplayName("Runtime role has INSERT privileges on required tables and user columns")
   void shouldHaveRequiredInsertPrivileges() throws SQLException {
     List<String> insertableTables = List.of(
-        "public.accounts",
-        "public.addresses",
-        "public.audit_events",
-        "public.audit_event_query_snapshots",
-        "public.audit_event_query_snapshot_items",
-        "public.checking_accounts",
-        "public.clients",
-        "public.savings_accounts",
-        "public.transactions",
-        "public.transaction_idempotency_requests"
+        "dovaryn_core.accounts",
+        "dovaryn_core.addresses",
+        "dovaryn_core.audit_events",
+        "dovaryn_core.audit_event_query_snapshots",
+        "dovaryn_core.audit_event_query_snapshot_items",
+        "dovaryn_core.checking_accounts",
+        "dovaryn_core.clients",
+        "dovaryn_core.savings_accounts",
+        "dovaryn_core.transactions",
+        "dovaryn_core.transaction_idempotency_requests"
     );
 
     for (String table : insertableTables) {
@@ -200,23 +412,22 @@ class LeastPrivilegeSmokeTests {
     for (String column : insertableUserColumns) {
       assertTrue(
           appHasColumnPrivilege(
-              "public.users",
+              "dovaryn_core.users",
               column,
               "INSERT"
           ),
-          () -> "Expected INSERT privilege on public.users."
-              + column
+          () -> "Expected INSERT privilege on dovaryn_core.users." + column
       );
     }
 
     assertFalse(
-        appHasTablePrivilege("public.users", "INSERT"),
+        appHasTablePrivilege("dovaryn_core.users", "INSERT"),
         "The runtime role must not have table-level INSERT on users."
     );
 
     assertFalse(
         appHasColumnPrivilege(
-            "public.users",
+            "dovaryn_core.users",
             "user_type",
             "INSERT"
         ),
@@ -226,7 +437,7 @@ class LeastPrivilegeSmokeTests {
     // full_name is insert-only after the legacy backfill.
     assertFalse(
         appHasColumnPrivilege(
-            "public.users",
+            "dovaryn_core.users",
             "full_name",
             "UPDATE"
         ),
@@ -237,7 +448,7 @@ class LeastPrivilegeSmokeTests {
     for (String privilege : List.of("USAGE", "SELECT", "UPDATE")) {
       assertFalse(
           appHasSequencePrivilege(
-              "public.employee_id_seq",
+              "dovaryn_core.employee_id_seq",
               privilege
           ),
           () -> "The runtime role must not have "
@@ -251,55 +462,55 @@ class LeastPrivilegeSmokeTests {
   void shouldDenyOperationsOutsidePolicy() {
     List<String> denied = List.of(
         // Financial and audit history are append-only
-        "DELETE FROM public.transactions WHERE false",
-        "UPDATE public.transactions SET amount = amount WHERE false",
-        "DELETE FROM public.audit_events WHERE false",
-        "UPDATE public.audit_events SET outcome = outcome WHERE false",
+        "DELETE FROM dovaryn_core.transactions WHERE false",
+        "UPDATE dovaryn_core.transactions SET amount = amount WHERE false",
+        "DELETE FROM dovaryn_core.audit_events WHERE false",
+        "UPDATE dovaryn_core.audit_events SET outcome = outcome WHERE false",
 
         // Audit query snapshots: UPDATE and TRUNCATE are not permitted.
-        "UPDATE public.audit_event_query_snapshots "
+        "UPDATE dovaryn_core.audit_event_query_snapshots "
             + "SET expires_at = expires_at WHERE false",
-        "UPDATE public.audit_event_query_snapshot_items "
+        "UPDATE dovaryn_core.audit_event_query_snapshot_items "
             + "SET position = position WHERE false",
-        "TRUNCATE TABLE public.audit_event_query_snapshots, "
-            + "public.audit_event_query_snapshot_items",
+        "TRUNCATE TABLE dovaryn_core.audit_event_query_snapshots, "
+            + "dovaryn_core.audit_event_query_snapshot_items",
 
         // Physical deletion is forbidden
-        "DELETE FROM public.accounts WHERE false",
-        "DELETE FROM public.users WHERE false",
-        "DELETE FROM public.clients WHERE false",
-        "DELETE FROM public.checking_accounts WHERE false",
+        "DELETE FROM dovaryn_core.accounts WHERE false",
+        "DELETE FROM dovaryn_core.users WHERE false",
+        "DELETE FROM dovaryn_core.clients WHERE false",
+        "DELETE FROM dovaryn_core.checking_accounts WHERE false",
 
         // TRUNCATE is a separate privilege from DELETE
-        "TRUNCATE TABLE public.transactions",
-        "TRUNCATE TABLE public.audit_events",
-        "TRUNCATE TABLE public.accounts CASCADE",
+        "TRUNCATE TABLE dovaryn_core.transactions",
+        "TRUNCATE TABLE dovaryn_core.audit_events",
+        "TRUNCATE TABLE dovaryn_core.accounts CASCADE",
 
         // Physical deletion of the remaining business tables
-        "DELETE FROM public.addresses WHERE false",
-        "DELETE FROM public.savings_accounts WHERE false",
+        "DELETE FROM dovaryn_core.addresses WHERE false",
+        "DELETE FROM dovaryn_core.savings_accounts WHERE false",
 
         // Forbidden UPDATE columns
-        "UPDATE public.accounts SET id = id WHERE false",
-        "UPDATE public.accounts SET client_id = client_id WHERE false",
-        "UPDATE public.accounts SET account_number = account_number WHERE false",
-        "UPDATE public.accounts SET account_digit = account_digit WHERE false",
-        "UPDATE public.accounts SET account_type = account_type WHERE false",
-        "UPDATE public.clients SET cpf = cpf WHERE false",
-        "UPDATE public.clients SET address_id = address_id WHERE false",
-        "UPDATE public.addresses SET id = id WHERE false",
-        "UPDATE public.savings_accounts SET id = id WHERE false",
-        "UPDATE public.users SET username = username WHERE false",
-        "UPDATE public.users SET email = email WHERE false",
-        "UPDATE public.users SET full_name = full_name WHERE false",
-        "UPDATE public.users SET created_at = created_at WHERE false",
-        "UPDATE public.users SET employee_id = employee_id WHERE false",
-        "UPDATE public.users SET user_type = user_type WHERE false",
-        "UPDATE public.checking_accounts SET id = id WHERE false",
+        "UPDATE dovaryn_core.accounts SET id = id WHERE false",
+        "UPDATE dovaryn_core.accounts SET client_id = client_id WHERE false",
+        "UPDATE dovaryn_core.accounts SET account_number = account_number WHERE false",
+        "UPDATE dovaryn_core.accounts SET account_digit = account_digit WHERE false",
+        "UPDATE dovaryn_core.accounts SET account_type = account_type WHERE false",
+        "UPDATE dovaryn_core.clients SET cpf = cpf WHERE false",
+        "UPDATE dovaryn_core.clients SET address_id = address_id WHERE false",
+        "UPDATE dovaryn_core.addresses SET id = id WHERE false",
+        "UPDATE dovaryn_core.savings_accounts SET id = id WHERE false",
+        "UPDATE dovaryn_core.users SET username = username WHERE false",
+        "UPDATE dovaryn_core.users SET email = email WHERE false",
+        "UPDATE dovaryn_core.users SET full_name = full_name WHERE false",
+        "UPDATE dovaryn_core.users SET created_at = created_at WHERE false",
+        "UPDATE dovaryn_core.users SET employee_id = employee_id WHERE false",
+        "UPDATE dovaryn_core.users SET user_type = user_type WHERE false",
+        "UPDATE dovaryn_core.checking_accounts SET id = id WHERE false",
 
         // Explicit user_type insertion is forbidden.
         """
-            INSERT INTO public.users (
+            INSERT INTO dovaryn_core.users (
                 employee_id,
                 full_name,
                 username,
@@ -328,11 +539,17 @@ class LeastPrivilegeSmokeTests {
         """,
 
         // Direct employee sequence access is forbidden.
-        "SELECT nextval('public.employee_id_seq')",
+        "SELECT nextval('dovaryn_core.employee_id_seq')",
 
-        // Migration metadata and schema modification
-        "SELECT 1 FROM public.flyway_schema_history LIMIT 1",
-        "CREATE TABLE public.privilege_smoke_probe (id integer)"
+        // Flyway metadata is reserved for the migration role.
+        "SELECT 1 FROM dovaryn_core.flyway_schema_history LIMIT 1",
+
+        // Runtime role cannot create objects in either schema.
+        "CREATE TABLE dovaryn_core.privilege_smoke_probe (id integer)",
+        "CREATE TABLE public.privilege_smoke_probe (id integer)",
+
+        // Runtime role cannot invoke administrative functions.
+        "SELECT dovaryn_admin.revoke_migrator_create_on_public()"
     );
 
     for (String sql : denied) {
@@ -358,23 +575,29 @@ class LeastPrivilegeSmokeTests {
     );
          Statement statement = connection.createStatement()) {
       statement.execute(
-          "GRANT DELETE ON TABLE public.transactions TO "
+          "GRANT DELETE ON TABLE dovaryn_core.transactions TO "
               + appUser
       );
     }
 
     Flyway.configure()
         .dataSource(url, migratorUser, migratorPassword)
+        .defaultSchema(CORE_SCHEMA)
         .locations("classpath:db/migration", "classpath:db/callback")
         .load()
         .migrate();
 
     SQLException exception = assertThrows(
         SQLException.class,
-        () -> executeAsApp("DELETE FROM public.transactions WHERE false")
+        () -> executeAsApp("DELETE FROM dovaryn_core.transactions WHERE false")
     );
 
     assertEquals(PERMISSION_DENIED, exception.getSQLState());
+
+    assertFalse(
+        hasSchemaPrivilege(migratorUser, "public", "CREATE"),
+        "The callback must keep public closed after subsequent migrations."
+    );
   }
 
   @Test
@@ -385,16 +608,16 @@ class LeastPrivilegeSmokeTests {
     );
          Statement statement = connection.createStatement()) {
 
-      statement.execute("DROP TABLE IF EXISTS public.privilege_default_probe");
-      statement.execute("DROP SEQUENCE IF EXISTS public.privilege_default_probe_seq");
-      statement.execute("CREATE TABLE public.privilege_default_probe (id integer)");
-      statement.execute("CREATE SEQUENCE public.privilege_default_probe_seq");
+      statement.execute("DROP TABLE IF EXISTS dovaryn_core.privilege_default_probe");
+      statement.execute("DROP SEQUENCE IF EXISTS dovaryn_core.privilege_default_probe_seq");
+      statement.execute("CREATE TABLE dovaryn_core.privilege_default_probe (id integer)");
+      statement.execute("CREATE SEQUENCE dovaryn_core.privilege_default_probe_seq");
 
       try {
         for (String privilege : List.of("SELECT", "INSERT", "UPDATE", "DELETE")) {
           assertFalse(
               appHasTablePrivilege(
-                  "public.privilege_default_probe",
+                  "dovaryn_core.privilege_default_probe",
                   privilege
               ),
               () -> "A new table must not default to " + privilege
@@ -404,15 +627,15 @@ class LeastPrivilegeSmokeTests {
         for (String privilege : List.of("USAGE", "SELECT", "UPDATE")) {
           assertFalse(
               appHasSequencePrivilege(
-                  "public.privilege_default_probe_seq",
+                  "dovaryn_core.privilege_default_probe_seq",
                   privilege
               ),
               () -> "A new sequence must not default to " + privilege
           );
         }
       } finally {
-        statement.execute("DROP TABLE IF EXISTS public.privilege_default_probe");
-        statement.execute("DROP SEQUENCE IF EXISTS public.privilege_default_probe_seq");
+        statement.execute("DROP TABLE IF EXISTS dovaryn_core.privilege_default_probe");
+        statement.execute("DROP SEQUENCE IF EXISTS dovaryn_core.privilege_default_probe_seq");
       }
     }
   }
@@ -424,7 +647,7 @@ class LeastPrivilegeSmokeTests {
         """
         SELECT tgname
         FROM pg_trigger
-        WHERE tgrelid = 'public.transactions'::regclass
+        WHERE tgrelid = 'dovaryn_core.transactions'::regclass
           AND NOT tgisinternal
           AND tgenabled = 'O'
         """;
@@ -449,6 +672,41 @@ class LeastPrivilegeSmokeTests {
         )),
         () -> "Missing or disabled ledger triggers. Enabled: " + enabled
     );
+  }
+
+  private static boolean hasSchemaPrivilege(
+      String role,
+      String schema,
+      String privilege
+  ) throws SQLException {
+    String sql =
+        """
+        SELECT has_schema_privilege(?, ?, ?)
+        """;
+
+    try (Connection connection = DriverManager.getConnection(
+        url, migratorUser, migratorPassword
+    );
+         PreparedStatement statement = connection.prepareStatement(sql)) {
+
+      statement.setString(1, role);
+      statement.setString(2, schema);
+      statement.setString(3, privilege);
+
+      try (ResultSet resultSet = statement.executeQuery()) {
+        assertTrue(resultSet.next());
+        return resultSet.getBoolean(1);
+      }
+    }
+  }
+
+  private static void executeAsMigrator(String sql) throws SQLException {
+    try (Connection connection = DriverManager.getConnection(
+        url, migratorUser, migratorPassword
+    );
+         Statement statement = connection.createStatement()) {
+      statement.execute(sql);
+    }
   }
 
   private static boolean appHasSequencePrivilege(

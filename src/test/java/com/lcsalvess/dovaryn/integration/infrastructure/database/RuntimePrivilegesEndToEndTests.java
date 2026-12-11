@@ -40,6 +40,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -70,6 +71,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  * It only overrides a possibly inherited {@code SPRING_PROFILES_ACTIVE=test}
  * environment setting and keeps {@code @Profile("!test")} components active.
  *
+ * <p>The Flyway {@code afterMigrate} callback also finalizes the migration
+ * role's legacy schema privileges through a restricted administrative helper.
+ * After V35, {@code dovaryn_migrator} must retain CREATE on
+ * {@code dovaryn_core} but must not have CREATE on {@code public}.
+ *
  * <p>The runtime role does not have DELETE privileges, so data created here
  * remains in the database. Identifiers are unique per execution. Use a
  * disposable database. This test is skipped when {@code PRIVILEGE_TEST_DB_URL}
@@ -87,23 +93,40 @@ class RuntimePrivilegesEndToEndTests {
   private static final String JWT_SECRET =
       "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
 
+  private static final BigDecimal INITIAL_SAVINGS_BALANCE =
+      new BigDecimal("1000.00");
+
   @DynamicPropertySource
   static void runtimeRoleProperties(DynamicPropertyRegistry registry) {
-    registry.add("spring.datasource.url",
-        () -> System.getenv("PRIVILEGE_TEST_DB_URL"));
-    registry.add("spring.datasource.username",
-        () -> System.getenv("PRIVILEGE_TEST_APP_USER"));
-    registry.add("spring.datasource.password",
-        () -> System.getenv("PRIVILEGE_TEST_APP_PASSWORD"));
+    registry.add(
+        "spring.datasource.url",
+        () -> System.getenv("PRIVILEGE_TEST_DB_URL")
+    );
+    registry.add(
+        "spring.datasource.username",
+        () -> System.getenv("PRIVILEGE_TEST_APP_USER")
+    );
+    registry.add(
+        "spring.datasource.password",
+        () -> System.getenv("PRIVILEGE_TEST_APP_PASSWORD")
+    );
 
-    registry.add("spring.flyway.url",
-        () -> System.getenv("PRIVILEGE_TEST_DB_URL"));
-    registry.add("spring.flyway.user",
-        () -> System.getenv("PRIVILEGE_TEST_MIGRATOR_USER"));
-    registry.add("spring.flyway.password",
-        () -> System.getenv("PRIVILEGE_TEST_MIGRATOR_PASSWORD"));
-    registry.add("spring.flyway.locations",
-        () -> "classpath:db/migration,classpath:db/callback");
+    registry.add(
+        "spring.flyway.url",
+        () -> System.getenv("PRIVILEGE_TEST_DB_URL")
+    );
+    registry.add(
+        "spring.flyway.user",
+        () -> System.getenv("PRIVILEGE_TEST_MIGRATOR_USER")
+    );
+    registry.add(
+        "spring.flyway.password",
+        () -> System.getenv("PRIVILEGE_TEST_MIGRATOR_PASSWORD")
+    );
+    registry.add(
+        "spring.flyway.locations",
+        () -> "classpath:db/migration,classpath:db/callback"
+    );
 
     registry.add("jwt.secret", () -> JWT_SECRET);
     registry.add("app.admin.bootstrap.required", () -> "false");
@@ -168,6 +191,47 @@ class RuntimePrivilegesEndToEndTests {
   private CurrentUserService currentUserService;
 
   // ---------------------------------------------------------------------
+  // Database privilege verification
+  // ---------------------------------------------------------------------
+
+  @Test
+  @DisplayName("Flyway callback keeps migration privileges finalized after application startup")
+  void shouldKeepMigratorLegacyPrivilegesFinalizedAfterStartup() {
+    boolean migratorCanCreateCore = hasSchemaPrivilege(
+        "dovaryn_migrator",
+        "dovaryn_core",
+        "CREATE"
+    );
+
+    boolean migratorCanCreatePublic = hasSchemaPrivilege(
+        "dovaryn_migrator",
+        "public",
+        "CREATE"
+    );
+
+    boolean runtimeCanAccessAdminSchema = hasSchemaPrivilege(
+        "dovaryn_api",
+        "dovaryn_admin",
+        "USAGE"
+    );
+
+    assertTrue(
+        migratorCanCreateCore,
+        "Migrator must retain CREATE on dovaryn_core."
+    );
+
+    assertFalse(
+        migratorCanCreatePublic,
+        "Migrator must not retain CREATE on public."
+    );
+
+    assertFalse(
+        runtimeCanAccessAdminSchema,
+        "Runtime role must not access dovaryn_admin."
+    );
+  }
+
+  // ---------------------------------------------------------------------
   // Financial operations
   // ---------------------------------------------------------------------
 
@@ -176,8 +240,8 @@ class RuntimePrivilegesEndToEndTests {
   void shouldRunFinancialOperations() {
     actAs(createUser(Role.EMPLOYEE));
 
-    CheckingAccount source = createCheckingAccount("0.00");
-    CheckingAccount destination = createCheckingAccount("0.00");
+    CheckingAccount source = createCheckingAccount();
+    CheckingAccount destination = createCheckingAccount();
 
     transactionService.deposit(operation(source, "100.00"));
     transactionService.withdraw(operation(source, "30.00"));
@@ -200,7 +264,7 @@ class RuntimePrivilegesEndToEndTests {
   void shouldCancelEmptyAccount() {
     actAs(createUser(Role.EMPLOYEE));
 
-    CheckingAccount account = createCheckingAccount("0.00");
+    CheckingAccount account = createCheckingAccount();
 
     accountService.cancel(account.getAccountNumber(), account.getDigit());
 
@@ -221,16 +285,13 @@ class RuntimePrivilegesEndToEndTests {
     LocalDate today = LocalDate.now(clock);
     LocalDate referenceDate = today.minusDays(1);
 
-    SavingsAccount savings = createSavingsAccount(
-        "1000.00",
-        today.minusDays(2)
-    );
+    SavingsAccount savings = createSavingsAccount(today.minusDays(2));
 
     // Ledger entry from before the reference day, so the yield has a balance to apply to.
     transactionRepository.saveAndFlush(
         Transaction.create(
             TransactionType.DEPOSIT,
-            new BigDecimal("1000.00"),
+            INITIAL_SAVINGS_BALANCE,
             clock.instant().minus(3, ChronoUnit.DAYS),
             savings,
             employee,
@@ -247,13 +308,13 @@ class RuntimePrivilegesEndToEndTests {
     );
 
     Integer yields = jdbcTemplate.queryForObject(
-            """
-            SELECT count(*)
-            FROM transactions
-            WHERE account_id = ?
-              AND transaction_type = 'YIELD'
-              AND yield_date = ?
-            """,
+        """
+        SELECT count(*)
+        FROM transactions
+        WHERE account_id = ?
+          AND transaction_type = 'YIELD'
+          AND yield_date = ?
+        """,
         Integer.class,
         savings.getId(),
         referenceDate
@@ -265,7 +326,7 @@ class RuntimePrivilegesEndToEndTests {
         .orElseThrow();
 
     assertTrue(
-        reloaded.getBalance().compareTo(new BigDecimal("1000.00")) > 0,
+        reloaded.getBalance().compareTo(INITIAL_SAVINGS_BALANCE) > 0,
         "The yield should have increased the balance"
     );
   }
@@ -360,6 +421,36 @@ class RuntimePrivilegesEndToEndTests {
   // Fixtures
   // ---------------------------------------------------------------------
 
+  private boolean hasSchemaPrivilege(
+      String role,
+      String schema,
+      String privilege
+  ) {
+    Boolean result = jdbcTemplate.queryForObject(
+        """
+        SELECT has_schema_privilege(
+            CAST(? AS name),
+            CAST(? AS name),
+            CAST(? AS text)
+        )
+        """,
+        Boolean.class,
+        role,
+        schema,
+        privilege
+    );
+
+    return Objects.requireNonNull(
+        result,
+        "has_schema_privilege returned NULL for role "
+            + role
+            + ", schema "
+            + schema
+            + " and privilege "
+            + privilege
+    );
+  }
+
   private void actAs(User user) {
     when(currentUserService.getCurrentUser()).thenReturn(user);
     when(currentUserService.findCurrentUser())
@@ -404,7 +495,7 @@ class RuntimePrivilegesEndToEndTests {
     return clientRepository.saveAndFlush(client);
   }
 
-  private CheckingAccount createCheckingAccount(String initialBalance) {
+  private CheckingAccount createCheckingAccount() {
     GeneratedAccountNumber generated = accountNumberGenerator.generate();
 
     CheckingAccount account = new CheckingAccount(
@@ -413,19 +504,10 @@ class RuntimePrivilegesEndToEndTests {
         generated.digit()
     );
 
-    BigDecimal balance = new BigDecimal(initialBalance);
-
-    if (balance.signum() > 0) {
-      account.credit(balance);
-    }
-
     return accountRepository.saveAndFlush(account);
   }
 
-  private SavingsAccount createSavingsAccount(
-      String initialBalance,
-      LocalDate initialYieldDate
-  ) {
+  private SavingsAccount createSavingsAccount(LocalDate initialYieldDate) {
     GeneratedAccountNumber generated = accountNumberGenerator.generate();
 
     SavingsAccount account = SavingsAccount.create(
@@ -435,11 +517,7 @@ class RuntimePrivilegesEndToEndTests {
         initialYieldDate
     );
 
-    BigDecimal balance = new BigDecimal(initialBalance);
-
-    if (balance.signum() > 0) {
-      account.credit(balance);
-    }
+    account.credit(INITIAL_SAVINGS_BALANCE);
 
     return accountRepository.saveAndFlush(account);
   }

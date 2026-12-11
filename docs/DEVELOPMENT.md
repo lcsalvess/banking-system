@@ -195,7 +195,7 @@ Generate a suitable JWT secret with:
 openssl rand -base64 32
 ```
 
-The JWT lifetime (`jwt.expiration`, in seconds) and issuer (`jwt.issuer`) are defined in `application.properties`, with profile-specific overrides configured in the corresponding profile properties files.
+The JWT lifetime (`core.security.jwt.expiration`, in seconds) and issuer (`core.security.jwt.issuer`) are defined in `application.properties`. The signing secret is provided through the `JWT_SECRET` environment variable.
 
 Generate a separate audit pseudonymization key. Do not reuse the JWT secret.
 

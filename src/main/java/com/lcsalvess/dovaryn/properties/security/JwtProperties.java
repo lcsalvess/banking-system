@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param expiration the token validity period in seconds
  * @param issuer the expected JWT issuer
  */
-@ConfigurationProperties(prefix = "jwt")
+@ConfigurationProperties(prefix = "core.security.jwt")
 public record JwtProperties(
     String secret,
     long expiration,

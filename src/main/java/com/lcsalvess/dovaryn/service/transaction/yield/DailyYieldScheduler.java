@@ -61,7 +61,7 @@ public class DailyYieldScheduler {
    * including metrics logging and audit recording.
    */
   @Scheduled(
-      cron = "${core.transaction.yield.cron}",
+      cron = "${core.yield.daily.cron}",
       zone = AppTimeZone.ID
   )
   public void processDailyYields() {

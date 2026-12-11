@@ -49,7 +49,7 @@
 ## Savings Yield
 
 - Yield is credited automatically by a scheduled job (`DailyYieldScheduler`). It cannot be applied manually through the API.
-- The job runs every day at 00:05 (`America/Sao_Paulo`). The schedule can be changed through `core.transaction.yield.cron` (see [Configuration](DEVELOPMENT.md#configuration)).
+- The job runs every day at 00:05 (`America/Sao_Paulo`). The schedule can be changed through `core.yield.daily.cron` (see [Configuration](DEVELOPMENT.md#configuration)).
 - The daily rate is equivalent to 0.5% per month compounded over 30 days, `(1 + 0.005)^(1/30) - 1`, about 0.0166% per day. It is stored as the decimal constant `0.000166265204228477063643`, so the credited value does not depend on floating-point arithmetic. The yield is the rate applied to the balance at the start of the reference date, rounded to 2 decimal places (`HALF_UP`).
 - The balance is rebuilt from the transaction history as it stood at 00:00 of the reference date, not read from the current balance. A deposit made on the same day does not earn yield that day, and each day of a catch-up is calculated on its own historical balance, so previous yields compound.
 - Every yield transaction carries a `yield_date`, the date it refers to. An account becomes eligible on the day after its creation or after its last yield date.

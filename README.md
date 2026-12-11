@@ -99,7 +99,8 @@ For the package structure, request flow, and architectural details, see the [Arc
 ### Data Integrity and Validation
 
 - **Versioned database schema** managed by Flyway migrations and validated by Hibernate at startup.
-- **Database privilege separation**: separate PostgreSQL roles for application runtime (`dovaryn_api`) and Flyway migrations (`dovaryn_migrator`), with least-privilege table and sequence grants and restricted access to migration metadata.
+- **PostgreSQL schema separation**: application objects and Flyway migration history reside in the dedicated `dovaryn_core` schema. The `public` schema is retained for compatibility with historical migrations, while `dovaryn_admin` contains restricted administrative helper functions.
+- **Database privilege separation**: separate PostgreSQL roles for application runtime (`dovaryn_api`), Flyway migrations (`dovaryn_migrator`), and isolated tests (`dovaryn_tester`). Runtime access is limited to explicitly granted tables, columns, sequences, and functions; the runtime role does not own application objects or create schemas.
 - **Input validation** using Bean Validation, with custom constraints for CPF, account number, check digit, password complexity, password byte length, and reserved usernames.
 - **Strict JSON input types**: text fields reject numbers and booleans, and monetary amounts reject strings.
 - **Pagination, sorting, and filtering** on list endpoints, with a whitelist of sortable fields per endpoint, a maximum page size of 100, and the `id` as tie-breaker for a stable order.
@@ -142,7 +143,7 @@ Full request and response schemas are available through Swagger UI when running 
 
 ## Operations
 
-Error handling, application logging, correlation IDs, Actuator endpoints, and custom metrics are covered in the [Operations Guide](docs/OPERATIONS.md).
+Error handling, application logging, correlation IDs, database backup and recovery, migration procedures, Actuator endpoints, and custom metrics are covered in the [Operations Guide](docs/OPERATIONS.md).
 
 ---
 
@@ -150,11 +151,15 @@ Error handling, application logging, correlation IDs, Actuator endpoints, and cu
 
 Dovaryn uses PostgreSQL for persistence and Flyway for versioned schema migrations.
 
-In the `local` and `prod` profiles, the application runtime and Flyway use separate database roles: `dovaryn_api` for application operations and `dovaryn_migrator` for schema migrations.
+Application tables, sequences, and functions reside in the dedicated `dovaryn_core` schema. Flyway migration history is also maintained there. Migration V35 moves application objects from the legacy `public` schema into `dovaryn_core`, while `public` remains available for compatibility with historical migrations.
 
-Least-privilege grants restrict access to tables and sequences, while migration metadata remains reserved for the migration role.
+The restricted `dovaryn_admin` schema contains administrative helper functions used during database provisioning and migration.
 
-For database design, migrations, indexes, integrity constraints, and database role privileges, see the [Database Documentation](docs/DATABASE.md) and [Development Guide](docs/DEVELOPMENT.md).
+In the `local` and `prod` profiles, the application runtime and Flyway use separate database roles: `dovaryn_api` for application operations and `dovaryn_migrator` for schema migrations. The `test` profile uses the isolated `dovaryn_tester` role.
+
+The migration process applies explicit least-privilege grants for runtime operations and restricts access to migration metadata and administrative helpers.
+
+For database design, migrations, indexes, integrity constraints, role privileges, and schema details, see the [Database Documentation](docs/DATABASE.md). For database provisioning and environment configuration, see the [Development Guide](docs/DEVELOPMENT.md).
 
 ---
 
@@ -162,7 +167,7 @@ For database design, migrations, indexes, integrity constraints, and database ro
 
 To run Dovaryn locally, you need Java 21 and PostgreSQL 18.
 
-The [Development Guide](docs/DEVELOPMENT.md) explains how to configure environment variables, create the databases, select the Spring profile, start the application, and run the tests.
+The [Development Guide](docs/DEVELOPMENT.md) explains how to configure environment variables, create the databases, provision PostgreSQL roles, select the Spring profile, start the application, and run the tests.
 
 ### Quick Start
 
@@ -173,9 +178,11 @@ The [Development Guide](docs/DEVELOPMENT.md) explains how to configure environme
    cd banking-system
    ```
 
-2. Create the `dovaryn_local` and `dovaryn_test` databases, then provision the PostgreSQL roles and schema permissions using [`scripts/db/bootstrap-roles.sql`](scripts/db/bootstrap-roles.sql) against the `dovaryn_local` database as a PostgreSQL administrator.
+2. Create the empty `dovaryn_local` and `dovaryn_test` databases.
 
-   Configure the following environment variables for the `local` profile:
+   For a fresh local installation, provision the PostgreSQL roles and schemas by running [`scripts/db/bootstrap-roles.sql`](scripts/db/bootstrap-roles.sql) against `dovaryn_local` as an authorized PostgreSQL administrator.
+
+   The `local` profile uses `dovaryn_api` for application runtime operations and `dovaryn_migrator` for Flyway migrations. Configure the following environment variables:
 
    - `DB_LOCAL_URL`
    - `DB_LOCAL_USERNAME`
@@ -185,13 +192,13 @@ The [Development Guide](docs/DEVELOPMENT.md) explains how to configure environme
    - `JWT_SECRET`
    - `AUDIT_PSEUDONYMIZATION_KEY_LOCAL`
 
-   In the `local` profile, the runtime datasource uses `dovaryn_api`, while Flyway uses the dedicated `dovaryn_migrator` account to execute database migrations.
+   Set `DB_LOCAL_USERNAME` to `dovaryn_api` and `DB_LOCAL_MIGRATOR_USERNAME` to `dovaryn_migrator`.
 
    `AUDIT_PSEUDONYMIZATION_KEY_LOCAL` is an independent Base64-encoded secret used for audit username pseudonymization. It must contain at least 32 decoded bytes (256 bits) and must not reuse `JWT_SECRET`.
 
    `JWT_SECRET` must also be Base64-encoded and contain at least 32 decoded bytes (256 bits).
 
-   For running tests, also configure:
+   For running tests, provision the isolated `dovaryn_test` database with `dovaryn_tester` as its owner, as described in the [Development Guide](docs/DEVELOPMENT.md#testing). Also configure:
 
    - `DB_TEST_URL`
    - `DB_TEST_USERNAME`
@@ -199,7 +206,7 @@ The [Development Guide](docs/DEVELOPMENT.md) explains how to configure environme
    - `JWT_SECRET`
    - `AUDIT_PSEUDONYMIZATION_KEY_TEST`
 
-   The `test` profile uses `DB_TEST_USERNAME` and `DB_TEST_PASSWORD` for both the application datasource and Flyway migrations, and excludes the `db/callback` privilege callback.
+   Set `DB_TEST_USERNAME` to `dovaryn_tester`. The `test` profile uses the same credentials for the application datasource and Flyway migrations, and excludes the `db/callback` privilege callback.
 
    `JWT_SECRET` must be Base64-encoded and contain at least 32 decoded bytes (256 bits). Use a dedicated test secret instead of reusing the local or production value.
 
@@ -208,6 +215,8 @@ The [Development Guide](docs/DEVELOPMENT.md) explains how to configure environme
    See the [Development Guide](docs/DEVELOPMENT.md#configuration) for database setup and profile-specific configuration.
 
    To create the initial administrator, also set `ADMIN_FULL_NAME`, `ADMIN_USERNAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD`.
+
+   **Existing databases:** Do not use the fresh-install procedure above for a database that already contains the legacy application schema. Follow the ordered upgrade procedure in the [Operations Guide](docs/OPERATIONS.md#existing-database-upgrade).
 
 3. Start the application using the `local` profile.
 

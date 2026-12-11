@@ -11,7 +11,7 @@
 
 ### 1. Create the databases
 
-Create the empty databases. Flyway creates and manages the schema on the first startup.
+Create the empty databases. Flyway creates and manages the application schema on the first startup.
 
 ```sql
 CREATE DATABASE dovaryn_local;
@@ -20,7 +20,18 @@ CREATE DATABASE dovaryn_test;
 
 #### Provision the local application and migration roles
 
-From the repository root, run `scripts/db/bootstrap-roles.sql` as a PostgreSQL administrator against the `dovaryn_local` database. The script creates or hardens the login roles `dovaryn_api` and `dovaryn_migrator`. For existing installations, it renames the legacy roles `banking_app` and `banking_migrator` in place when their new names are not already present. It grants database connection and schema privileges, and prevents the runtime role from creating schema objects. It intentionally does not set or store passwords.
+From the repository root, run `scripts/db/bootstrap-roles.sql` as a PostgreSQL administrator against the `dovaryn_local` database.
+
+The script creates or hardens the login roles `dovaryn_api` and `dovaryn_migrator`. For existing installations, it renames the legacy roles `banking_app` and `banking_migrator` in place when their new names are not already present. Role renaming preserves existing PostgreSQL ownership and grants.
+
+The bootstrap also provisions the schemas:
+
+- `dovaryn_core`, owned by `dovaryn_migrator`, for application tables, sequences, functions, and Flyway migration history.
+- `dovaryn_admin`, owned by the PostgreSQL administrator executing the script, for the restricted administrative helper used to finalize privileges.
+
+The runtime role receives `USAGE` on `dovaryn_core`, but cannot create objects there. Neither `dovaryn_api` nor `PUBLIC` may create objects in `public`. The migration role receives temporary `CREATE` access to `public` while historical migrations V1–V34 still require it. This privilege is revoked automatically after V35 succeeds.
+
+The script intentionally does not set or store passwords.
 
 If `psql` is installed and available in `PATH`, run:
 
@@ -28,19 +39,45 @@ If `psql` is installed and available in `PATH`, run:
 psql -h localhost -U postgres -d dovaryn_local -v ON_ERROR_STOP=1 -f scripts/db/bootstrap-roles.sql
 ```
 
-Alternatively, in pgAdmin, connect to `dovaryn_local` as a PostgreSQL administrator, open **Query Tool**, paste the full contents of `scripts/db/bootstrap-roles.sql`, and execute it. Run this bootstrap script before the first application startup. It is safe to rerun for the same roles; existing passwords are not changed by the script.
+Alternatively, in pgAdmin, connect to `dovaryn_local` as a PostgreSQL administrator, open **Query Tool**, paste the full contents of `scripts/db/bootstrap-roles.sql`, and execute it.
+
+Run this bootstrap script before the first application startup. It is safe to rerun for the same roles; existing passwords are not changed by the script. When V35 has already been applied successfully, rerunning the bootstrap keeps the migration role's `CREATE` privilege on `public` revoked.
 
 Set passwords separately and securely. For example, use pgAdmin's login-role properties, or connect with `psql` as an administrator and run `\password dovaryn_api` and `\password dovaryn_migrator` to set them through password prompts. Do not put real passwords in this script or commit them to source control.
 
-For an **existing application database** whose objects were created by a previous database user, and which has successfully applied V19 or later, run `scripts/db/transfer-existing-ownership.sql` as a PostgreSQL administrator against that application database, after the bootstrap script and before starting the new application version. It transfers the existing tables, sequences, and applicable trigger functions to `dovaryn_migrator`, including the ledger trigger function when V27 has already been applied. If the application already fails at startup because `dovaryn_migrator` cannot revoke privileges on these tables, run the script and start the application again. The script is idempotent and refuses to run against `dovaryn_test` or `dovaryn_privilege_test`. Do not run it on a new, empty database.
+#### Preparing an existing application database
+
+For an **existing application database using the legacy schema layout**, with Flyway V19 or later successfully applied, prepare the database before starting the application version containing V35.
+
+First, take a database backup and verify that it can be restored. Then run the following scripts as a PostgreSQL administrator, against the existing application database, in this order:
+
+1. `scripts/db/bootstrap-roles.sql` provisions or renames the roles and creates the required schemas.
+2. `scripts/db/transfer-existing-ownership.sql` transfers ownership of existing application tables, sequences, Flyway history, and applicable functions to `dovaryn_migrator`.
+3. `scripts/db/prepare-existing-schema.sql` moves the Flyway history table from `public` to `dovaryn_core`.
+
+The scripts must complete successfully before deploying or starting the application version containing V35.
 
 If `psql` is available, run:
 
 ```powershell
+psql -h localhost -U postgres -d dovaryn_local -v ON_ERROR_STOP=1 -f scripts/db/bootstrap-roles.sql
+
 psql -h localhost -U postgres -d dovaryn_local -v ON_ERROR_STOP=1 -f scripts/db/transfer-existing-ownership.sql
+
+psql -h localhost -U postgres -d dovaryn_local -v ON_ERROR_STOP=1 -f scripts/db/prepare-existing-schema.sql
 ```
 
-Alternatively, connect to the existing application database as an administrator in pgAdmin, open **Query Tool**, paste the full contents of the script, and execute it. The script runs its ownership changes in a transaction.
+Alternatively, connect to the existing application database as a PostgreSQL administrator in pgAdmin, open **Query Tool**, paste and execute the full contents of each script in the same order.
+
+`transfer-existing-ownership.sql` is idempotent and supports legacy databases at V19 or later, including databases where later migrations have already been applied. Objects introduced by later migrations are transferred when present. The script changes ownership only; it does not recreate tables or modify application data. It refuses to run against `dovaryn_test` and `dovaryn_privilege_test`.
+
+`prepare-existing-schema.sql` requires a successful V19 migration, rejects conflicting Flyway history tables in both schemas, and prevents execution after V35. It moves only the Flyway history table; V35 is responsible for moving the application tables, sequences, and functions.
+
+Do not run the ownership-transfer or schema-preparation scripts against a new, empty database or a test database.
+
+For a **fresh local installation**, only the bootstrap script is required before startup. Flyway creates its history in `dovaryn_core`, applies the historical migrations, and V35 moves the application objects from `public` into `dovaryn_core`. The callback then removes the migration role's temporary `CREATE` privilege on `public`.
+
+For the complete database design, migration history, role privileges, and upgrade procedure, see the [Database Documentation](DATABASE.md).
 
 ### 2. Choose the Spring profile
 
@@ -101,15 +138,21 @@ Keep each key stable to preserve consistent pseudonyms across audit events. Rota
 
 The application and Flyway use separate database credentials in the `local` and `prod` profiles.
 
-- `DB_LOCAL_USERNAME` and `DB_LOCAL_PASSWORD`, or their `DB_PROD_*` equivalents, identify the runtime database user (`dovaryn_api`). This user performs application operations and should receive only the table and sequence privileges required by the application. It should not own database objects or have privileges to change the database schema.
-- `DB_LOCAL_MIGRATOR_USERNAME` and `DB_LOCAL_MIGRATOR_PASSWORD`, or their `DB_PROD_MIGRATOR_*` equivalents, identify the Flyway migration user (`dovaryn_migrator`). This user applies schema migrations and owns the database objects managed by Flyway.
-- In the `test` profile, `DB_TEST_USERNAME` and `DB_TEST_PASSWORD` are used by both the application datasource and Flyway. The dedicated `dovaryn_tester` role is used for this purpose. A separate migration user is not required.
+- `DB_LOCAL_USERNAME` and `DB_LOCAL_PASSWORD`, or their `DB_PROD_*` equivalents, identify the runtime database user (`dovaryn_api`). This user performs application operations and should receive only the table, column, sequence, and function privileges required by the application. It should not own database objects or have privileges to change the database schema.
+- `DB_LOCAL_MIGRATOR_USERNAME` and `DB_LOCAL_MIGRATOR_PASSWORD`, or their `DB_PROD_MIGRATOR_*` equivalents, identify the Flyway migration user (`dovaryn_migrator`). This user applies schema migrations and owns the application objects managed by Flyway in `dovaryn_core`. It has `USAGE` and `CREATE` on that schema. Its temporary `CREATE` privilege on `public` is removed automatically after V35.
+- In the `test` profile, `DB_TEST_USERNAME` and `DB_TEST_PASSWORD` are used by both the application datasource and Flyway. The dedicated `dovaryn_tester` role owns the test database and the schema created by Flyway. A separate migration user is not required.
 
 The shared `spring.flyway.url` property uses `${spring.datasource.url}`, so Flyway connects to the same database configured for the application datasource. Each profile supplies its own database credentials.
 
-Before starting the application in `local` or `prod`, provision the roles and schema access with `scripts/db/bootstrap-roles.sql`, set both role passwords securely, and configure all database environment variables required by the selected profile.
+Before starting the application in `local` or `prod`, provision the roles and schemas with `scripts/db/bootstrap-roles.sql`, set both role passwords securely, and configure all database environment variables required by the selected profile.
 
-After each migration run, Flyway executes the callback `db/callback/afterMigrate__apply_runtime_privileges.sql` as `dovaryn_migrator` to configure the runtime role's table, sequence, and default privileges. If Flyway connects as any other user, the callback fails application startup with an explicit error. Verify the migration credentials for the active profile if this happens.
+For an existing database using the legacy schema layout, also complete the ownership-transfer and schema-preparation steps described in [Preparing an existing application database](#preparing-an-existing-application-database) before starting the new application version.
+
+After each successful Flyway `migrate` operation, Flyway executes the callback `db/callback/afterMigrate__apply_runtime_privileges.sql` as `dovaryn_migrator` in the `local` and `prod` profiles. The callback applies the runtime role's explicit table, column, sequence, and function privileges. It also removes default privileges that could otherwise expose newly created tables, sequences, or functions to the runtime role or `PUBLIC`.
+
+After confirming that V35 has been successfully applied, the callback invokes the restricted administrative helper in `dovaryn_admin` to revoke the migration role's temporary `CREATE` privilege on `public`. This happens automatically; no separate post-migration administrator action is required.
+
+If Flyway connects as any user other than `dovaryn_migrator`, the callback fails with an explicit error instead of silently applying an incomplete privilege policy. Verify the migration credentials for the active profile if this happens.
 
 The `test` profile does not load the `db/callback` privilege callback. It uses the test database credentials for both Flyway and the application datasource, keeping test fixture permissions separate from local and production privileges.
 
@@ -240,6 +283,8 @@ For a fresh local setup, create a dedicated database role for tests and make it 
 CREATE ROLE dovaryn_tester LOGIN PASSWORD 'replace-with-a-local-secret';
 ALTER DATABASE dovaryn_test OWNER TO dovaryn_tester;
 ```
+
+On the first test startup, Flyway creates `dovaryn_core` using the `dovaryn_tester` connection. The test role therefore owns the test schema and can apply migrations and manage integration-test fixtures.
 
 Configure the test environment variables as follows, replacing the example password with the password configured for `dovaryn_tester`.
 

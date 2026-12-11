@@ -71,7 +71,7 @@ public class AdminBootstrapRunner implements CommandLineRunner {
           "No administrator exists and the initial credentials "
               + "have not been configured.";
 
-      if (adminBootstrapProperties.bootstrap().required()) {
+      if (adminBootstrapProperties.required()) {
         throw new IllegalStateException(
             message + " Configure ADMIN_FULL_NAME, ADMIN_USERNAME, "
                 + "ADMIN_EMAIL and ADMIN_PASSWORD before starting the application."

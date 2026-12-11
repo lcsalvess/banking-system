@@ -516,7 +516,7 @@ class AdminBootstrapRunnerTests {
         username,
         email,
         password,
-        new AdminBootstrapProperties.Bootstrap(bootstrapRequired)
+        bootstrapRequired
     );
 
     runner = new AdminBootstrapRunner(

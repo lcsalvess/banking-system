@@ -18,10 +18,15 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -48,6 +53,9 @@ class LegacyDatabaseUpgradeTests {
 
   private static final String ADMIN_SCHEMA = "dovaryn_admin";
 
+  private static final ZoneId LEGACY_TIMESTAMP_ZONE =
+      ZoneId.of("America/Sao_Paulo");
+
   private static final String LEGACY_OWNER = "banking_legacy_owner";
 
   private static final String LEGACY_MIGRATOR = "banking_migrator";
@@ -66,6 +74,21 @@ class LegacyDatabaseUpgradeTests {
 
   private static final String APP_PASSWORD =
       "DovarynApi123!";
+
+  private static final String LEGACY_AUDIT_EVENT_TYPE =
+      "LEGACY_UPGRADE_TEST";
+
+  private static final String LEGACY_AUDIT_OUTCOME =
+      "SUCCESS";
+
+  private static final String LEGACY_AUDIT_ACTOR_TYPE =
+      "ANONYMOUS";
+
+  private static final String LEGACY_AUDIT_ENTITY_TYPE =
+      "UPGRADE_TEST";
+
+  private static final String LEGACY_AUDIT_ENTITY_ID =
+      "legacy-row-1";
 
   private static final int LEGACY_BASELINE = 19;
 
@@ -125,7 +148,7 @@ class LegacyDatabaseUpgradeTests {
 
   @Test
   @DisplayName(
-      "Preserves the legacy database while upgrading it to dovaryn_core"
+      "Preserves legacy data and migration history while upgrading to dovaryn_core"
   )
   void shouldUpgradeLegacyDatabaseWithoutLosingMigrationHistory()
       throws Exception {
@@ -188,6 +211,16 @@ class LegacyDatabaseUpgradeTests {
           relationOwner(admin, "public.accounts")
       );
 
+      assertEquals(
+          LEGACY_OWNER,
+          relationOwner(admin, "public.audit_events")
+      );
+
+      // Insert representative legacy data before changing ownership
+      // or moving any database objects.
+      final AuditEventSnapshot legacyAuditEvent =
+          insertLegacyAuditEvent(databaseUrl);
+
       // -----------------------------------------------------------
       // Phase 2: bootstrap the new roles and transfer ownership.
       // -----------------------------------------------------------
@@ -224,6 +257,12 @@ class LegacyDatabaseUpgradeTests {
           MIGRATOR,
           relationOwner(admin, "public.accounts"),
           "The ownership transfer must include application tables."
+      );
+
+      assertEquals(
+          MIGRATOR,
+          relationOwner(admin, "public.audit_events"),
+          "The ownership transfer must include audit events."
       );
 
       executeSqlScript(
@@ -280,6 +319,17 @@ class LegacyDatabaseUpgradeTests {
           "V35 must be responsible for moving application tables."
       );
 
+      // The audit row must also remain in the legacy schema until V35.
+      assertEquals(
+          legacyAuditEvent,
+          readAuditEventSnapshot(
+              admin,
+              "public",
+              legacyAuditEvent.id()
+          ),
+          "Legacy audit data must retain the same values before V35."
+      );
+
       // -----------------------------------------------------------
       // Phase 4: apply V35 and the final afterMigrate callback.
       // -----------------------------------------------------------
@@ -292,7 +342,7 @@ class LegacyDatabaseUpgradeTests {
       );
 
       // -----------------------------------------------------------
-      // Phase 5: verify history and object placement.
+      // Phase 5: verify history, data and object placement.
       // -----------------------------------------------------------
 
       Map<String, Integer> finalChecksums =
@@ -321,6 +371,11 @@ class LegacyDatabaseUpgradeTests {
       );
 
       assertApplicationObjectsWereMoved(admin);
+
+      assertLegacyAuditEventWasPreserved(
+          admin,
+          legacyAuditEvent
+      );
 
       // -----------------------------------------------------------
       // Phase 6: verify final ownership and privileges.
@@ -497,6 +552,192 @@ class LegacyDatabaseUpgradeTests {
               + " PASSWORD '" + APP_PASSWORD + "'"
       );
     }
+  }
+
+  // ---------------------------------------------------------------------
+  // Legacy data preservation
+  // ---------------------------------------------------------------------
+
+  private static AuditEventSnapshot insertLegacyAuditEvent(
+      String databaseUrl
+  ) throws SQLException {
+
+    String sql =
+        """
+        INSERT INTO public.audit_events (
+            event_type,
+            outcome,
+            actor_type,
+            entity_type,
+            entity_id
+        )
+        VALUES (?, ?, ?, ?, ?)
+        RETURNING id
+        """;
+
+    try (Connection connection = DriverManager.getConnection(
+        databaseUrl,
+        LEGACY_OWNER,
+        LEGACY_OWNER_PASSWORD
+    )) {
+
+      long id;
+
+      try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        statement.setString(1, LEGACY_AUDIT_EVENT_TYPE);
+        statement.setString(2, LEGACY_AUDIT_OUTCOME);
+        statement.setString(3, LEGACY_AUDIT_ACTOR_TYPE);
+        statement.setString(4, LEGACY_AUDIT_ENTITY_TYPE);
+        statement.setString(5, LEGACY_AUDIT_ENTITY_ID);
+
+        try (ResultSet resultSet = statement.executeQuery()) {
+          assertTrue(
+              resultSet.next(),
+              "The legacy audit event must be inserted."
+          );
+
+          id = resultSet.getLong("id");
+
+          assertFalse(
+              resultSet.next(),
+              "Only one legacy audit event must be inserted."
+          );
+        }
+      }
+
+      return readAuditEventSnapshot(connection, "public", id);
+    }
+  }
+
+  private static void assertLegacyAuditEventWasPreserved(
+      Connection connection,
+      AuditEventSnapshot legacyAuditEvent
+  ) throws SQLException {
+
+    AuditEventSnapshot migratedAuditEvent = readAuditEventSnapshot(
+        connection,
+        CORE_SCHEMA,
+        legacyAuditEvent.id()
+    );
+
+    assertEquals(
+        legacyAuditEvent,
+        migratedAuditEvent,
+        "The audit event must retain its complete original data after V35."
+    );
+  }
+
+  private static AuditEventSnapshot readAuditEventSnapshot(
+      Connection connection,
+      String schema,
+      long id
+  ) throws SQLException {
+
+    String sql =
+        """
+        SELECT
+            id,
+            event_type,
+            outcome,
+            actor_type,
+            actor_user_id,
+            actor_username,
+            entity_type,
+            entity_id,
+            correlation_id,
+            created_at
+        FROM %s.audit_events
+        WHERE id = ?
+        """.formatted(schema);
+
+    try (PreparedStatement statement = connection.prepareStatement(sql)) {
+      statement.setLong(1, id);
+
+      try (ResultSet resultSet = statement.executeQuery()) {
+        assertTrue(
+            resultSet.next(),
+            () -> "Audit event " + id + " was not found in " + schema + "."
+        );
+
+        AuditEventSnapshot snapshot = new AuditEventSnapshot(
+            resultSet.getLong("id"),
+            resultSet.getString("event_type"),
+            resultSet.getString("outcome"),
+            resultSet.getString("actor_type"),
+            resultSet.getObject("actor_user_id", Long.class),
+            resultSet.getString("actor_username"),
+            resultSet.getString("entity_type"),
+            resultSet.getString("entity_id"),
+            resultSet.getObject("correlation_id", UUID.class),
+            readAuditEventCreatedAt(resultSet)
+        );
+
+        assertFalse(
+            resultSet.next(),
+            () -> "Multiple audit events found for ID " + id + "."
+        );
+
+        return snapshot;
+      }
+    }
+  }
+
+  /**
+   * Reads the audit timestamp according to its historical or current SQL type.
+   *
+   * <p>Before V24, the column is TIMESTAMP WITHOUT TIME ZONE and holds a
+   * São Paulo wall-clock value. V24 converts it with
+   * AT TIME ZONE 'America/Sao_Paulo' into TIMESTAMP WITH TIME ZONE, which
+   * represents an instant. Both are normalized to Instant for comparison.
+   *
+   * <p>The PostgreSQL type name is used instead of the JDBC type code because
+   * the driver may report both types as Types.TIMESTAMP.
+   */
+  private static Instant readAuditEventCreatedAt(
+      ResultSet resultSet
+  ) throws SQLException {
+
+    String typeName = resultSet.getMetaData().getColumnTypeName(
+        resultSet.findColumn("created_at")
+    );
+
+    if ("timestamp".equalsIgnoreCase(typeName)) {
+      LocalDateTime legacyTimestamp = resultSet.getObject(
+          "created_at",
+          LocalDateTime.class
+      );
+
+      return legacyTimestamp
+          .atZone(LEGACY_TIMESTAMP_ZONE)
+          .toInstant();
+    }
+
+    if ("timestamptz".equalsIgnoreCase(typeName)) {
+      OffsetDateTime timestampWithTimezone = resultSet.getObject(
+          "created_at",
+          OffsetDateTime.class
+      );
+
+      return timestampWithTimezone.toInstant();
+    }
+
+    throw new SQLException(
+        "Unsupported SQL type for audit_events.created_at: " + typeName
+    );
+  }
+
+  private record AuditEventSnapshot(
+      long id,
+      String eventType,
+      String outcome,
+      String actorType,
+      Long actorUserId,
+      String actorUsername,
+      String entityType,
+      String entityId,
+      UUID correlationId,
+      Instant createdAt
+  ) {
   }
 
   // ---------------------------------------------------------------------

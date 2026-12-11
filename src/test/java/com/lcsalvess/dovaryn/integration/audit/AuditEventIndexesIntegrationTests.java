@@ -26,7 +26,7 @@ class AuditEventIndexesIntegrationTests {
             """
             SELECT indexname
             FROM pg_indexes
-            WHERE schemaname = 'public'
+            WHERE schemaname = 'dovaryn_core'
             AND tablename = 'audit_events'
             """,
         String.class
@@ -44,12 +44,12 @@ class AuditEventIndexesIntegrationTests {
   @DisplayName("Should index the lowercased username with text_pattern_ops")
   void shouldIndexLowercasedUsernameForPrefixSearch() {
     String definition = jdbcTemplate.queryForObject(
-            """
-            SELECT indexdef
-            FROM pg_indexes
-            WHERE schemaname = 'public'
-              AND indexname = 'idx_audit_events_actor_username_prefix'
-            """,
+        """
+        SELECT indexdef
+        FROM pg_indexes
+        WHERE schemaname = 'dovaryn_core'
+          AND indexname = 'idx_audit_events_actor_username_prefix'
+        """,
         String.class
     );
 

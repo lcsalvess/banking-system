@@ -66,7 +66,7 @@ class ReservedUsernameConstraintTests {
                 updated_at
             )
             VALUES (
-                public.next_employee_id(),
+                next_employee_id(),
                 'Joe Doe',
                 ?,
                 ?,

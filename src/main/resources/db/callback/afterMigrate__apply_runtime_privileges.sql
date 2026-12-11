@@ -18,23 +18,23 @@ $$
         IF current_user <> 'dovaryn_migrator' THEN
             RAISE EXCEPTION
                 'Runtime privileges must be applied by dovaryn_migrator, but Flyway is running as %. Check spring.flyway.user and the corresponding DB_*_MIGRATOR_USERNAME setting.',
-                current_user;
+                        current_user;
         END IF;
 
         -- Start from a clean slate so the result is deterministic on existing databases.
         REVOKE ALL PRIVILEGES ON TABLE
-            public.accounts,
-            public.addresses,
-            public.audit_events,
-            public.audit_event_query_snapshots,
-            public.audit_event_query_snapshot_items,
-            public.checking_accounts,
-            public.clients,
-            public.flyway_schema_history,
-            public.savings_accounts,
-            public.transaction_idempotency_requests,
-            public.transactions,
-            public.users
+            dovaryn_core.accounts,
+            dovaryn_core.addresses,
+            dovaryn_core.audit_events,
+            dovaryn_core.audit_event_query_snapshots,
+            dovaryn_core.audit_event_query_snapshot_items,
+            dovaryn_core.checking_accounts,
+            dovaryn_core.clients,
+            dovaryn_core.flyway_schema_history,
+            dovaryn_core.savings_accounts,
+            dovaryn_core.transaction_idempotency_requests,
+            dovaryn_core.transactions,
+            dovaryn_core.users
             FROM dovaryn_api;
 
         -- Remove any previous column-level INSERT and UPDATE grants on users.
@@ -53,7 +53,7 @@ $$
                        created_at,
                        updated_at
             )
-            ON TABLE public.users
+            ON TABLE dovaryn_core.users
             FROM dovaryn_api;
 
         REVOKE UPDATE (
@@ -70,22 +70,22 @@ $$
                        created_at,
                        updated_at
             )
-            ON TABLE public.users
+            ON TABLE dovaryn_core.users
             FROM dovaryn_api;
 
         -- Core business data: read and create.
         -- Updates are restricted to the specific columns required by the application.
         GRANT SELECT, INSERT ON TABLE
-            public.accounts,
-            public.addresses,
-            public.clients,
-            public.savings_accounts
+            dovaryn_core.accounts,
+            dovaryn_core.addresses,
+            dovaryn_core.clients,
+            dovaryn_core.savings_accounts
             TO dovaryn_api;
 
         -- Users: read access.
         -- INSERT is granted separately at the column level below.
         GRANT SELECT
-            ON TABLE public.users
+            ON TABLE dovaryn_core.users
             TO dovaryn_api;
 
         -- Users: only the required columns can be inserted.
@@ -104,16 +104,18 @@ $$
                       created_at,
                       updated_at
             )
-            ON TABLE public.users
+            ON TABLE dovaryn_core.users
             TO dovaryn_api;
 
         -- Accounts: balance and status are the only mutable business attributes.
         GRANT UPDATE (balance, status)
-            ON TABLE public.accounts TO dovaryn_api;
+            ON TABLE dovaryn_core.accounts
+            TO dovaryn_api;
 
         -- Clients: only contact and identification-display data can be updated.
         GRANT UPDATE (name, email, phone_number)
-            ON TABLE public.clients TO dovaryn_api;
+            ON TABLE dovaryn_core.clients
+            TO dovaryn_api;
 
         -- Addresses: only address information can be updated.
         GRANT UPDATE (
@@ -125,11 +127,13 @@ $$
                       street_name,
                       street_number
             )
-            ON TABLE public.addresses TO dovaryn_api;
+            ON TABLE dovaryn_core.addresses
+            TO dovaryn_api;
 
         -- Savings accounts: only yield processing dates can be updated.
         GRANT UPDATE (last_yield_date, last_yield_processed_date)
-            ON TABLE public.savings_accounts TO dovaryn_api;
+            ON TABLE dovaryn_core.savings_accounts
+            TO dovaryn_api;
 
         -- Users: only authentication status, password-related fields,
         -- and role can be updated by the runtime role.
@@ -143,75 +147,144 @@ $$
                       updated_at,
                       role
             )
-            ON TABLE public.users TO dovaryn_api;
+            ON TABLE dovaryn_core.users
+            TO dovaryn_api;
 
         -- Joined-inheritance child table.
         -- The application only needs to read and create checking accounts.
         -- Pessimistic locking is now performed exclusively on the accounts table.
-        GRANT SELECT, INSERT ON TABLE public.checking_accounts TO dovaryn_api;
+        GRANT SELECT, INSERT
+            ON TABLE dovaryn_core.checking_accounts
+            TO dovaryn_api;
 
         -- Financial history is append-only for the runtime role.
-        GRANT SELECT, INSERT ON TABLE public.transactions TO dovaryn_api;
+        GRANT SELECT, INSERT
+            ON TABLE dovaryn_core.transactions
+            TO dovaryn_api;
 
         -- Audit history can only be read and appended.
-        GRANT SELECT, INSERT ON TABLE public.audit_events TO dovaryn_api;
+        GRANT SELECT, INSERT
+            ON TABLE dovaryn_core.audit_events
+            TO dovaryn_api;
 
         -- Audit query snapshots are auxiliary data used for paginated queries.
         -- The runtime role can read, create, and remove expired snapshots.
         -- The original audit_events table remains append-only.
         GRANT SELECT, INSERT, DELETE ON TABLE
-            public.audit_event_query_snapshots,
-            public.audit_event_query_snapshot_items
+            dovaryn_core.audit_event_query_snapshots,
+            dovaryn_core.audit_event_query_snapshot_items
             TO dovaryn_api;
 
         -- Idempotency records are updated and deleted by the scheduled cleanup.
         GRANT SELECT, INSERT, UPDATE, DELETE
-            ON TABLE public.transaction_idempotency_requests TO dovaryn_api;
+            ON TABLE dovaryn_core.transaction_idempotency_requests
+            TO dovaryn_api;
 
         -- Sequences: only what the runtime needs. flyway_schema_history stays reserved.
         -- employee_id_seq is deliberately excluded: next_employee_id()
         -- accesses it through SECURITY DEFINER.
         REVOKE ALL PRIVILEGES ON SEQUENCE
-            public.account_number_seq,
-            public.accounts_id_seq,
-            public.addresses_id_seq,
-            public.audit_events_id_seq,
-            public.clients_id_seq,
-            public.employee_id_seq,
-            public.transaction_idempotency_requests_id_seq,
-            public.transactions_id_seq,
-            public.users_id_seq
+            dovaryn_core.account_number_seq,
+            dovaryn_core.accounts_id_seq,
+            dovaryn_core.addresses_id_seq,
+            dovaryn_core.audit_events_id_seq,
+            dovaryn_core.clients_id_seq,
+            dovaryn_core.employee_id_seq,
+            dovaryn_core.transaction_idempotency_requests_id_seq,
+            dovaryn_core.transactions_id_seq,
+            dovaryn_core.users_id_seq
             FROM dovaryn_api;
 
         GRANT USAGE, SELECT ON SEQUENCE
-            public.account_number_seq,
-            public.accounts_id_seq,
-            public.addresses_id_seq,
-            public.audit_events_id_seq,
-            public.clients_id_seq,
-            public.transaction_idempotency_requests_id_seq,
-            public.transactions_id_seq,
-            public.users_id_seq
+            dovaryn_core.account_number_seq,
+            dovaryn_core.accounts_id_seq,
+            dovaryn_core.addresses_id_seq,
+            dovaryn_core.audit_events_id_seq,
+            dovaryn_core.clients_id_seq,
+            dovaryn_core.transaction_idempotency_requests_id_seq,
+            dovaryn_core.transactions_id_seq,
+            dovaryn_core.users_id_seq
             TO dovaryn_api;
+
+        -- Trigger functions are invoked by their associated triggers.
+        -- The runtime role does not need direct EXECUTE privileges on them.
+        REVOKE ALL PRIVILEGES
+            ON FUNCTION
+            dovaryn_core.audit_events_reject_change(),
+            dovaryn_core.transactions_reject_change(),
+            dovaryn_core.validate_user_identity_before_insert(),
+            dovaryn_core.prevent_user_identity_update()
+            FROM PUBLIC, dovaryn_api;
 
         -- The application can generate employee IDs only through this function.
         -- Revoke PUBLIC and any previous runtime grant before granting EXECUTE.
         REVOKE ALL PRIVILEGES
-            ON FUNCTION public.next_employee_id()
+            ON FUNCTION dovaryn_core.next_employee_id()
             FROM PUBLIC, dovaryn_api;
 
         GRANT EXECUTE
-            ON FUNCTION public.next_employee_id()
+            ON FUNCTION dovaryn_core.next_employee_id()
             TO dovaryn_api;
 
-        -- Future objects get no default privileges for dovaryn_api, so a new
-        -- table or sequence is closed to the runtime role until it is granted
-        -- explicitly above. These REVOKEs also clear any default ACL left by
-        -- earlier versions of this callback, which granted SELECT and INSERT.
+        -- Future objects created by dovaryn_migrator must not receive
+        -- default privileges that expose them to the runtime role.
+        --
+        -- Clear global defaults and schema-specific defaults.
+        -- Function EXECUTE is revoked globally because PostgreSQL grants
+        -- it to PUBLIC by default. Schema-specific REVOKEs also clear
+        -- any previous schema-level grants.
+
+        -- ============================================================
+        -- Global defaults
+        -- ============================================================
+
+        ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator
+            REVOKE ALL PRIVILEGES ON TABLES FROM dovaryn_api;
+
+        ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator
+            REVOKE ALL PRIVILEGES ON SEQUENCES FROM dovaryn_api;
+
+        ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator
+            REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, dovaryn_api;
+
+        -- ============================================================
+        -- Legacy schema defaults
+        -- ============================================================
+
         ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator IN SCHEMA public
             REVOKE ALL PRIVILEGES ON TABLES FROM dovaryn_api;
 
         ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator IN SCHEMA public
             REVOKE ALL PRIVILEGES ON SEQUENCES FROM dovaryn_api;
+
+        ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator IN SCHEMA public
+            REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, dovaryn_api;
+
+        -- ============================================================
+        -- Dedicated application schema defaults
+        -- ============================================================
+
+        ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator IN SCHEMA dovaryn_core
+            REVOKE ALL PRIVILEGES ON TABLES FROM dovaryn_api;
+
+        ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator IN SCHEMA dovaryn_core
+            REVOKE ALL PRIVILEGES ON SEQUENCES FROM dovaryn_api;
+
+        ALTER DEFAULT PRIVILEGES FOR ROLE dovaryn_migrator IN SCHEMA dovaryn_core
+            REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, dovaryn_api;
+
+        -- ============================================================
+        -- Finalize legacy schema access after V35
+        -- ============================================================
+
+        IF NOT EXISTS (SELECT 1
+                       FROM dovaryn_core.flyway_schema_history
+                       WHERE version = '35'
+                         AND success) THEN
+            RAISE EXCEPTION
+                'Cannot finalize legacy schema access before V35.';
+        END IF;
+
+        PERFORM dovaryn_admin.revoke_migrator_create_on_public();
     END
 $$;

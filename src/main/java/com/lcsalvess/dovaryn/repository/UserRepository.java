@@ -26,7 +26,7 @@ public interface UserRepository extends
    * @return the next generated employee identifier
    */
   @Query(
-      value = "SELECT public.next_employee_id()",
+      value = "SELECT next_employee_id()",
       nativeQuery = true
   )
   String nextEmployeeId();

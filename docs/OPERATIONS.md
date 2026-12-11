@@ -80,8 +80,8 @@ In this situation, administrator access must be restored through a controlled da
 2. Create a database backup before making changes.
 3. Identify an existing, trusted human administrator using the `employee_id`, full name, and username. Do not create another administrator or reactivate an account without verifying its ownership.
 4. Connect to PostgreSQL using an authorized administrative database account, not the application's runtime credentials (`dovaryn_api`).
-5. Reactivate only the selected account after confirming that it belongs to a human user with the `ADMIN` role and is currently inactive. Update its `active` status and `updated_at`, and increment `token_version` to invalidate previously issued tokens.
-6. Insert a corresponding `USER_REACTIVATED` event into the append-only `audit_events` table in the same database transaction. Use `OPERATIONAL_RECOVERY` as the reason and identify the affected user through the internal database ID. Set the actor type to `ANONYMOUS`, with `actor_user_id` and `actor_username` set to `NULL`, because the operation did not originate from an authenticated application user.
+5. Reactivate only the selected account after confirming that it belongs to a human user with the `ADMIN` role and is currently inactive. Update `dovaryn_core.users`, setting its `active` status and `updated_at`, and increment `token_version` to invalidate previously issued tokens.
+6. Insert a corresponding `USER_REACTIVATED` event into the append-only `dovaryn_core.audit_events` table in the same database transaction. Use `OPERATIONAL_RECOVERY` as the reason and identify the affected user through the internal database ID. Set the actor type to `ANONYMOUS`, with `actor_user_id` and `actor_username` set to `NULL`, because the operation did not originate from an authenticated application user.
 7. Verify that exactly one user was updated and that the audit event was inserted successfully. Commit the transaction only after these checks succeed; otherwise, roll it back.
 8. Record the database operator, recovery reason, affected employee ID, and change reference in the operational change log.
 9. Restart the application and verify that startup succeeds, readiness is healthy, and the restored administrator can authenticate.
@@ -89,6 +89,234 @@ In this situation, administrator access must be restored through a controlled da
 This procedure restores an existing administrator account; it does not reset its password or create a new administrator. Password recovery, when necessary, must follow a separate authorized procedure.
 
 After recovery, normal user management should be performed through the application API.
+
+## Database Operations
+
+### Database Layout and Roles
+
+The application uses PostgreSQL with a dedicated application schema and separate database roles for runtime operations and schema migrations.
+
+| Schema | Purpose | Access |
+|---|---|---|
+| `dovaryn_core` | Application tables, sequences, functions, and Flyway schema history | Owned and managed by `dovaryn_migrator`; accessed by `dovaryn_api` through explicitly granted runtime privileges |
+| `public` | Retained for compatibility with historical migrations V1–V34 | Not used for new application objects; runtime and public roles must not have `CREATE` privileges |
+| `dovaryn_admin` | Restricted administrative helper functions used during database provisioning and migration | Not accessible to the runtime role; only the required migration access is granted |
+
+The database roles have separate responsibilities:
+
+| Role | Responsibility |
+|---|---|
+| `dovaryn_api` | Runtime database access. Receives only the table, column, sequence, and function privileges required by the application. |
+| `dovaryn_migrator` | Flyway migrations and ownership of application objects in `dovaryn_core`. It is not used by application runtime connections. |
+| `dovaryn_tester` | Isolated test database access. Owns the test database and test schema and is used by the test profile. |
+
+The runtime role must never own application objects or receive schema creation privileges. The migration role must not be used as the application's datasource credential.
+
+The `public` schema remains in the database to preserve compatibility with the historical migration sequence. Migration V35 moves the application objects into `dovaryn_core`. After V35 succeeds, the migration callback uses the restricted administrative helper to revoke the migration role's temporary `CREATE` privilege on `public`.
+
+The `afterMigrate` callback also applies explicit runtime grants and removes default privileges that could expose newly created functions to `PUBLIC` or the runtime role. Trigger functions are not directly executable by the runtime role; only functions required by application operations receive the corresponding execution privilege.
+
+The test profile does not execute the production/local privilege callback. Test database permissions are managed independently through `dovaryn_tester`.
+
+See [Database](DATABASE.md) for the schema design, migration history, privilege model, and detailed database configuration.
+
+### Backups and Restore Verification
+
+Create a database backup before database migrations, role or ownership changes, and other operations that may affect persistent data.
+
+Use PostgreSQL's custom archive format so the backup can be inspected and restored with `pg_restore`.
+
+Example PowerShell commands:
+
+```powershell
+$Database = "dovaryn_local"
+$BackupDirectory = ".\backups"
+$BackupFile = Join-Path $BackupDirectory (
+    "$Database-$(Get-Date -Format 'yyyyMMdd-HHmmss').dump"
+)
+
+New-Item -ItemType Directory -Force -Path $BackupDirectory | Out-Null
+
+pg_dump --format=custom --file="$BackupFile" --dbname="$Database"
+
+if ($LASTEXITCODE -ne 0) {
+    throw "Database backup failed."
+}
+
+pg_restore --list "$BackupFile" | Out-Null
+
+if ($LASTEXITCODE -ne 0) {
+    throw "The generated backup archive could not be inspected."
+}
+```
+
+The commands use the PostgreSQL connection settings available in the environment. Use an authorized database account with the permissions required to back up the database.
+
+PostgreSQL roles are cluster-level objects and are not included in an ordinary `pg_dump` database archive. When the recovery plan requires preserving role definitions, back them up separately using `pg_dumpall --globals-only`. Protect that file as sensitive operational material because it may contain password hashes and other role configuration.
+
+A successful `pg_dump` or `pg_restore --list` command does not prove that a backup can be restored correctly. Periodically restore backups into an isolated database and verify the schema, migration history, ownership, privileges, and application data. Do not use the production database as a restore test target.
+
+Before restoring a database, ensure that the required PostgreSQL roles exist. Preserve the intended object ownership and grants; do not use `--no-owner` as a shortcut when the restored database must retain the Dovaryn ownership model.
+
+### Existing Database Upgrade
+
+Upgrading an existing database from the legacy `public` schema layout to the dedicated `dovaryn_core` schema requires a controlled sequence. Do not skip or reorder the preparation scripts.
+
+Before starting:
+
+- Schedule a maintenance window.
+- Stop all application instances and scheduled application workloads that could modify the database.
+- Confirm that the existing database has a successful Flyway migration history through at least V19.
+- Create a database backup and verify that it can be inspected and restored.
+- Confirm that the database administrator performing the upgrade has the authority required to create and alter roles, schemas, privileges, and object ownership.
+
+Run the following scripts against the target application database, using an authorized PostgreSQL administrative account:
+
+1. `scripts/db/bootstrap-roles.sql`
+2. `scripts/db/transfer-existing-ownership.sql`
+3. `scripts/db/prepare-existing-schema.sql`
+
+Example PowerShell commands:
+
+```powershell
+$Database = "dovaryn_local"
+
+psql -X -v ON_ERROR_STOP=1 -d $Database `
+    -f scripts/db/bootstrap-roles.sql
+
+if ($LASTEXITCODE -ne 0) {
+    throw "Database role and schema bootstrap failed."
+}
+
+psql -X -v ON_ERROR_STOP=1 -d $Database `
+    -f scripts/db/transfer-existing-ownership.sql
+
+if ($LASTEXITCODE -ne 0) {
+    throw "Existing database ownership transfer failed."
+}
+
+psql -X -v ON_ERROR_STOP=1 -d $Database `
+    -f scripts/db/prepare-existing-schema.sql
+
+if ($LASTEXITCODE -ne 0) {
+    throw "Existing database schema preparation failed."
+}
+```
+
+The scripts perform different operations:
+
+- `bootstrap-roles.sql` provisions or updates the dedicated roles and schemas. It also establishes the temporary migration privileges required to complete the transition.
+- `transfer-existing-ownership.sql` transfers ownership of the legacy application objects and Flyway history to `dovaryn_migrator`. It does not copy or modify application data.
+- `prepare-existing-schema.sql` moves the existing Flyway history table into `dovaryn_core`, allowing Flyway to continue using the dedicated schema.
+
+After all three scripts complete successfully, deploy the application version containing migration V35 and start the application with the migration role configured for Flyway.
+
+Flyway applies V35, which moves the application objects into `dovaryn_core`. After migration, the configured callback applies the runtime privileges and removes the temporary `CREATE` privilege on `public`.
+
+Do not manually move application tables, sequences, functions, or Flyway history as a substitute for these scripts.
+
+These upgrade scripts are for existing application databases. They must not be run against `dovaryn_test` or `dovaryn_privilege_test`.
+
+### Fresh Database Provisioning
+
+A fresh database does not require the existing database ownership-transfer or history-preparation scripts.
+
+The provisioning sequence is:
+
+1. Create the empty application database.
+2. Execute `scripts/db/bootstrap-roles.sql` using an authorized PostgreSQL administrative account.
+3. Configure the database credentials and application profile.
+4. Start the application with the migration credentials configured for Flyway.
+5. Allow Flyway to apply the migration sequence, including V35.
+6. Verify that the migration callback has applied the intended runtime privileges.
+
+Do not execute `transfer-existing-ownership.sql` or `prepare-existing-schema.sql` for a fresh database.
+
+Detailed database creation, role configuration, and environment variable instructions are available in the [Development Guide](DEVELOPMENT.md).
+
+### Post-Migration Verification
+
+After a database upgrade or fresh provisioning, verify the migration history and effective privileges before returning the application to normal operation.
+
+Confirm that Flyway records V35 as successful:
+
+```sql
+SELECT
+    installed_rank,
+    version,
+    description,
+    success
+FROM dovaryn_core.flyway_schema_history
+ORDER BY installed_rank DESC
+LIMIT 5;
+```
+
+Verify that the runtime role cannot create objects in the application or legacy schema and that the migration role no longer has temporary `CREATE` access to `public`:
+
+```sql
+SELECT
+    has_schema_privilege(
+        'dovaryn_api',
+        'dovaryn_core',
+        'CREATE'
+    ) AS api_can_create_in_core,
+    has_schema_privilege(
+        'dovaryn_api',
+        'public',
+        'CREATE'
+    ) AS api_can_create_in_public,
+    has_schema_privilege(
+        'dovaryn_migrator',
+        'public',
+        'CREATE'
+    ) AS migrator_can_create_in_public;
+```
+
+All three results must be `false` after V35 and its privilege callback have completed successfully.
+
+Verify the intended runtime function privileges:
+
+```sql
+SELECT
+    has_function_privilege(
+        'dovaryn_api',
+        'dovaryn_core.next_employee_id()',
+        'EXECUTE'
+    ) AS api_can_execute_next_employee_id,
+    has_function_privilege(
+        'dovaryn_api',
+        'dovaryn_core.audit_events_reject_change()',
+        'EXECUTE'
+    ) AS api_can_execute_audit_trigger;
+```
+
+The runtime role must be able to execute `next_employee_id()` when required by application operations, but must not have direct execution privileges on the audit trigger function.
+
+Also verify that:
+
+- Application tables, sequences, and functions are located in `dovaryn_core`.
+- Flyway history is located in `dovaryn_core`.
+- The migration role owns the application objects.
+- The runtime role has only its intended application privileges.
+- The runtime role cannot access the restricted administrative schema.
+- Application startup, readiness, authentication, and representative database operations succeed.
+
+Do not return the application to normal operation until the migration state and effective database privileges have been verified.
+
+### Failed or Interrupted Database Upgrade
+
+If an upgrade fails:
+
+1. Keep application instances stopped.
+2. Record the error and determine which upgrade step failed.
+3. Inspect the Flyway history and actual database schema before taking further action.
+4. Do not manually edit Flyway history or move database objects to force the expected version.
+5. Do not restart the entire upgrade sequence without checking which scripts and migrations have already completed.
+6. Use the verified pre-upgrade backup as the recovery point when a consistent rollback is required.
+
+Migration V35 changes object schemas, so reverting only the application binary is not a complete database rollback strategy. Any restoration must account for both the database state and the application version being deployed.
+
+If the migration completed but the privilege callback did not, do not assume that runtime permissions are correct. Keep the application out of normal operation until the database state and callback results have been reviewed and the intended privileges have been restored through the documented migration procedure.
 
 ## Observability
 

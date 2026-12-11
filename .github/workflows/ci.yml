@@ -158,6 +158,61 @@ jobs:
           -Dtest=RuntimePrivilegesEndToEndTests
           -Dsurefire.failIfNoSpecifiedTests=false
 
+  legacy-database-upgrade:
+    name: Legacy database schema upgrade
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+
+        env:
+          POSTGRES_DB: dovaryn_legacy_upgrade_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: 'legacy-upgrade-ci-only'
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dovaryn_legacy_upgrade_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      LEGACY_UPGRADE_DB_URL: jdbc:postgresql://localhost:5432/dovaryn_legacy_upgrade_ci # trufflehog:ignore
+      LEGACY_UPGRADE_ADMIN_USER: postgres
+      LEGACY_UPGRADE_ADMIN_PASSWORD: 'legacy-upgrade-ci-only'
+      LEGACY_UPGRADE_ALLOWED_HOSTS: localhost
+      PSQL_PATH: psql
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configure Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          check-latest: true
+          problem-matcher: true
+          cache: maven
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes postgresql-client
+
+      - name: Run legacy database upgrade test
+        run: >-
+          ./mvnw --batch-mode --no-transfer-progress test
+          -Dtest=LegacyDatabaseUpgradeTests
+
   actionlint:
     name: Actionlint
     runs-on: ubuntu-latest

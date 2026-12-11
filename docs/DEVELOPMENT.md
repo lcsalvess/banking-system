@@ -211,7 +211,7 @@ Store the generated value in the environment-specific secret configuration.
 
 ### 4. Additional configuration
 
-The daily yield job runs at 00:05 by default, using the cron expression `0 5 0 * * *`. To change the schedule, configure `core.transaction.yield.cron` with a Spring cron expression.
+The daily yield job runs at 00:05 by default, using the cron expression `0 5 0 * * *`. To change the schedule, configure `core.yield.daily.cron` with a Spring cron expression.
 
 The job uses the `America/Sao_Paulo` time zone.
 

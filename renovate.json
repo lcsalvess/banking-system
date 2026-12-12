@@ -19,7 +19,6 @@
       "managerFilePatterns": [
         "/^\\.github\\/workflows\\/ci\\.yml$/"
       ],
-      "matchStringsStrategy": "any",
       "matchStrings": [
         "postgres_image:\\s*(?<depName>postgres):(?<currentValue>\\d+)@(?<currentDigest>sha256:[a-f0-9]+)"
       ],
@@ -38,48 +37,21 @@
     },
     {
       "matchManagers": [
-        "github-actions"
-      ],
-      "matchDepTypes": [
-        "service"
-      ],
-      "matchDepNames": [
-        "postgres"
-      ],
-      "matchFileNames": [
-        ".github/workflows/ci.yml"
-      ],
-      "matchUpdateTypes": [
-        "digest"
-      ],
-      "enabled": true
-    },
-    {
-      "matchManagers": [
-        "custom.regex"
-      ],
-      "enabled": false
-    },
-    {
-      "matchManagers": [
         "custom.regex"
       ],
       "matchDatasources": [
         "docker"
       ],
-      "matchDepTypes": [
-        "service"
-      ],
       "matchDepNames": [
         "postgres"
+      ],
+      "matchDepTypes": [
+        "service"
       ],
       "matchFileNames": [
         ".github/workflows/ci.yml"
       ],
-      "matchUpdateTypes": [
-        "digest"
-      ],
-      "enabled": true
+      "allowedVersions": "/^{{{currentVersion}}}$/"
     }
   ]
 }

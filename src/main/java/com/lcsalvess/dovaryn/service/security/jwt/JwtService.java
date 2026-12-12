@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.service.security;
+package com.lcsalvess.dovaryn.service.security.jwt;
 
 import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;

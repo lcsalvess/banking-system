@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.unit.service.security;
+package com.lcsalvess.dovaryn.unit.service.security.authentication;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -18,8 +18,8 @@ import com.lcsalvess.dovaryn.exception.security.RateLimitExceededException;
 import com.lcsalvess.dovaryn.exception.security.RateLimitOperation;
 import com.lcsalvess.dovaryn.exception.security.RateLimitScope;
 import com.lcsalvess.dovaryn.service.audit.recording.AuditTrailRecorder;
-import com.lcsalvess.dovaryn.service.security.AuthenticationService;
-import com.lcsalvess.dovaryn.service.security.JwtService;
+import com.lcsalvess.dovaryn.service.security.authentication.AuthenticationService;
+import com.lcsalvess.dovaryn.service.security.jwt.JwtService;
 import com.lcsalvess.dovaryn.service.security.ratelimit.LoginAttempt;
 import com.lcsalvess.dovaryn.service.security.ratelimit.RateLimitProtectionService;
 import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
@@ -52,7 +52,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 class AuthenticationServiceTests {
 
   private static final String PROVIDER =
-      "com.lcsalvess.dovaryn.unit.service.security.AuthenticationServiceTests#";
+      "com.lcsalvess.dovaryn.unit.service.security.authentication.AuthenticationServiceTests#";
 
   private static final String TEST_CLIENT_IP = "192.0.2.1";
 

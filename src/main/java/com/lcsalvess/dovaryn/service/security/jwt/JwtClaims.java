@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.service.security;
+package com.lcsalvess.dovaryn.service.security.jwt;
 
 /**
  * Claims from a JWT that has already been validated (signature, issuer, and expiration).

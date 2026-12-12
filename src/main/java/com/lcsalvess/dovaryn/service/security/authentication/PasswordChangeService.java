@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.service.security;
+package com.lcsalvess.dovaryn.service.security.authentication;
 
 import com.lcsalvess.dovaryn.dto.request.security.ChangePasswordRequestDto;
 import com.lcsalvess.dovaryn.entity.user.User;
@@ -9,6 +9,7 @@ import com.lcsalvess.dovaryn.exception.user.InvalidCurrentPasswordException;
 import com.lcsalvess.dovaryn.exception.user.PasswordUnchangedException;
 import com.lcsalvess.dovaryn.exception.user.UserNotFoundException;
 import com.lcsalvess.dovaryn.repository.UserRepository;
+import com.lcsalvess.dovaryn.service.security.CurrentUserService;
 import com.lcsalvess.dovaryn.service.security.ratelimit.PasswordChangeAttempt;
 import com.lcsalvess.dovaryn.service.security.ratelimit.RateLimitProtectionService;
 import com.lcsalvess.dovaryn.util.actor.ActorIds;

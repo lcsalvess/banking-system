@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.service.security;
+package com.lcsalvess.dovaryn.service.security.authentication;
 
 import com.lcsalvess.dovaryn.dto.request.security.LoginRequestDto;
 import com.lcsalvess.dovaryn.dto.response.security.LoginResponseDto;
@@ -6,6 +6,7 @@ import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.exception.security.RateLimitExceededException;
 import com.lcsalvess.dovaryn.service.audit.recording.AuditTrailRecorder;
+import com.lcsalvess.dovaryn.service.security.jwt.JwtService;
 import com.lcsalvess.dovaryn.service.security.ratelimit.LoginAttempt;
 import com.lcsalvess.dovaryn.service.security.ratelimit.RateLimitProtectionService;
 import java.util.UUID;

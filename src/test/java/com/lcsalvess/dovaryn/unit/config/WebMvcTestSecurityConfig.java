@@ -1,8 +1,8 @@
 package com.lcsalvess.dovaryn.unit.config;
 
 import com.lcsalvess.dovaryn.config.time.ClockConfig;
-import com.lcsalvess.dovaryn.service.security.CustomUserDetailsService;
-import com.lcsalvess.dovaryn.service.security.JwtService;
+import com.lcsalvess.dovaryn.service.security.authentication.CustomUserDetailsService;
+import com.lcsalvess.dovaryn.service.security.jwt.JwtService;
 import com.lcsalvess.dovaryn.web.security.handler.RestAuthenticationEntryPoint;
 import org.mockito.Mockito;
 import org.springframework.boot.test.context.TestConfiguration;

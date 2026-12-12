@@ -19,162 +19,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Tests
+  ci-tests:
+    name: CI Tests (PostgreSQL ${{ matrix.postgres_version }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
+
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres_version: [ '18', '19' ]
+        include:
+          - postgres_version: '18'
+            postgres_image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+          - postgres_version: '19'
+            postgres_image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
 
     services:
       postgres:
-        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
-
+        image: ${{ matrix.postgres_image }}
         env:
-          POSTGRES_DB: dovaryn_test
-          POSTGRES_USER: dovaryn_tester
-          POSTGRES_PASSWORD: 'xUOD,5A8B_pG86@T+m9m&:Q~m_WatCkS'
-
-        ports:
-          - 5432:5432
-
-        options: >-
-          --health-cmd "pg_isready -U dovaryn_tester -d dovaryn_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
-    env:
-      SPRING_PROFILES_ACTIVE: test
-      # Non-sensitive JDBC URL for the ephemeral CI PostgreSQL service.
-      DB_TEST_URL: jdbc:postgresql://localhost:5432/dovaryn_test # trufflehog:ignore
-      DB_TEST_USERNAME: dovaryn_tester
-      DB_TEST_PASSWORD: 'xUOD,5A8B_pG86@T+m9m&:Q~m_WatCkS'
-      JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
-      AUDIT_PSEUDONYMIZATION_KEY_TEST: cTHMKEODTQFF3HcP0Vnh0b5A1bwNH8WtByi3OZH4Dbw=
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Configure Java 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-          check-latest: true
-          problem-matcher: true
-          cache: maven
-
-      - name: Run tests
-        run: ./mvnw --batch-mode --no-transfer-progress verify
-
-      - name: Upload JaCoCo coverage report
-        if: success()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: jacoco-coverage-report
-          path: target/site/jacoco/
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload SpotBugs report
-        if: always() && hashFiles('target/spotbugsXml.xml') != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: spotbugs-report
-          path: target/spotbugsXml.xml
-          if-no-files-found: error
-          retention-days: 14
-
-  least-privilege:
-    name: Least-privilege database roles
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    services:
-      postgres:
-        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
-
-        env:
-          POSTGRES_DB: dovaryn_privilege_test
+          POSTGRES_DB: postgres
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: '8y+Va4Df7m7Cqan\`K)D05@6BL852l,<'
-
         ports:
           - 5432:5432
-
         options: >-
-          --health-cmd "pg_isready -U postgres -d dovaryn_privilege_test"
+          --health-cmd "pg_isready -U postgres -d postgres"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
 
-    env:
-      PGPASSWORD: '8y+Va4Df7m7Cqan\`K)D05@6BL852l,<'
-      PRIVILEGE_TEST_DB_URL: jdbc:postgresql://localhost:5432/dovaryn_privilege_test # trufflehog:ignore
-      PRIVILEGE_TEST_MIGRATOR_USER: dovaryn_migrator
-      PRIVILEGE_TEST_MIGRATOR_PASSWORD: '85~^kRNddwqK4w$c7p]5Ucl8;opZT!3h'
-      PRIVILEGE_TEST_APP_USER: dovaryn_api
-      PRIVILEGE_TEST_APP_PASSWORD: '7K6|t)0PcFX\<APY"@6BQPZZemF/a_kP'
-      AUDIT_PSEUDONYMIZATION_KEY_TEST: cTHMKEODTQFF3HcP0Vnh0b5A1bwNH8WtByi3OZH4Dbw=
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Configure Java 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-          check-latest: true
-          problem-matcher: true
-          cache: maven
-
-      - name: Provision database roles
-        run: |
-          psql -h localhost -U postgres -d dovaryn_privilege_test \
-            -v ON_ERROR_STOP=1 -f scripts/db/bootstrap-roles.sql
-
-          psql -h localhost -U postgres -d dovaryn_privilege_test \
-            -v ON_ERROR_STOP=1 \
-            -c "ALTER ROLE dovaryn_migrator PASSWORD '${PRIVILEGE_TEST_MIGRATOR_PASSWORD}'" \
-            -c "ALTER ROLE dovaryn_api PASSWORD '${PRIVILEGE_TEST_APP_PASSWORD}'"
-
-      - name: Run least-privilege smoke tests
-        run: >-
-          ./mvnw --batch-mode --no-transfer-progress test
-          -Dtest=LeastPrivilegeSmokeTests
-          -Dsurefire.failIfNoSpecifiedTests=false
-
-      # Separate step, after the smoke test: that test verifies the migrations
-      # from an empty database, and the end-to-end test leaves it migrated.
-      - name: Run runtime privileges end-to-end tests
-        run: >-
-          ./mvnw --batch-mode --no-transfer-progress test
-          -Dtest=RuntimePrivilegesEndToEndTests
-          -Dsurefire.failIfNoSpecifiedTests=false
-
-  legacy-database-upgrade:
-    name: Legacy database schema upgrade
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    services:
-      postgres:
-        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
-
+      legacy-postgres:
+        image: ${{ matrix.postgres_image }}
         env:
           POSTGRES_DB: dovaryn_legacy_upgrade_ci
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: 'legacy-upgrade-ci-only'
-
         ports:
-          - 5432:5432
-
+          - 5433:5432
         options: >-
           --health-cmd "pg_isready -U postgres -d dovaryn_legacy_upgrade_ci"
           --health-interval 10s
@@ -182,11 +64,16 @@ jobs:
           --health-retries 5
 
     env:
-      LEGACY_UPGRADE_DB_URL: jdbc:postgresql://localhost:5432/dovaryn_legacy_upgrade_ci # trufflehog:ignore
-      LEGACY_UPGRADE_ADMIN_USER: postgres
-      LEGACY_UPGRADE_ADMIN_PASSWORD: 'legacy-upgrade-ci-only'
-      LEGACY_UPGRADE_ALLOWED_HOSTS: localhost
-      PSQL_PATH: psql
+      SPRING_PROFILES_ACTIVE: test
+
+      # Main test database.
+      DB_TEST_URL: jdbc:postgresql://localhost:5432/dovaryn_test # trufflehog:ignore
+      DB_TEST_USERNAME: dovaryn_tester
+      DB_TEST_PASSWORD: 'xUOD,5A8B_pG86@T+m9m&:Q~m_WatCkS'
+
+      # Test-only application secrets.
+      JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      AUDIT_PSEUDONYMIZATION_KEY_TEST: cTHMKEODTQFF3HcP0Vnh0b5A1bwNH8WtByi3OZH4Dbw=
 
     steps:
       - name: Checkout repository
@@ -208,10 +95,97 @@ jobs:
           sudo apt-get update
           sudo apt-get install --no-install-recommends --yes postgresql-client
 
-      - name: Run legacy database upgrade test
+      - name: Provision main test database
+        env:
+          PGPASSWORD: '8y+Va4Df7m7Cqan\`K)D05@6BL852l,<'
+        run: |
+          set -euo pipefail
+
+          psql -h localhost -U postgres -d postgres \
+            -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE dovaryn_tester LOGIN PASSWORD '${DB_TEST_PASSWORD}'"
+
+          createdb -h localhost -U postgres \
+            -O dovaryn_tester dovaryn_test
+
+          createdb -h localhost -U postgres \
+            -O postgres dovaryn_privilege_test
+
+      # Specialized tests are intentionally disabled during verify.
+      # They run below, with their own isolated environments and databases.
+      - name: Run main test suite
+        run: ./mvnw --batch-mode --no-transfer-progress verify
+
+      - name: Provision least-privilege database roles
+        env:
+          PGPASSWORD: '8y+Va4Df7m7Cqan\`K)D05@6BL852l,<'
+          PRIVILEGE_TEST_MIGRATOR_PASSWORD: '85~^kRNddwqK4w$c7p]5Ucl8;opZT!3h'
+          PRIVILEGE_TEST_APP_PASSWORD: '7K6|t)0PcFX\<APY"@6BQPZZemF/a_kP'
+        run: |
+          set -euo pipefail
+
+          psql -h localhost -U postgres -d dovaryn_privilege_test \
+            -v ON_ERROR_STOP=1 -f scripts/db/bootstrap-roles.sql
+
+          psql -h localhost -U postgres -d dovaryn_privilege_test \
+            -v ON_ERROR_STOP=1 \
+            -c "ALTER ROLE dovaryn_migrator PASSWORD '${PRIVILEGE_TEST_MIGRATOR_PASSWORD}'" \
+            -c "ALTER ROLE dovaryn_api PASSWORD '${PRIVILEGE_TEST_APP_PASSWORD}'"
+
+      - name: Run least-privilege smoke tests
+        env:
+          PRIVILEGE_TEST_DB_URL: jdbc:postgresql://localhost:5432/dovaryn_privilege_test # trufflehog:ignore
+          PRIVILEGE_TEST_MIGRATOR_USER: dovaryn_migrator
+          PRIVILEGE_TEST_MIGRATOR_PASSWORD: '85~^kRNddwqK4w$c7p]5Ucl8;opZT!3h'
+          PRIVILEGE_TEST_APP_USER: dovaryn_api
+          PRIVILEGE_TEST_APP_PASSWORD: '7K6|t)0PcFX\<APY"@6BQPZZemF/a_kP'
+        run: >-
+          ./mvnw --batch-mode --no-transfer-progress test
+          -Dtest=LeastPrivilegeSmokeTests
+          -Dsurefire.failIfNoSpecifiedTests=false
+
+      # Must follow the smoke test: the smoke test starts with an empty
+      # database, while this test migrates it and performs runtime operations.
+      - name: Run runtime privileges end-to-end tests
+        env:
+          PRIVILEGE_TEST_DB_URL: jdbc:postgresql://localhost:5432/dovaryn_privilege_test # trufflehog:ignore
+          PRIVILEGE_TEST_MIGRATOR_USER: dovaryn_migrator
+          PRIVILEGE_TEST_MIGRATOR_PASSWORD: '85~^kRNddwqK4w$c7p]5Ucl8;opZT!3h'
+          PRIVILEGE_TEST_APP_USER: dovaryn_api
+          PRIVILEGE_TEST_APP_PASSWORD: '7K6|t)0PcFX\<APY"@6BQPZZemF/a_kP'
+        run: >-
+          ./mvnw --batch-mode --no-transfer-progress test
+          -Dtest=RuntimePrivilegesEndToEndTests
+          -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Run legacy database upgrade tests
+        env:
+          LEGACY_UPGRADE_DB_URL: jdbc:postgresql://localhost:5433/dovaryn_legacy_upgrade_ci # trufflehog:ignore
+          LEGACY_UPGRADE_ADMIN_USER: postgres
+          LEGACY_UPGRADE_ADMIN_PASSWORD: 'legacy-upgrade-ci-only'
+          LEGACY_UPGRADE_ALLOWED_HOSTS: localhost
+          PSQL_PATH: psql
         run: >-
           ./mvnw --batch-mode --no-transfer-progress test
           -Dtest=LegacyDatabaseUpgradeTests
+
+      - name: Upload JaCoCo coverage report
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jacoco-coverage-report-postgres-${{ matrix.postgres_version }}
+          path: target/site/jacoco/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload SpotBugs report
+        if: always() && hashFiles('target/spotbugsXml.xml') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spotbugs-report-postgres-${{ matrix.postgres_version }}
+          path: target/spotbugsXml.xml
+          if-no-files-found: error
+          retention-days: 14
 
   actionlint:
     name: Actionlint

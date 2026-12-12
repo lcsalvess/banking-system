@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.unit.service.security;
+package com.lcsalvess.dovaryn.unit.service.security.authentication;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -10,7 +10,7 @@ import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.exception.user.UserNotFoundException;
 import com.lcsalvess.dovaryn.repository.UserRepository;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
-import com.lcsalvess.dovaryn.service.security.LogoutService;
+import com.lcsalvess.dovaryn.service.security.authentication.LogoutService;
 import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;

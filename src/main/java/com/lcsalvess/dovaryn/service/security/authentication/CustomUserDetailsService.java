@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.service.security;
+package com.lcsalvess.dovaryn.service.security.authentication;
 
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.repository.UserRepository;

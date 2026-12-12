@@ -1,9 +1,10 @@
-package com.lcsalvess.dovaryn.service.security;
+package com.lcsalvess.dovaryn.service.security.authentication;
 
 import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.exception.user.UserNotFoundException;
 import com.lcsalvess.dovaryn.repository.UserRepository;
+import com.lcsalvess.dovaryn.service.security.CurrentUserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

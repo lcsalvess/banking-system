@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.unit.service.security;
+package com.lcsalvess.dovaryn.unit.service.security.authentication;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -7,7 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.repository.UserRepository;
-import com.lcsalvess.dovaryn.service.security.CustomUserDetailsService;
+import com.lcsalvess.dovaryn.service.security.authentication.CustomUserDetailsService;
 import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;

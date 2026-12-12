@@ -1,7 +1,7 @@
 package com.lcsalvess.dovaryn.config.security;
 
 import com.lcsalvess.dovaryn.properties.security.JwtProperties;
-import com.lcsalvess.dovaryn.service.security.JwtService;
+import com.lcsalvess.dovaryn.service.security.jwt.JwtService;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

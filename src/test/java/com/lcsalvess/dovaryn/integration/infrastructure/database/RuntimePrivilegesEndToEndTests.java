@@ -30,7 +30,7 @@ import com.lcsalvess.dovaryn.service.account.generator.AccountNumberGenerator;
 import com.lcsalvess.dovaryn.service.account.generator.GeneratedAccountNumber;
 import com.lcsalvess.dovaryn.service.client.ClientService;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
-import com.lcsalvess.dovaryn.service.security.PasswordChangeService;
+import com.lcsalvess.dovaryn.service.security.authentication.PasswordChangeService;
 import com.lcsalvess.dovaryn.service.transaction.TransactionService;
 import com.lcsalvess.dovaryn.service.transaction.yield.DailyYieldService;
 import com.lcsalvess.dovaryn.service.user.UserService;

@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.unit.service.security;
+package com.lcsalvess.dovaryn.unit.service.security.authentication;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -23,7 +23,7 @@ import com.lcsalvess.dovaryn.exception.user.UserNotFoundException;
 import com.lcsalvess.dovaryn.properties.security.LoginRateLimitProperties;
 import com.lcsalvess.dovaryn.repository.UserRepository;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
-import com.lcsalvess.dovaryn.service.security.PasswordChangeService;
+import com.lcsalvess.dovaryn.service.security.authentication.PasswordChangeService;
 import com.lcsalvess.dovaryn.service.security.ratelimit.PasswordChangeAttempt;
 import com.lcsalvess.dovaryn.service.security.ratelimit.RateLimitProtectionService;
 import com.lcsalvess.dovaryn.testsupport.UserTestFactory;

@@ -8,9 +8,27 @@
     "every weekend"
   ],
   "enabledManagers": [
-    "github-actions"
+    "github-actions",
+    "custom.regex"
   ],
   "automerge": false,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Detect PostgreSQL Docker images in the CI matrix",
+      "managerFilePatterns": [
+        "/^\\.github\\/workflows\\/ci\\.yml$/"
+      ],
+      "matchStringsStrategy": "any",
+      "matchStrings": [
+        "postgres_image:\\s*(?<depName>postgres):(?<currentValue>\\d+)@(?<currentDigest>sha256:[a-f0-9]+)"
+      ],
+      "depTypeTemplate": "service",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker",
+      "autoReplaceStringTemplate": "postgres_image: {{{depName}}}:{{{currentValue}}}@{{{newDigest}}}"
+    }
+  ],
   "packageRules": [
     {
       "matchManagers": [
@@ -30,6 +48,36 @@
       ],
       "matchFileNames": [
         ".github/workflows/ci.yml"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "enabled": true
+    },
+    {
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepTypes": [
+        "service"
+      ],
+      "matchDepNames": [
+        "postgres"
+      ],
+      "matchFileNames": [
+        ".github/workflows/ci.yml"
+      ],
+      "matchUpdateTypes": [
+        "digest"
       ],
       "enabled": true
     }

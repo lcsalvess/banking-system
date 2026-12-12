@@ -28,43 +28,10 @@
       "matchDepNames": [
         "postgres"
       ],
-      "matchDatasources": [
-        "docker"
-      ],
       "matchFileNames": [
         ".github/workflows/ci.yml"
       ],
       "enabled": true
-    },
-    {
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchDepTypes": [
-        "service"
-      ],
-      "matchDepNames": [
-        "postgres"
-      ],
-      "matchDatasources": [
-        "docker"
-      ],
-      "matchFileNames": [
-        ".github/workflows/ci.yml"
-      ],
-      "matchUpdateTypes": [
-        "major",
-        "minor",
-        "patch",
-        "pin",
-        "pinDigest",
-        "lockFileMaintenance",
-        "lockfileUpdate",
-        "rollback",
-        "bump",
-        "replacement"
-      ],
-      "enabled": false
     }
   ]
 }

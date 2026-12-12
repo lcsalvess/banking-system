@@ -42,7 +42,7 @@ jobs:
             build-mode: manual
 
     steps:
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -63,11 +63,11 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
 
-      - name: Build Java application
+      - name: Build Java Application
         if: matrix.language == 'java-kotlin'
         run: ./mvnw --batch-mode --no-transfer-progress -DskipTests package
 
-      - name: Perform CodeQL Analysis
+      - name: Run Analysis
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: "/language:${{ matrix.language }}"

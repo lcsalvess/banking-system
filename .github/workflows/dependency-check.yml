@@ -1,4 +1,4 @@
-name: OWASP Dependency-Check
+name: OWASP
 
 on:
   push:
@@ -35,13 +35,13 @@ concurrency:
 
 jobs:
   dependency-check-pr:
-    name: Dependency vulnerability scan (pull request)
+    name: Dependency-Check (PR)
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master')
     runs-on: ubuntu-latest
     timeout-minutes: 180
 
     steps:
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -55,12 +55,12 @@ jobs:
           problem-matcher: true
           cache: maven
 
-      - name: Get UTC date for cache key
+      - name: Get UTC Date for Cache Key
         id: cache-date
         run: echo "date=$(date -u +'%Y%m%d')" >> "$GITHUB_OUTPUT"
         shell: bash
 
-      - name: Restore Dependency-Check database cache
+      - name: Restore Database Cache
         id: odc-cache-restore
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -70,7 +70,7 @@ jobs:
             ${{ runner.os }}-odc-13.0.0-
           fail-on-cache-miss: true
 
-      - name: Validate Dependency-Check cache freshness
+      - name: Validate Cache Freshness
         env:
           RESTORED_CACHE_KEY: ${{ steps.odc-cache-restore.outputs.cache-matched-key }}
           MAX_CACHE_AGE_DAYS: '8'
@@ -108,7 +108,7 @@ jobs:
           fi
 
           if [[ "$(date -u -d "@$cache_epoch" +%Y%m%d)" != "$cache_date" ]]; then
-            echo "::error::The restored Dependency-Check cache key contains an invalid calendar date: '$RESTORED_CACHE_KEY'."
+            echo "::error::The restored Dependency-Check cache contains an invalid calendar date: '$RESTORED_CACHE_KEY'."
             exit 1
           fi
 
@@ -128,14 +128,14 @@ jobs:
 
           echo "Dependency-Check cache is fresh: key='$RESTORED_CACHE_KEY', age=${age_days} days, maximum=${MAX_CACHE_AGE_DAYS} days."
 
-      - name: Scan dependencies using cached vulnerability data
+      - name: Run Analysis
         run: >-
           ./mvnw --batch-mode --no-transfer-progress
           -DautoUpdate=false
           -DossIndexAnalyzerEnabled=false
           org.owasp:dependency-check-maven:13.0.0:check
 
-      - name: Upload Dependency-Check reports
+      - name: Upload Reports
         if: always() && hashFiles('target/dependency-check-report.html', 'target/dependency-check-report.json') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -147,7 +147,7 @@ jobs:
           retention-days: 14
 
   dependency-check:
-    name: Dependency vulnerability scan (trusted)
+    name: Dependency-Check (Trusted)
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -156,7 +156,7 @@ jobs:
       name: dependency-check
 
     steps:
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -173,12 +173,12 @@ jobs:
           server-username-env-var: GITHUB_ACTOR
           server-password-env-var: SONATYPE_GUIDE_PAT
 
-      - name: Get UTC date for cache key
+      - name: Get UTC Date for Cache Key
         id: cache-date
         run: echo "date=$(date -u +'%Y%m%d')" >> "$GITHUB_OUTPUT"
         shell: bash
 
-      - name: Restore Dependency-Check database cache
+      - name: Restore Database Cache
         id: odc-cache-restore
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -187,7 +187,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-odc-13.0.0-
 
-      - name: Scan dependencies
+      - name: Run Analysis
         run: >-
           ./mvnw --batch-mode --no-transfer-progress
           org.owasp:dependency-check-maven:13.0.0:check
@@ -195,14 +195,14 @@ jobs:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
           SONATYPE_GUIDE_PAT: ${{ secrets.SONATYPE_GUIDE_PAT }}
 
-      - name: Save updated Dependency-Check database
+      - name: Save Updated Database
         if: success() && steps.odc-cache-restore.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.dependency-check-data
           key: ${{ steps.odc-cache-restore.outputs.cache-primary-key }}
 
-      - name: Upload Dependency-Check reports
+      - name: Upload Reports
         if: always() && hashFiles('target/dependency-check-report.html', 'target/dependency-check-report.json') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

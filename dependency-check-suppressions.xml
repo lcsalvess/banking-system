@@ -112,4 +112,54 @@
         <cve>CVE-2026-140391</cve>
     </suppress>
 
+    <suppress until="2026-12-18Z">
+        <notes><![CDATA[
+            Temporary, narrowly scoped suppression for CVE-2026-142546
+            reported by Dependency-Check against Jackson Databind 2.23.0.
+
+            The upstream Jackson release notes associate this CVE with
+            issue #6482. At the time this exception was added, a
+            confirmed released fix for this resolved version had not
+            been established.
+
+            This suppression applies only to this exact Jackson 2
+            artifact version and this CVE. It does not establish that
+            the dependency is safe or remediate the underlying issue.
+
+            References:
+            https://github.com/FasterXML/jackson-databind
+
+            Re-evaluate before 2026-12-18. Remove this exception as
+            soon as a confirmed fixed version is available and adopted.
+            Verify the Dependency-Check result without suppression.
+        ]]></notes>
+        <packageUrl>pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.23.0</packageUrl>
+        <cve>CVE-2026-142546</cve>
+    </suppress>
+
+    <suppress until="2026-12-18Z">
+        <notes><![CDATA[
+            Temporary, narrowly scoped suppression for CVE-2026-142546
+            reported by Dependency-Check against Jackson Databind 3.1.8.
+
+            The upstream Jackson release notes associate this CVE with
+            issue #6482. At the time this exception was added, a
+            confirmed released fix for the Jackson 3.x line had not
+            been established.
+
+            This suppression applies only to this exact Jackson 3
+            artifact version and this CVE. It does not establish that
+            the dependency is safe or remediate the underlying issue.
+
+            References:
+            https://github.com/FasterXML/jackson-databind
+
+            Re-evaluate before 2026-12-18. Remove this exception as
+            soon as a confirmed fixed version is available and adopted.
+            Verify the Dependency-Check result without suppression.
+        ]]></notes>
+        <packageUrl>pkg:maven/tools.jackson.core/jackson-databind@3.1.8</packageUrl>
+        <cve>CVE-2026-142546</cve>
+    </suppress>
+
 </suppressions>

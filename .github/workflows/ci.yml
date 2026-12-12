@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   ci-tests:
-    name: CI Tests (PostgreSQL ${{ matrix.postgres_version }})
+    name: Tests (PostgreSQL ${{ matrix.postgres_version }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
 

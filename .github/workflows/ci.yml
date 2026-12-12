@@ -113,7 +113,7 @@ jobs:
 
       # Specialized tests are intentionally disabled during verify.
       # They run below, with their own isolated environments and databases.
-      - name: Run main test suite
+      - name: Main test suite
         run: ./mvnw --batch-mode --no-transfer-progress verify
 
       - name: Provision least-privilege database roles
@@ -132,7 +132,7 @@ jobs:
             -c "ALTER ROLE dovaryn_migrator PASSWORD '${PRIVILEGE_TEST_MIGRATOR_PASSWORD}'" \
             -c "ALTER ROLE dovaryn_api PASSWORD '${PRIVILEGE_TEST_APP_PASSWORD}'"
 
-      - name: Run least-privilege smoke tests
+      - name: Least-privilege smoke tests
         env:
           PRIVILEGE_TEST_DB_URL: jdbc:postgresql://localhost:5432/dovaryn_privilege_test # trufflehog:ignore
           PRIVILEGE_TEST_MIGRATOR_USER: dovaryn_migrator
@@ -146,7 +146,7 @@ jobs:
 
       # Must follow the smoke test: the smoke test starts with an empty
       # database, while this test migrates it and performs runtime operations.
-      - name: Run runtime privileges end-to-end tests
+      - name: Runtime privileges end-to-end tests
         env:
           PRIVILEGE_TEST_DB_URL: jdbc:postgresql://localhost:5432/dovaryn_privilege_test # trufflehog:ignore
           PRIVILEGE_TEST_MIGRATOR_USER: dovaryn_migrator
@@ -158,7 +158,7 @@ jobs:
           -Dtest=RuntimePrivilegesEndToEndTests
           -Dsurefire.failIfNoSpecifiedTests=false
 
-      - name: Run legacy database upgrade tests
+      - name: Legacy database upgrade tests
         env:
           LEGACY_UPGRADE_DB_URL: jdbc:postgresql://localhost:5433/dovaryn_legacy_upgrade_ci # trufflehog:ignore
           LEGACY_UPGRADE_ADMIN_USER: postgres

@@ -46,9 +46,8 @@
             Dependency-Check identifies the vulnerable JavaScript
             component as pkg:javascript/DOMPurify@3.4.17 inside
             swagger-ui-5.35.1.jar, in both swagger-ui-bundle.js and
-            swagger-ui-es-bundle.js. The suppression therefore matches
-            the detected JavaScript package and is restricted to this
-            Swagger UI archive by its file path.
+            swagger-ui-es-bundle.js. This rule uses the containing
+            archive path to target only this embedded dependency.
 
             Adding a standalone DOMPurify dependency does not replace
             or patch either embedded bundle. The upstream fix is
@@ -73,7 +72,6 @@
             that Dependency-Check no longer reports the finding
             without suppression.
         ]]></notes>
-        <packageUrl>pkg:javascript/DOMPurify@3.4.17</packageUrl>
         <filePath regex="true">.*swagger-ui-5\.35\.1\.jar.*</filePath>
         <cve>CVE-2026-144292</cve>
     </suppress>
@@ -86,9 +84,8 @@
             Dependency-Check identifies the vulnerable JavaScript
             component as pkg:javascript/DOMPurify@3.4.17 inside
             swagger-ui-5.35.1.jar, in both swagger-ui-bundle.js and
-            swagger-ui-es-bundle.js. The suppression therefore matches
-            the detected JavaScript package and is restricted to this
-            Swagger UI archive by its file path.
+            swagger-ui-es-bundle.js. This rule uses the containing
+            archive path to target only this embedded dependency.
 
             DOMPurify 3.4.18 fixes this finding. Adding a standalone
             DOMPurify dependency does not replace or patch either
@@ -111,7 +108,6 @@
             that Dependency-Check no longer reports the finding
             without suppression.
         ]]></notes>
-        <packageUrl>pkg:javascript/DOMPurify@3.4.17</packageUrl>
         <filePath regex="true">.*swagger-ui-5\.35\.1\.jar.*</filePath>
         <cve>CVE-2026-140391</cve>
     </suppress>

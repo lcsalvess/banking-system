@@ -41,71 +41,74 @@
     <suppress until="2027-02-01Z">
         <notes><![CDATA[
             Temporary, narrowly scoped suppression for CVE-2026-144292
-            reported in the DOMPurify code embedded in the Swagger UI
-            WebJar 5.36.0.
+            detected in DOMPurify 3.4.17 embedded in Swagger UI 5.35.1.
 
-            DOMPurify 3.4.17 is bundled directly into both
-            swagger-ui-bundle.js and swagger-ui-es-bundle.js.
+            Dependency-Check identifies the vulnerable JavaScript
+            component as pkg:javascript/DOMPurify@3.4.17 inside
+            swagger-ui-5.35.1.jar, in both swagger-ui-bundle.js and
+            swagger-ui-es-bundle.js. This rule uses the containing
+            archive path to target only this embedded dependency.
+
             Adding a standalone DOMPurify dependency does not replace
-            or patch either embedded bundle.
+            or patch either embedded bundle. The upstream fix is
+            available in DOMPurify 3.5.0, but the detected Swagger UI
+            archive still contains version 3.4.17.
 
-            The upstream fix is available in DOMPurify 3.5.0, but the
-            Swagger UI 5.36.0 WebJar currently under evaluation still
-            contains DOMPurify 3.4.17. Swagger UI is enabled only in
-            the local profile and is not exposed in production; this
-            reduces exposure but does not remove the underlying issue.
+            Swagger UI is enabled only in the local profile and is not
+            exposed in production. This reduces exposure but does not
+            remove the underlying vulnerability.
 
-            This suppression is temporary and exists only to prevent
-            this specific Swagger UI WebJar finding from blocking the
-            Dependency-Check gate while an upstream corrected WebJar
-            is unavailable. It is not a vulnerability fix.
+            This is a temporary Dependency-Check reporting exception,
+            not a vulnerability fix. It is limited to the DOMPurify
+            finding inside swagger-ui-5.35.1.jar.
 
             References:
             https://nvd.nist.gov/vuln/detail/CVE-2026-144292
             https://github.com/advisories/GHSA-hrxw-jjj6-2g2j
             https://github.com/cure53/DOMPurify/releases/tag/3.5.0
-            https://github.com/swagger-api/swagger-ui/releases
 
-            Re-evaluate before 2027-02-01. Remove this suppression as
-            soon as a corrected WebJar is adopted and verify that
-            Dependency-Check no longer reports the finding without
-            suppression.
+            Re-evaluate before 2027-02-01. Remove this suppression
+            after adopting a corrected Swagger UI archive and verify
+            that Dependency-Check no longer reports the finding
+            without suppression.
         ]]></notes>
-        <packageUrl>pkg:maven/org.webjars/swagger-ui@5.36.0</packageUrl>
+        <filePath regex="true">.*swagger-ui-5\.35\.1\.jar.*</filePath>
         <cve>CVE-2026-144292</cve>
     </suppress>
 
     <suppress until="2027-02-01Z">
         <notes><![CDATA[
             Temporary, narrowly scoped suppression for CVE-2026-140391
-            reported in the DOMPurify code embedded in the Swagger UI
-            WebJar 5.36.0.
+            detected in DOMPurify 3.4.17 embedded in Swagger UI 5.35.1.
 
-            DOMPurify 3.4.17 is bundled directly into both
-            swagger-ui-bundle.js and swagger-ui-es-bundle.js.
-            The affected DOMPurify release is fixed in 3.4.18.
-            Adding a standalone DOMPurify dependency does not replace
-            or patch either embedded bundle.
+            Dependency-Check identifies the vulnerable JavaScript
+            component as pkg:javascript/DOMPurify@3.4.17 inside
+            swagger-ui-5.35.1.jar, in both swagger-ui-bundle.js and
+            swagger-ui-es-bundle.js. This rule uses the containing
+            archive path to target only this embedded dependency.
 
-            Swagger UI is enabled only in the local profile and is
-            not exposed in production. This reduces exposure but does
-            not remove the underlying issue.
+            DOMPurify 3.4.18 fixes this finding. Adding a standalone
+            DOMPurify dependency does not replace or patch either
+            embedded bundle.
 
-            This suppression is temporary and exists only to prevent
-            this specific Swagger UI WebJar finding from blocking
-            the Dependency-Check gate while an upstream corrected
-            WebJar is unavailable. It is not a vulnerability fix.
+            Swagger UI is enabled only in the local profile and is not
+            exposed in production. This reduces exposure but does not
+            remove the underlying vulnerability.
+
+            This is a temporary Dependency-Check reporting exception,
+            not a vulnerability fix. It is limited to the DOMPurify
+            finding inside swagger-ui-5.35.1.jar.
 
             References:
             https://github.com/advisories/GHSA-qm7q-q8h9-jg8q
             https://github.com/cure53/DOMPurify/releases
 
-            Re-evaluate before 2027-02-01. Remove this suppression as
-            soon as a corrected WebJar is adopted and verify that
-            Dependency-Check no longer reports the finding without
-            suppression.
+            Re-evaluate before 2027-02-01. Remove this suppression
+            after adopting a corrected Swagger UI archive and verify
+            that Dependency-Check no longer reports the finding
+            without suppression.
         ]]></notes>
-        <packageUrl>pkg:maven/org.webjars/swagger-ui@5.36.0</packageUrl>
+        <filePath regex="true">.*swagger-ui-5\.35\.1\.jar.*</filePath>
         <cve>CVE-2026-140391</cve>
     </suppress>
 

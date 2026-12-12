@@ -3,7 +3,7 @@
 [![CI](https://github.com/lcsalvess/banking-system/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/lcsalvess/banking-system/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/lcsalvess/banking-system/actions/workflows/codeql.yml/badge.svg?branch=master)](https://github.com/lcsalvess/banking-system/actions/workflows/codeql.yml)
 [![OWASP Dependency-Check](https://github.com/lcsalvess/banking-system/actions/workflows/dependency-check.yml/badge.svg?branch=master)](https://github.com/lcsalvess/banking-system/actions/workflows/dependency-check.yml)
-[![Zizmor](https://github.com/lcsalvess/banking-system/actions/workflows/zizmor.yml/badge.svg?branch=master)](https://github.com/lcsalvess/banking-system/actions/workflows/zizmor.yml)
+[![Security](https://github.com/lcsalvess/banking-system/actions/workflows/security.yml/badge.svg?branch=master)](https://github.com/lcsalvess/banking-system/actions/workflows/security.yml)
 
 ## About
 

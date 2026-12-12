@@ -1,4 +1,4 @@
-name: Semantic Pull Request
+name: PR Title
 
 on:
   pull_request:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Validate PR title
+    name: Validated
     runs-on: ubuntu-latest
     timeout-minutes: 5
 

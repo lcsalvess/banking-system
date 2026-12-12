@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   zizmor-pr:
-    name: GitHub Actions security audit (PR)
+    name: Audit (PR)
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -47,7 +47,7 @@ jobs:
           annotations: true
 
   zizmor-sarif:
-    name: GitHub Actions security audit (SARIF)
+    name: Audit (SARIF)
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15

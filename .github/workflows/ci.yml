@@ -65,6 +65,7 @@ jobs:
 
     env:
       SPRING_PROFILES_ACTIVE: test
+      SKIP_QUALITY_CHECKS: ${{ matrix.postgres_version == '19' && 'true' || 'false' }}
 
       # Main test database.
       DB_TEST_URL: jdbc:postgresql://localhost:5432/dovaryn_test # trufflehog:ignore
@@ -76,7 +77,7 @@ jobs:
       AUDIT_PSEUDONYMIZATION_KEY_TEST: cTHMKEODTQFF3HcP0Vnh0b5A1bwNH8WtByi3OZH4Dbw=
 
     steps:
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -90,12 +91,12 @@ jobs:
           problem-matcher: true
           cache: maven
 
-      - name: Install PostgreSQL client
+      - name: Install PostgreSQL Client
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends --yes postgresql-client
 
-      - name: Provision main test database
+      - name: Provision Main Test Database
         env:
           PGPASSWORD: '8y+Va4Df7m7Cqan\`K)D05@6BL852l,<'
         run: |
@@ -113,10 +114,28 @@ jobs:
 
       # Specialized tests are intentionally disabled during verify.
       # They run below, with their own isolated environments and databases.
-      - name: Main test suite
-        run: ./mvnw --batch-mode --no-transfer-progress verify
+      - name: Main Suite
+        shell: bash
+        run: |
+          set -euo pipefail
 
-      - name: Provision least-privilege database roles
+          maven_args=(
+            --batch-mode
+            --no-transfer-progress
+            verify
+          )
+
+          if [[ "$SKIP_QUALITY_CHECKS" == "true" ]]; then
+            maven_args+=(
+              -Djacoco.skip=true
+              -Dspotbugs.skip=true
+              -Dcheckstyle.skip=true
+            )
+          fi
+
+          ./mvnw "${maven_args[@]}"
+
+      - name: Provision Database Roles
         env:
           PGPASSWORD: '8y+Va4Df7m7Cqan\`K)D05@6BL852l,<'
           PRIVILEGE_TEST_MIGRATOR_PASSWORD: '85~^kRNddwqK4w$c7p]5Ucl8;opZT!3h'
@@ -132,7 +151,7 @@ jobs:
             -c "ALTER ROLE dovaryn_migrator PASSWORD '${PRIVILEGE_TEST_MIGRATOR_PASSWORD}'" \
             -c "ALTER ROLE dovaryn_api PASSWORD '${PRIVILEGE_TEST_APP_PASSWORD}'"
 
-      - name: Least-privilege smoke tests
+      - name: Least-Privilege Smoke Tests
         env:
           PRIVILEGE_TEST_DB_URL: jdbc:postgresql://localhost:5432/dovaryn_privilege_test # trufflehog:ignore
           PRIVILEGE_TEST_MIGRATOR_USER: dovaryn_migrator
@@ -143,10 +162,11 @@ jobs:
           ./mvnw --batch-mode --no-transfer-progress test
           -Dtest=LeastPrivilegeSmokeTests
           -Dsurefire.failIfNoSpecifiedTests=false
+          -Djacoco.skip="$SKIP_QUALITY_CHECKS"
 
       # Must follow the smoke test: the smoke test starts with an empty
       # database, while this test migrates it and performs runtime operations.
-      - name: Runtime privileges end-to-end tests
+      - name: Runtime Privileges E2E
         env:
           PRIVILEGE_TEST_DB_URL: jdbc:postgresql://localhost:5432/dovaryn_privilege_test # trufflehog:ignore
           PRIVILEGE_TEST_MIGRATOR_USER: dovaryn_migrator
@@ -157,8 +177,9 @@ jobs:
           ./mvnw --batch-mode --no-transfer-progress test
           -Dtest=RuntimePrivilegesEndToEndTests
           -Dsurefire.failIfNoSpecifiedTests=false
+          -Djacoco.skip="$SKIP_QUALITY_CHECKS"
 
-      - name: Legacy database upgrade tests
+      - name: Legacy Database Upgrade
         env:
           LEGACY_UPGRADE_DB_URL: jdbc:postgresql://localhost:5433/dovaryn_legacy_upgrade_ci # trufflehog:ignore
           LEGACY_UPGRADE_ADMIN_USER: postgres
@@ -168,21 +189,22 @@ jobs:
         run: >-
           ./mvnw --batch-mode --no-transfer-progress test
           -Dtest=LegacyDatabaseUpgradeTests
+          -Djacoco.skip="$SKIP_QUALITY_CHECKS"
 
-      - name: Upload JaCoCo coverage report
-        if: success()
+      - name: JaCoCo Report
+        if: always() && matrix.postgres_version == '18' && hashFiles('target/site/jacoco/index.html') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: jacoco-coverage-report-postgres-${{ matrix.postgres_version }}
+          name: jacoco-coverage-report-postgres-18
           path: target/site/jacoco/
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload SpotBugs report
-        if: always() && hashFiles('target/spotbugsXml.xml') != ''
+      - name: SpotBugs Report
+        if: always() && matrix.postgres_version == '18' && hashFiles('target/spotbugsXml.xml') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: spotbugs-report-postgres-${{ matrix.postgres_version }}
+          name: spotbugs-report-postgres-18
           path: target/spotbugsXml.xml
           if-no-files-found: error
           retention-days: 14
@@ -193,12 +215,12 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Download and verify actionlint
+      - name: Download and Verify
         env:
           ACTIONLINT_VERSION: 1.7.12
           ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
@@ -218,7 +240,7 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
           chmod +x "$RUNNER_TEMP/actionlint"
 
-      - name: Lint GitHub Actions workflows
+      - name: Lint GitHub Actions Workflows
         shell: bash
         run: |
           "$RUNNER_TEMP/actionlint" -color

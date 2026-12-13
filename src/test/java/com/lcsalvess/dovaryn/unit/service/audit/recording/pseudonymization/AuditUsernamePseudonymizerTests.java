@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.unit.service.audit.recording;
+package com.lcsalvess.dovaryn.unit.service.audit.recording.pseudonymization;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.lcsalvess.dovaryn.properties.audit.AuditPseudonymizationProperties;
-import com.lcsalvess.dovaryn.service.audit.recording.AuditUsernamePseudonymizer;
+import com.lcsalvess.dovaryn.service.audit.recording.pseudonymization.AuditUsernamePseudonymizer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -23,7 +23,7 @@ import com.lcsalvess.dovaryn.service.security.authentication.CustomUserDetailsSe
 import com.lcsalvess.dovaryn.service.security.jwt.JwtClaims;
 import com.lcsalvess.dovaryn.service.security.jwt.JwtService;
 import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
-import com.lcsalvess.dovaryn.web.audit.AuditRequestAttributes;
+import com.lcsalvess.dovaryn.web.audit.request.AuditRequestAttributes;
 import com.lcsalvess.dovaryn.web.security.filter.JwtAuthenticationFilter;
 import com.lcsalvess.dovaryn.web.security.handler.RestAuthenticationEntryPoint;
 import io.jsonwebtoken.MalformedJwtException;

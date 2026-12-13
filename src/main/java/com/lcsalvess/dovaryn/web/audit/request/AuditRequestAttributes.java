@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.web.audit;
+package com.lcsalvess.dovaryn.web.audit.request;
 
 /**
  * Request attributes used to pass information from the security filter chain

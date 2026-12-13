@@ -13,7 +13,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param password initial administrator's raw password
  * @param required whether administrator bootstrap is mandatory
  */
-@ConfigurationProperties(prefix = "app.admin.bootstrap")
+@ConfigurationProperties(prefix = "bootstrap.admin")
 public record AdminBootstrapProperties(
     @DefaultValue("") String fullName,
     @DefaultValue("") String username,

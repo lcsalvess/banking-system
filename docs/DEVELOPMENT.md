@@ -93,7 +93,7 @@ The `local` profile is intended for development, `prod` for production deploymen
 
 The base `application.properties` file contains shared configuration, while database connection details and credentials are provided by the profile-specific configuration files.
 
-The `app.admin.bootstrap.required` property defaults to `true`; only `local` and `test` disable this requirement.
+The `bootstrap.admin.required` property defaults to `true`; only `local` and `test` disable this requirement.
 
 Use the `local` profile for development.
 
@@ -134,7 +134,7 @@ Each profile requires its corresponding audit pseudonymization key. The key must
 
 Keep each key stable to preserve consistent pseudonyms across audit events. Rotating the key changes the pseudonyms generated for subsequent events; existing append-only audit records are not rewritten. Never commit local or production keys to source control. The test key configured in CI is a public test-only fixture and must never be reused outside automated tests.
 
-`Conditional` means these variables are required only when no `ADMIN` account exists and `app.admin.bootstrap.required=true`. When bootstrap is optional, they may be omitted.
+`Conditional` means these variables are required only when no `ADMIN` account exists and `bootstrap.admin.required=true`. When bootstrap is optional, they may be omitted.
 
 The application and Flyway use separate database credentials in the `local` and `prod` profiles.
 

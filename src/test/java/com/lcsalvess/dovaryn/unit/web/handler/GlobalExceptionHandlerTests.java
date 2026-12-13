@@ -27,6 +27,8 @@ import com.lcsalvess.dovaryn.exception.user.InvalidCurrentPasswordException;
 import com.lcsalvess.dovaryn.exception.user.PasswordUnchangedException;
 import com.lcsalvess.dovaryn.unit.config.WebMvcTestSecurityConfig;
 import com.lcsalvess.dovaryn.web.handler.GlobalExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.authentication.AuthenticationExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.authorization.AuthorizationExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.validation.ValidationErrorMapper;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;
@@ -94,6 +96,8 @@ import org.springframework.web.bind.annotation.RestController;
     WebMvcTestSecurityConfig.class,
     GlobalExceptionHandler.class,
     ValidationErrorMapper.class,
+    AuthenticationExceptionHandler.class,
+    AuthorizationExceptionHandler.class,
     GlobalExceptionHandlerTests.TestController.class
 })
 class GlobalExceptionHandlerTests {
@@ -1123,21 +1127,26 @@ class GlobalExceptionHandlerTests {
     return new PSQLException(new ServerErrorMessage(serverError.toString()));
   }
 
-  private static List<ILoggingEvent> captureHandlerLogs(ThrowingAction action)
-      throws Exception {
+  private static List<ILoggingEvent> captureHandlerLogs(
+      ThrowingAction action
+  ) throws Exception {
 
-    Logger handlerLogger =
-        (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    List<Logger> handlerLoggers = List.of(
+        (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class),
+        (Logger) LoggerFactory.getLogger(AuthenticationExceptionHandler.class),
+        (Logger) LoggerFactory.getLogger(AuthorizationExceptionHandler.class)
+    );
 
     ListAppender<ILoggingEvent> appender = new ListAppender<>();
     appender.start();
-    handlerLogger.addAppender(appender);
+
+    handlerLoggers.forEach(logger -> logger.addAppender(appender));
 
     try {
       action.run();
       return List.copyOf(appender.list);
     } finally {
-      handlerLogger.detachAppender(appender);
+      handlerLoggers.forEach(logger -> logger.detachAppender(appender));
       appender.stop();
     }
   }

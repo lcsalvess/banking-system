@@ -6,6 +6,8 @@ import com.lcsalvess.dovaryn.exception.base.BusinessException;
 import com.lcsalvess.dovaryn.exception.database.DatabaseConstraint;
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.exception.security.RateLimitExceededException;
+import com.lcsalvess.dovaryn.web.handler.authentication.AuthenticationExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.authorization.AuthorizationExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.validation.ValidationErrorMapper;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -20,7 +22,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.core.NestedExceptionUtils;
-import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -35,7 +36,6 @@ import org.springframework.security.authentication.AuthenticationServiceExceptio
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.transaction.CannotCreateTransactionException;
-import org.springframework.transaction.TransactionException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -59,13 +59,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   private final Clock clock;
   private final ValidationErrorMapper validationErrorMapper;
+  private final AuthenticationExceptionHandler authenticationExceptionHandler;
+  private final AuthorizationExceptionHandler authorizationExceptionHandler;
 
   public GlobalExceptionHandler(
       Clock clock,
-      ValidationErrorMapper validationErrorMapper
+      ValidationErrorMapper validationErrorMapper,
+      AuthenticationExceptionHandler authenticationExceptionHandler,
+      AuthorizationExceptionHandler authorizationExceptionHandler
   ) {
     this.clock = clock;
     this.validationErrorMapper = validationErrorMapper;
+    this.authenticationExceptionHandler = authenticationExceptionHandler;
+    this.authorizationExceptionHandler = authorizationExceptionHandler;
   }
 
   // -------------- AUTHENTICATION ---------
@@ -78,21 +84,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   @ExceptionHandler(BadCredentialsException.class)
   @ResponseStatus(HttpStatus.UNAUTHORIZED)
   public ApiErrorResponse handleBadCredentials() {
-    log.warn("Authentication failed: invalid credentials.");
-
-    return ApiErrorResponse.of(
-        clock,
-        HttpStatus.UNAUTHORIZED.value(),
-        ApiErrorMessages.INVALID_CREDENTIALS
-    );
+    return authenticationExceptionHandler.handleBadCredentials();
   }
 
   /**
    * Handles internal authentication processing failures, such as database
-   * outages during login, which Spring Security may wrap in an
-   * InternalAuthenticationServiceException.
-   *
-   * <p>These failures are not credential errors and must not be reported as HTTP 401.
+   * outages during login.
    *
    * @param exception the authentication service exception
    * @return the standardized error response with the appropriate HTTP status
@@ -101,39 +98,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   public ResponseEntity<ApiErrorResponse> handleAuthenticationServiceException(
       AuthenticationServiceException exception) {
 
-    if (isDatabaseFailure(exception)) {
-      log.error(
-          "Authentication unavailable: database failure. exceptionType={}, rootCauseType={}",
-          exception.getClass().getSimpleName(),
-          rootCauseTypeOf(exception)
-      );
-
-      return ResponseEntity
-          .status(HttpStatus.SERVICE_UNAVAILABLE)
-          .body(ApiErrorResponse.of(
-              clock,
-              HttpStatus.SERVICE_UNAVAILABLE.value(),
-              ApiErrorMessages.DATABASE_TEMPORARILY_UNAVAILABLE
-          ));
-    }
-
-    log.error(
-        "Authentication failed due to an internal error. exceptionType={}, rootCauseType={}",
-        exception.getClass().getSimpleName(),
-        rootCauseTypeOf(exception)
-    );
-
-    return ResponseEntity
-        .status(HttpStatus.INTERNAL_SERVER_ERROR)
-        .body(ApiErrorResponse.of(
-            clock,
-            HttpStatus.INTERNAL_SERVER_ERROR.value(),
-            ApiErrorMessages.INTERNAL_SERVER_ERROR
-        ));
+    return authenticationExceptionHandler
+        .handleAuthenticationServiceException(exception);
   }
 
   /**
-   * Handles authentication failures that cannot be classified as invalid credentials.
+   * Handles authentication failures that cannot be classified as invalid
+   * credentials or internal authentication service failures.
    *
    * @param exception the authentication exception
    * @return the standardized unauthorized error response
@@ -143,16 +114,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   public ApiErrorResponse handleAuthenticationException(
       AuthenticationException exception) {
 
-    log.warn(
-        "Authentication failed: exceptionType={}",
-        exception.getClass().getSimpleName()
-    );
-
-    return ApiErrorResponse.of(
-        clock,
-        HttpStatus.UNAUTHORIZED.value(),
-        ApiErrorMessages.AUTHENTICATION_FAILED
-    );
+    return authenticationExceptionHandler
+        .handleAuthenticationException(exception);
   }
 
   /**
@@ -165,39 +128,23 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
    */
   @ExceptionHandler(RateLimitExceededException.class)
   public ResponseEntity<ApiErrorResponse> handleRateLimitExceeded(
-      RateLimitExceededException exception
-  ) {
-    // The operation, scope, and subject are already recorded by RateLimitProtectionService.
-    return ResponseEntity
-        .status(HttpStatus.TOO_MANY_REQUESTS)
-        .header(
-            HttpHeaders.RETRY_AFTER,
-            Long.toString(exception.getRetryAfterSeconds())
-        )
-        .body(ApiErrorResponse.of(
-            clock,
-            HttpStatus.TOO_MANY_REQUESTS.value(),
-            exception.getMessage()
-        ));
+      RateLimitExceededException exception) {
+
+    return authenticationExceptionHandler.handleRateLimitExceeded(exception);
   }
 
   // -------------- AUTHORIZATION ---------
 
   /**
-   * Handles authorization failures when the authenticated user lacks the required permissions.
+   * Handles authorization failures when the authenticated user lacks
+   * the required permissions.
    *
    * @return the standardized forbidden error response
    */
   @ExceptionHandler(AccessDeniedException.class)
   @ResponseStatus(HttpStatus.FORBIDDEN)
   public ApiErrorResponse handleAuthorizationDenied() {
-    log.warn("Access denied: user is not authorized to perform the operation.");
-
-    return ApiErrorResponse.of(
-        clock,
-        HttpStatus.FORBIDDEN.value(),
-        ApiErrorMessages.ACCESS_DENIED_RESOURCE
-    );
+    return authorizationExceptionHandler.handleAuthorizationDenied();
   }
 
   // -------------- BUSINESS RULES ---------
@@ -661,20 +608,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       DatabaseConstraint.USER_USERNAME_RESERVED,
       ApiErrorMessages.RESERVED_USERNAME
   );
-
-  private static boolean isDatabaseFailure(Throwable throwable) {
-    for (Throwable cause = throwable;
-         cause != null;
-         cause = cause.getCause()) {
-
-      if (cause instanceof DataAccessException
-          || cause instanceof TransactionException) {
-        return true;
-      }
-    }
-
-    return false;
-  }
 
   private static String rootCauseTypeOf(Throwable throwable) {
     Throwable rootCause = NestedExceptionUtils.getRootCause(throwable);

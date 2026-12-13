@@ -1,5 +1,6 @@
-package com.lcsalvess.dovaryn.web.audit;
+package com.lcsalvess.dovaryn.web.audit.failure;
 
+import com.lcsalvess.dovaryn.web.audit.request.AuditRequestAttributes;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.NonNull;

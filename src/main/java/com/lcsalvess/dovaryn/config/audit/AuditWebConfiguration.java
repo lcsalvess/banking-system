@@ -1,8 +1,8 @@
 package com.lcsalvess.dovaryn.config.audit;
 
 import com.lcsalvess.dovaryn.service.audit.recording.AuditTrailRecorder;
-import com.lcsalvess.dovaryn.web.audit.AuditExceptionCaptureResolver;
 import com.lcsalvess.dovaryn.web.audit.AuditTrailFilter;
+import com.lcsalvess.dovaryn.web.audit.failure.AuditExceptionCaptureResolver;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;

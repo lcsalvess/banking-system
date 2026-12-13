@@ -1,11 +1,11 @@
-package com.lcsalvess.dovaryn.unit.web.audit;
+package com.lcsalvess.dovaryn.unit.web.audit.failure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-import com.lcsalvess.dovaryn.web.audit.AuditExceptionCaptureResolver;
-import com.lcsalvess.dovaryn.web.audit.AuditRequestAttributes;
+import com.lcsalvess.dovaryn.web.audit.failure.AuditExceptionCaptureResolver;
+import com.lcsalvess.dovaryn.web.audit.request.AuditRequestAttributes;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.Ordered;

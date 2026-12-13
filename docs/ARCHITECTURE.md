@@ -35,12 +35,16 @@ src/main/java/com/lcsalvess/dovaryn
 ├── service/            # Business rules and application logic
 │   ├── account/        # Account operations, row locking and account number generation
 │   ├── address/        # Address-resolution application logic
-│   ├── audit/          # Audit recording, queries and snapshots
+│   ├── audit/          # Audit services, recording, queries and snapshots
 │   │   ├── contract/   # Shared audit query contracts
 │   │   ├── listener/   # In-transaction audit event listener
 │   │   ├── policy/     # Audit policies
 │   │   ├── query/      # Audit queries and snapshots
-│   │   └── recording/  # Audit recording and pseudonymization
+│   │   └── recording/      # Detached audit event recording and supporting components
+│   │       ├── deduplication/  # Deduplication keys, reservations and expiration
+│   │       ├── event/          # Detached audit event construction and record model
+│   │       ├── pseudonymization/ # Audit username pseudonymization
+│   │       └── writing/        # Best-effort audit persistence and infrastructure backoff
 │   ├── client/         # Client operations
 │   ├── security/       # Authentication, JWT, password changes and current user
 │   ├── transaction/    # Financial operations
@@ -65,7 +69,9 @@ src/main/java/com/lcsalvess/dovaryn
 │   └── username/
 │       └── reserved/
 └── web/                # HTTP entry points and web infrastructure
-    ├── audit/          # Audit filters, exception capture and request attributes
+    ├── audit/              # Audit filters and HTTP audit infrastructure
+    │   ├── failure/        # Exception capture and HTTP failure classification
+    │   └── request/        # Request attributes, selection and endpoint sanitization
     ├── controller/    # REST endpoints and HTTP request mappers
     │   ├── account/
     │   ├── audit/
@@ -121,9 +127,9 @@ controller, which maps it to a response DTO and produces the HTTP response.
 Audit events follow two paths:
 
 - **In the operation's transaction.** `AuditService#recordSuccess` uses `Propagation.MANDATORY`, so the event commits or rolls back together with the business change. A failure to write it prevents the operation from committing.
-- **Outside the transaction.** `AuditTrailRecorder` writes login events and HTTP outcomes through `AuditService#recordDetached` (`REQUIRES_NEW`). It is best-effort, deduplicates repeated events, pauses writes after database availability failures, and must not be called inside an active transaction.
+- **Outside the transaction.** `AuditTrailRecorder` writes login events and HTTP outcomes through `AuditService#recordDetached` (`REQUIRES_NEW`). It is best-effort and must not be called inside an active transaction. The recorder only orchestrates: `AuditEventFactory` builds the records, `AuditEventDeduplicator` suppresses repeated events within a window, and `AuditEventWriter` performs the write and pauses writes after database availability failures.
 
-`AuditTrailFilter` is registered as a servlet filter with `Ordered.HIGHEST_PRECEDENCE + 10`, outside the Spring Security chain, and records the outcome in a `finally` block, so it sees the final status of 401/403 responses produced by the security handlers and of requests whose chain throws. Three details connect it to the rest of the request:
+`AuditTrailFilter` is registered as a servlet filter with `Ordered.HIGHEST_PRECEDENCE + 10`, outside the Spring Security chain, and records the outcome in a `finally` block, so it sees the final status of 401/403 responses produced by the security handlers and of requests whose chain throws. It only orchestrates: `AuditRequestSelectionPolicy` decides what is recorded, `AuditEndpointPathSanitizer` resolves the stored path, and `AuditFailureReasonMapper` resolves the failure reason. Three details connect it to the rest of the request:
 
 - The `SecurityContext` is already cleared when the filter records, so `JwtAuthenticationFilter` stores the authenticated user in a request attribute (`AuditRequestAttributes`).
 - `AuditExceptionCaptureResolver` is registered as the first `HandlerExceptionResolver`. It only stores the exception in a request attribute and returns `null`, so `GlobalExceptionHandler` still builds the response.

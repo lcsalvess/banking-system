@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.unit.service.audit.recording;
+package com.lcsalvess.dovaryn.unit.service.audit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -15,7 +15,7 @@ import com.lcsalvess.dovaryn.entity.audit.AuditEventType;
 import com.lcsalvess.dovaryn.entity.audit.AuditOutcome;
 import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.repository.audit.AuditEventRepository;
-import com.lcsalvess.dovaryn.service.audit.recording.AuditService;
+import com.lcsalvess.dovaryn.service.audit.AuditService;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
 import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
 import java.time.Clock;

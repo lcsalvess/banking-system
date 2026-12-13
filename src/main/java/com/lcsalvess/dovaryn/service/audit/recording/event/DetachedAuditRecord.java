@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.service.audit.recording;
+package com.lcsalvess.dovaryn.service.audit.recording.event;
 
 import com.lcsalvess.dovaryn.entity.audit.AuditActorType;
 import com.lcsalvess.dovaryn.entity.audit.AuditEntityType;
@@ -36,7 +36,7 @@ public record DetachedAuditRecord(
 
   static final int MAX_USERNAME_LENGTH = 20;
   static final int MAX_ENTITY_ID_LENGTH = 64;
-  static final String UNKNOWN_ENTITY_ID = "UNKNOWN";
+  public static final String UNKNOWN_ENTITY_ID = "UNKNOWN";
   static final String UNSPECIFIED_REASON = "UNSPECIFIED";
 
   private static final Pattern REASON_PATTERN =

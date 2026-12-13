@@ -1,6 +1,7 @@
-package com.lcsalvess.dovaryn.service.audit.recording;
+package com.lcsalvess.dovaryn.service.audit.recording.pseudonymization;
 
 import com.lcsalvess.dovaryn.properties.audit.AuditPseudonymizationProperties;
+import com.lcsalvess.dovaryn.service.audit.recording.event.DetachedAuditRecord;
 import com.lcsalvess.dovaryn.util.normalization.UsernameNormalizer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;

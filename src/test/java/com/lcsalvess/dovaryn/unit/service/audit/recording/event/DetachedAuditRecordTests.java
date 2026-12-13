@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.unit.service.audit.recording;
+package com.lcsalvess.dovaryn.unit.service.audit.recording.event;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -8,7 +8,7 @@ import com.lcsalvess.dovaryn.entity.audit.AuditActorType;
 import com.lcsalvess.dovaryn.entity.audit.AuditEntityType;
 import com.lcsalvess.dovaryn.entity.audit.AuditEventType;
 import com.lcsalvess.dovaryn.entity.audit.AuditOutcome;
-import com.lcsalvess.dovaryn.service.audit.recording.DetachedAuditRecord;
+import com.lcsalvess.dovaryn.service.audit.recording.event.DetachedAuditRecord;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import org.junit.jupiter.api.DisplayName;

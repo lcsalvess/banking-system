@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.service.audit.recording;
+package com.lcsalvess.dovaryn.service.audit;
 
 import com.lcsalvess.dovaryn.context.correlation.CorrelationIdContext;
 import com.lcsalvess.dovaryn.entity.audit.AuditActorType;
@@ -8,6 +8,8 @@ import com.lcsalvess.dovaryn.entity.audit.AuditEventType;
 import com.lcsalvess.dovaryn.entity.audit.AuditOutcome;
 import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.repository.audit.AuditEventRepository;
+import com.lcsalvess.dovaryn.service.audit.recording.AuditTrailRecorder;
+import com.lcsalvess.dovaryn.service.audit.recording.event.DetachedAuditRecord;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
 import java.time.Clock;
 import java.util.Optional;

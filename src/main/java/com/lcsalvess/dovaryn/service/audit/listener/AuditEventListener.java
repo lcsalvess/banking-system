@@ -12,7 +12,7 @@ import com.lcsalvess.dovaryn.event.transaction.TransactionTransferEvent;
 import com.lcsalvess.dovaryn.event.user.UserOperationEvent;
 import com.lcsalvess.dovaryn.event.user.UserOperationType;
 import com.lcsalvess.dovaryn.event.user.UserRoleChangedEvent;
-import com.lcsalvess.dovaryn.service.audit.recording.AuditService;
+import com.lcsalvess.dovaryn.service.audit.AuditService;
 import java.util.Objects;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;

@@ -233,8 +233,8 @@ The base URLs for the address lookup providers are defined in `application.prope
 Clone the repository:
 
 ```bash
-git clone https://github.com/lcsalvess/banking-system.git
-cd banking-system
+git clone https://github.com/lcsalvess/dovaryn.git
+cd dovaryn
 ```
 
 ### Linux / macOS

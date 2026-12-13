@@ -41,4 +41,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sanitized operational logs: sensitive transaction, client, account, and user data is redacted from log output, and logs carry actor IDs instead of personal identifiers.
 - Exception logging restricted to sanitized metadata (exception type only) across the global exception handler, JWT authentication filter, access denied handler, rate limiting, audit trail, daily yield, and balance reconciliation, enforced by a Checkstyle rule and an architecture test.
 
-[Unreleased]: https://github.com/lcsalvess/banking-system/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/lcsalvess/dovaryn/compare/v1.0.0...HEAD

@@ -1,9 +1,9 @@
 # Dovaryn Banking Platform
 
-[![Tests](https://github.com/lcsalvess/banking-system/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/lcsalvess/banking-system/actions/workflows/tests.yml)
-[![CodeQL](https://github.com/lcsalvess/banking-system/actions/workflows/codeql.yml/badge.svg?branch=master)](https://github.com/lcsalvess/banking-system/actions/workflows/codeql.yml)
-[![OWASP Dependency-Check](https://github.com/lcsalvess/banking-system/actions/workflows/dependency-check.yml/badge.svg?branch=master)](https://github.com/lcsalvess/banking-system/actions/workflows/dependency-check.yml)
-[![Security](https://github.com/lcsalvess/banking-system/actions/workflows/security.yml/badge.svg?branch=master)](https://github.com/lcsalvess/banking-system/actions/workflows/security.yml)
+[![Tests](https://github.com/lcsalvess/dovaryn/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/lcsalvess/dovaryn/actions/workflows/tests.yml)
+[![Security](https://github.com/lcsalvess/dovaryn/actions/workflows/security.yml/badge.svg?branch=master)](https://github.com/lcsalvess/dovaryn/actions/workflows/security.yml)
+[![OWASP Dependency-Check](https://github.com/lcsalvess/dovaryn/actions/workflows/dependency-check.yml/badge.svg?branch=master)](https://github.com/lcsalvess/dovaryn/actions/workflows/dependency-check.yml)
+[![CodeQL](https://github.com/lcsalvess/dovaryn/actions/workflows/codeql.yml/badge.svg?branch=master)](https://github.com/lcsalvess/dovaryn/actions/workflows/codeql.yml)
 
 ## About
 
@@ -174,8 +174,8 @@ The [Development Guide](docs/DEVELOPMENT.md) explains how to configure environme
 1. Clone the repository and enter the project directory:
 
    ```bash
-   git clone https://github.com/lcsalvess/banking-system.git
-   cd banking-system
+   git clone https://github.com/lcsalvess/dovaryn.git
+   cd dovaryn
    ```
 
 2. Create the empty `dovaryn_local` and `dovaryn_test` databases.

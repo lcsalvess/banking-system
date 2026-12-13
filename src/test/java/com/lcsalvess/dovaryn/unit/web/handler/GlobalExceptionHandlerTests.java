@@ -29,6 +29,8 @@ import com.lcsalvess.dovaryn.unit.config.WebMvcTestSecurityConfig;
 import com.lcsalvess.dovaryn.web.handler.GlobalExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.authentication.AuthenticationExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.authorization.AuthorizationExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.business.BusinessExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.database.DataIntegrityExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.validation.ValidationErrorMapper;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;
@@ -98,6 +100,8 @@ import org.springframework.web.bind.annotation.RestController;
     ValidationErrorMapper.class,
     AuthenticationExceptionHandler.class,
     AuthorizationExceptionHandler.class,
+    BusinessExceptionHandler.class,
+    DataIntegrityExceptionHandler.class,
     GlobalExceptionHandlerTests.TestController.class
 })
 class GlobalExceptionHandlerTests {
@@ -1134,7 +1138,9 @@ class GlobalExceptionHandlerTests {
     List<Logger> handlerLoggers = List.of(
         (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class),
         (Logger) LoggerFactory.getLogger(AuthenticationExceptionHandler.class),
-        (Logger) LoggerFactory.getLogger(AuthorizationExceptionHandler.class)
+        (Logger) LoggerFactory.getLogger(AuthorizationExceptionHandler.class),
+        (Logger) LoggerFactory.getLogger(BusinessExceptionHandler.class),
+        (Logger) LoggerFactory.getLogger(DataIntegrityExceptionHandler.class)
     );
 
     ListAppender<ILoggingEvent> appender = new ListAppender<>();

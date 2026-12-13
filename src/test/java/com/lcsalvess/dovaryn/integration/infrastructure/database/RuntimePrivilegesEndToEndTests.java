@@ -129,7 +129,7 @@ class RuntimePrivilegesEndToEndTests {
     );
 
     registry.add("core.security.jwt.secret", () -> JWT_SECRET);
-    registry.add("app.admin.bootstrap.required", () -> "false");
+    registry.add("bootstrap.admin.required", () -> "false");
     registry.add(
         "core.audit.pseudonymization.key",
         () -> System.getenv("AUDIT_PSEUDONYMIZATION_KEY_TEST")

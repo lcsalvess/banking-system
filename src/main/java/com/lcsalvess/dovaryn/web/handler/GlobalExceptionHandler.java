@@ -6,10 +6,9 @@ import com.lcsalvess.dovaryn.exception.base.BusinessException;
 import com.lcsalvess.dovaryn.exception.database.DatabaseConstraint;
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.exception.security.RateLimitExceededException;
+import com.lcsalvess.dovaryn.web.handler.validation.ValidationErrorMapper;
 import java.sql.SQLException;
 import java.time.Clock;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import org.hibernate.JDBCException;
@@ -59,9 +58,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
   private final Clock clock;
+  private final ValidationErrorMapper validationErrorMapper;
 
-  public GlobalExceptionHandler(Clock clock) {
+  public GlobalExceptionHandler(
+      Clock clock,
+      ValidationErrorMapper validationErrorMapper
+  ) {
     this.clock = clock;
+    this.validationErrorMapper = validationErrorMapper;
   }
 
   // -------------- AUTHENTICATION ---------
@@ -289,8 +293,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   public ApiErrorResponse handleConstraintViolation(
       jakarta.validation.ConstraintViolationException exception) {
 
-    Map<String, String> errors = new LinkedHashMap<>();
-    Set<String> requiredFields = new HashSet<>();
+    Map<String, String> errors = validationErrorMapper.newErrorMap();
+    Set<String> requiredFields = validationErrorMapper.newRequiredFieldsSet();
 
     exception.getConstraintViolations().forEach(violation -> {
       String propertyPath = violation.getPropertyPath().toString();
@@ -306,11 +310,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
       String message = violation.getMessage();
 
-      if (isRequiredValidation(code)) {
+      if (validationErrorMapper.isRequiredValidation(code)) {
         errors.put(field, message);
         requiredFields.add(field);
       } else if (!requiredFields.contains(field)) {
-        addValidationError(errors, field, message);
+        validationErrorMapper.addError(errors, field, message);
       }
     });
 
@@ -345,9 +349,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       @NonNull HttpStatusCode status,
       @NonNull WebRequest request
   ) {
-    Map<String, String> errors = new LinkedHashMap<>();
-
-    Set<String> requiredFields = new HashSet<>();
+    Map<String, String> errors = validationErrorMapper.newErrorMap();
+    Set<String> requiredFields = validationErrorMapper.newRequiredFieldsSet();
 
     ex.getBindingResult().getFieldErrors().forEach(error -> {
       String field = error.getField();
@@ -355,11 +358,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
           ? error.getDefaultMessage()
           : "Valor inválido";
 
-      if (isRequiredValidation(error.getCode())) {
+      if (validationErrorMapper.isRequiredValidation(error.getCode())) {
         errors.put(field, message);
         requiredFields.add(field);
       } else if (!requiredFields.contains(field)) {
-        addValidationError(errors, field, message);
+        validationErrorMapper.addError(errors, field, message);
       }
     });
 
@@ -370,7 +373,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         message = "Objeto inválido";
       }
 
-      addValidationError(errors, error.getObjectName(), message);
+      validationErrorMapper.addError(
+          errors,
+          error.getObjectName(),
+          message
+      );
     }
 
     ApiErrorResponse body = ApiErrorResponse.of(
@@ -655,14 +662,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       ApiErrorMessages.RESERVED_USERNAME
   );
 
-  private void addValidationError(
-      Map<String, String> errors,
-      String field,
-      String message
-  ) {
-    errors.merge(field, message, (existing, next) -> existing + "; " + next);
-  }
-
   private static boolean isDatabaseFailure(Throwable throwable) {
     for (Throwable cause = throwable;
          cause != null;
@@ -730,9 +729,5 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     return "unknown";
-  }
-
-  private boolean isRequiredValidation(String code) {
-    return Set.of("NotBlank", "NotNull", "NotEmpty").contains(code);
   }
 }

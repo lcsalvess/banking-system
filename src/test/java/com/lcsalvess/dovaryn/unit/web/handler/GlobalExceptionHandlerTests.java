@@ -27,6 +27,7 @@ import com.lcsalvess.dovaryn.exception.user.InvalidCurrentPasswordException;
 import com.lcsalvess.dovaryn.exception.user.PasswordUnchangedException;
 import com.lcsalvess.dovaryn.unit.config.WebMvcTestSecurityConfig;
 import com.lcsalvess.dovaryn.web.handler.GlobalExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.validation.ValidationErrorMapper;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;
 import jakarta.validation.Validation;
@@ -92,6 +93,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Import({
     WebMvcTestSecurityConfig.class,
     GlobalExceptionHandler.class,
+    ValidationErrorMapper.class,
     GlobalExceptionHandlerTests.TestController.class
 })
 class GlobalExceptionHandlerTests {

@@ -11,11 +11,11 @@
     </parent>
 
     <groupId>com.lcsalvess</groupId>
-    <artifactId>banking-system</artifactId>
+    <artifactId>dovaryn</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <name>Dovaryn Banking Platform</name>
     <description>RESTful banking platform built with Java 21, Spring Boot, and PostgreSQL</description>
-    <url>https://github.com/lcsalvess/banking-system</url>
+    <url>https://github.com/lcsalvess/dovaryn</url>
 
     <licenses>
         <license>
@@ -37,9 +37,9 @@
     </developers>
 
     <scm>
-        <connection>scm:git:https://github.com/lcsalvess/banking-system.git</connection>
-        <developerConnection>scm:git:ssh://git@github.com/lcsalvess/banking-system.git</developerConnection>
-        <url>https://github.com/lcsalvess/banking-system</url>
+        <connection>scm:git:https://github.com/lcsalvess/dovaryn.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/lcsalvess/dovaryn.git</developerConnection>
+        <url>https://github.com/lcsalvess/dovaryn</url>
         <tag>HEAD</tag>
     </scm>
 

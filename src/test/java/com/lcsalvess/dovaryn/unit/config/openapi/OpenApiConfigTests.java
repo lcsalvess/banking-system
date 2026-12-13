@@ -58,7 +58,7 @@ class OpenApiConfigTests {
       assertNotNull(openApi.getExternalDocs());
       assertEquals("Source code on GitHub", openApi.getExternalDocs().getDescription());
       assertEquals(
-          "https://github.com/lcsalvess/banking-system",
+          "https://github.com/lcsalvess/dovaryn",
           openApi.getExternalDocs().getUrl()
       );
     }

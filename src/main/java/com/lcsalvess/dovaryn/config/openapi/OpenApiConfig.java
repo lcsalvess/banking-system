@@ -53,7 +53,7 @@ public class OpenApiConfig {
         .externalDocs(
             new ExternalDocumentation()
                 .description("Source code on GitHub")
-                .url("https://github.com/lcsalvess/banking-system")
+                .url("https://github.com/lcsalvess/dovaryn")
         )
         .addSecurityItem(
             new SecurityRequirement()

@@ -4,6 +4,7 @@
 [![Security](https://github.com/lcsalvess/dovaryn/actions/workflows/security.yml/badge.svg?branch=master)](https://github.com/lcsalvess/dovaryn/actions/workflows/security.yml)
 [![OWASP Dependency-Check](https://github.com/lcsalvess/dovaryn/actions/workflows/dependency-check.yml/badge.svg?branch=master)](https://github.com/lcsalvess/dovaryn/actions/workflows/dependency-check.yml)
 [![CodeQL](https://github.com/lcsalvess/dovaryn/actions/workflows/codeql.yml/badge.svg?branch=master)](https://github.com/lcsalvess/dovaryn/actions/workflows/codeql.yml)
+
 ## About
 
 **Dovaryn Banking Platform** is a RESTful banking backend built with Java 21, Spring Boot, and PostgreSQL. It provides financial operations, user and client management, authentication and authorization, audit capabilities, external service integration, observability, and automated testing.

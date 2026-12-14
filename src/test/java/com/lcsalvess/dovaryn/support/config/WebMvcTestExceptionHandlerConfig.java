@@ -8,6 +8,7 @@ import com.lcsalvess.dovaryn.web.handler.database.DatabaseExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.infrastructure.InfrastructureExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.unexpected.UnexpectedExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.validation.ValidationErrorMapper;
+import com.lcsalvess.dovaryn.web.handler.validation.ValidationExceptionHandler;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 
@@ -20,6 +21,7 @@ import org.springframework.context.annotation.Import;
 @TestConfiguration(proxyBeanMethods = false)
 @Import({
     ValidationErrorMapper.class,
+    ValidationExceptionHandler.class,
     AuthenticationExceptionHandler.class,
     AuthorizationExceptionHandler.class,
     BusinessExceptionHandler.class,

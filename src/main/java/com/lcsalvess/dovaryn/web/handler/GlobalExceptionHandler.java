@@ -12,10 +12,9 @@ import com.lcsalvess.dovaryn.web.handler.database.DataIntegrityExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.database.DatabaseExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.infrastructure.InfrastructureExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.unexpected.UnexpectedExceptionHandler;
-import com.lcsalvess.dovaryn.web.handler.validation.ValidationErrorMapper;
+import com.lcsalvess.dovaryn.web.handler.validation.ValidationExceptionHandler;
+import jakarta.validation.ConstraintViolationException;
 import java.time.Clock;
-import java.util.Map;
-import java.util.Set;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.TypeMismatchException;
@@ -53,7 +52,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   private final Clock clock;
-  private final ValidationErrorMapper validationErrorMapper;
+  private final ValidationExceptionHandler validationExceptionHandler;
   private final AuthenticationExceptionHandler authenticationExceptionHandler;
   private final AuthorizationExceptionHandler authorizationExceptionHandler;
   private final BusinessExceptionHandler businessExceptionHandler;
@@ -64,7 +63,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   public GlobalExceptionHandler(
       Clock clock,
-      ValidationErrorMapper validationErrorMapper,
+      ValidationExceptionHandler validationExceptionHandler,
       AuthenticationExceptionHandler authenticationExceptionHandler,
       AuthorizationExceptionHandler authorizationExceptionHandler,
       BusinessExceptionHandler businessExceptionHandler,
@@ -74,7 +73,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       UnexpectedExceptionHandler unexpectedExceptionHandler
   ) {
     this.clock = clock;
-    this.validationErrorMapper = validationErrorMapper;
+    this.validationExceptionHandler = validationExceptionHandler;
     this.authenticationExceptionHandler = authenticationExceptionHandler;
     this.authorizationExceptionHandler = authorizationExceptionHandler;
     this.businessExceptionHandler = businessExceptionHandler;
@@ -199,48 +198,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   /**
    * Handles validation failures raised by Jakarta Bean Validation.
    *
-   * <p>Groups validation messages by property and prioritizes required-field
-   * violations over other validation errors.
-   *
    * @param exception the constraint violation exception
    * @return the standardized bad-request response containing field errors
    */
-  @ExceptionHandler(jakarta.validation.ConstraintViolationException.class)
+  @ExceptionHandler(ConstraintViolationException.class)
   @ResponseStatus(HttpStatus.BAD_REQUEST)
   public ApiErrorResponse handleConstraintViolation(
-      jakarta.validation.ConstraintViolationException exception) {
+      ConstraintViolationException exception) {
 
-    Map<String, String> errors = validationErrorMapper.newErrorMap();
-    Set<String> requiredFields = validationErrorMapper.newRequiredFieldsSet();
-
-    exception.getConstraintViolations().forEach(violation -> {
-      String propertyPath = violation.getPropertyPath().toString();
-
-      String field = propertyPath.substring(
-          propertyPath.lastIndexOf('.') + 1
-      );
-
-      String code = violation.getConstraintDescriptor()
-          .getAnnotation()
-          .annotationType()
-          .getSimpleName();
-
-      String message = violation.getMessage();
-
-      if (validationErrorMapper.isRequiredValidation(code)) {
-        errors.put(field, message);
-        requiredFields.add(field);
-      } else if (!requiredFields.contains(field)) {
-        validationErrorMapper.addError(errors, field, message);
-      }
-    });
-
-    return ApiErrorResponse.of(
-        clock,
-        HttpStatus.BAD_REQUEST.value(),
-        ApiErrorMessages.VALIDATION_ERROR,
-        errors
-    );
+    return validationExceptionHandler.handleConstraintViolation(exception);
   }
 
   @Override
@@ -261,48 +227,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   @Override
   protected ResponseEntity<Object> handleMethodArgumentNotValid(
-      MethodArgumentNotValidException ex,
+      @NonNull MethodArgumentNotValidException ex,
       @NonNull HttpHeaders headers,
       @NonNull HttpStatusCode status,
       @NonNull WebRequest request
   ) {
-    Map<String, String> errors = validationErrorMapper.newErrorMap();
-    Set<String> requiredFields = validationErrorMapper.newRequiredFieldsSet();
-
-    ex.getBindingResult().getFieldErrors().forEach(error -> {
-      String field = error.getField();
-      String message = error.getDefaultMessage() != null
-          ? error.getDefaultMessage()
-          : "Valor inválido";
-
-      if (validationErrorMapper.isRequiredValidation(error.getCode())) {
-        errors.put(field, message);
-        requiredFields.add(field);
-      } else if (!requiredFields.contains(field)) {
-        validationErrorMapper.addError(errors, field, message);
-      }
-    });
-
-    for (var error : ex.getBindingResult().getGlobalErrors()) {
-      String message = error.getDefaultMessage();
-
-      if (message == null) {
-        message = "Objeto inválido";
-      }
-
-      validationErrorMapper.addError(
-          errors,
-          error.getObjectName(),
-          message
-      );
-    }
-
-    ApiErrorResponse body = ApiErrorResponse.of(
-        clock,
-        status.value(),
-        ApiErrorMessages.VALIDATION_ERROR,
-        errors
-    );
+    ApiErrorResponse body =
+        validationExceptionHandler.handleMethodArgumentNotValid(ex, status);
 
     return handleExceptionInternal(
         ex,

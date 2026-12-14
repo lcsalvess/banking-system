@@ -9,7 +9,8 @@ import org.springframework.http.HttpStatus;
  * <p>Represents an HTTP 400 Bad Request response.
  */
 public class InvalidDateRangeException extends BusinessException {
+
   public InvalidDateRangeException(String message) {
-    super(message, HttpStatus.BAD_REQUEST);
+    super(message, HttpStatus.BAD_REQUEST, "INVALID_DATE_RANGE");
   }
 }

@@ -9,7 +9,8 @@ import org.springframework.http.HttpStatus;
  * <p>Represents an HTTP 404 Not Found response.
  */
 public class TransactionNotFoundException extends BusinessException {
+
   public TransactionNotFoundException(String message) {
-    super(message, HttpStatus.NOT_FOUND);
+    super(message, HttpStatus.NOT_FOUND, "TRANSACTION_NOT_FOUND");
   }
 }

@@ -12,6 +12,10 @@ import org.springframework.http.HttpStatus;
 public class LastAdminCannotBeDeactivatedException extends BusinessException {
 
   public LastAdminCannotBeDeactivatedException(String message) {
-    super(message, HttpStatus.CONFLICT);
+    super(
+        message,
+        HttpStatus.CONFLICT,
+        "LAST_ADMIN_CANNOT_BE_DEACTIVATED"
+    );
   }
 }

@@ -196,7 +196,7 @@ public abstract class HandlerTestSupport {
       extends BusinessException {
 
     public TestBusinessException(String message, HttpStatus status) {
-      super(message, status);
+      super(message, status, "TEST_BUSINESS_EXCEPTION");
     }
   }
 

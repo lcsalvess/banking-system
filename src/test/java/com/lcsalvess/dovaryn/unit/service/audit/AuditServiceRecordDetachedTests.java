@@ -81,19 +81,19 @@ class AuditServiceRecordDetachedTests {
   }
 
   private static DetachedAuditRecord record(UUID correlationId) {
-    return new DetachedAuditRecord(
-        AuditEventType.OPERATION_FAILED,
-        AuditOutcome.FAILURE,
-        AuditActorType.USER,
-        7L,
-        "jane.doe",
-        AuditEntityType.ENDPOINT,
-        "POST /api/v1/transactions/withdrawals",
-        "INSUFFICIENT_BALANCE",
-        IP,
-        409,
-        correlationId
-    );
+    return DetachedAuditRecord.builder()
+        .eventType(AuditEventType.OPERATION_FAILED)
+        .outcome(AuditOutcome.FAILURE)
+        .actorType(AuditActorType.USER)
+        .actorUserId(7L)
+        .actorUsername("jane.doe")
+        .entityType(AuditEntityType.ENDPOINT)
+        .entityId("POST /api/v1/transactions/withdrawals")
+        .reason("INSUFFICIENT_BALANCE")
+        .ipAddress(IP)
+        .httpStatus(409)
+        .correlationId(correlationId)
+        .build();
   }
 
   private AuditEvent saved() {

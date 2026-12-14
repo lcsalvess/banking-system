@@ -9,7 +9,8 @@ import org.springframework.http.HttpStatus;
  * <p>Represents an HTTP 409 Conflict response.
  */
 public class UsernameAlreadyExistsException extends BusinessException {
+
   public UsernameAlreadyExistsException(String message) {
-    super(message, HttpStatus.CONFLICT);
+    super(message, HttpStatus.CONFLICT, "USERNAME_ALREADY_EXISTS");
   }
 }

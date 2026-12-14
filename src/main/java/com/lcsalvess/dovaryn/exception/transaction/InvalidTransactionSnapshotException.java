@@ -11,6 +11,6 @@ import org.springframework.http.HttpStatus;
 public class InvalidTransactionSnapshotException extends BusinessException {
 
   public InvalidTransactionSnapshotException(String message) {
-    super(message, HttpStatus.BAD_REQUEST);
+    super(message, HttpStatus.BAD_REQUEST, "INVALID_TRANSACTION_SNAPSHOT");
   }
 }

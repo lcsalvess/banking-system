@@ -14,8 +14,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 
 @DisplayName("Audit event deduplicator")
 class AuditEventDeduplicatorTests {
@@ -318,34 +316,6 @@ class AuditEventDeduplicatorTests {
       );
 
       assertEquals(1.0, deduplicatedCount());
-    }
-  }
-
-  @Nested
-  @DisplayName("HTTP failure eligibility")
-  class HttpFailureEligibilityTests {
-
-    @ParameterizedTest(name = "HTTP status {0} should be deduplicable: {1}")
-    @CsvSource({
-        "399, false",
-        "400, true",
-        "401, false",
-        "402, true",
-        "403, true",
-        "429, true",
-        "499, true",
-        "500, false",
-        "599, false"
-    })
-    @DisplayName("Should identify HTTP failures eligible for deduplication")
-    void shouldIdentifyHttpFailuresEligibleForDeduplication(
-        int httpStatus,
-        boolean expected
-    ) {
-      assertEquals(
-          expected,
-          AuditEventDeduplicator.isDeduplicableFailure(httpStatus)
-      );
     }
   }
 

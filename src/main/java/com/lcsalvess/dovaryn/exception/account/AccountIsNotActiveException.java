@@ -9,6 +9,6 @@ import org.springframework.http.HttpStatus;
 public class AccountIsNotActiveException extends BusinessException {
 
   public AccountIsNotActiveException(String message) {
-    super(message, HttpStatus.CONFLICT);
+    super(message, HttpStatus.CONFLICT, "ACCOUNT_IS_NOT_ACTIVE");
   }
 }

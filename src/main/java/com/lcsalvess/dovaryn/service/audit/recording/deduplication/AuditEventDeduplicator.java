@@ -24,11 +24,14 @@ public final class AuditEventDeduplicator {
 
   static final String DEDUPLICATED_METRIC = "audit.detached.deduplicated";
 
-  static final Duration BLOCKED_DEDUPLICATION_WINDOW = Duration.ofMinutes(1);
+  static final Duration BLOCKED_DEDUPLICATION_WINDOW =
+      Duration.ofMinutes(1);
+
   static final long BLOCKED_DEDUPLICATION_MAX_KEYS = 10_000;
 
   static final Duration HTTP_FAILURE_DEDUPLICATION_WINDOW =
       Duration.ofMinutes(1);
+
   static final long HTTP_FAILURE_DEDUPLICATION_MAX_KEYS = 10_000;
 
   /**
@@ -79,22 +82,6 @@ public final class AuditEventDeduplicator {
     }
 
     return Optional.of(new Reservation(cache, key, token));
-  }
-
-  /**
-   * Client errors can be produced at will, and the audit table is
-   * append-only. Only the first occurrence of the same failure (actor, IP,
-   * endpoint, status, reason) within the window is recorded.
-   *
-   * <p>401 is excluded: it is only recorded for the login endpoint, where
-   * failed attempts are already bounded by the rate limiter and each one
-   * has its own LOGIN_FAILURE event. Successes and server errors are
-   * never deduplicated.
-   */
-  public static boolean isDeduplicableFailure(int httpStatus) {
-    return httpStatus >= 400
-        && httpStatus < 500
-        && httpStatus != 401;
   }
 
   private Cache<String, Object> cacheOf(Category category) {

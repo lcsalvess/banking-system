@@ -10,10 +10,14 @@ import org.springframework.http.HttpStatus;
 public class ClientNotFoundException extends BusinessException {
 
   public ClientNotFoundException() {
-    super(ApiErrorMessages.CLIENT_NOT_FOUND, HttpStatus.NOT_FOUND);
+    super(
+        ApiErrorMessages.CLIENT_NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        "CLIENT_NOT_FOUND"
+    );
   }
 
   public ClientNotFoundException(String message) {
-    super(message, HttpStatus.NOT_FOUND);
+    super(message, HttpStatus.NOT_FOUND, "CLIENT_NOT_FOUND");
   }
 }

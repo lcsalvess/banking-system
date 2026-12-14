@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.lcsalvess.dovaryn.exception.address.AddressProviderUnavailableException;
+import com.lcsalvess.dovaryn.exception.base.BusinessException;
 import com.lcsalvess.dovaryn.exception.transaction.InsufficientBalanceException;
 import com.lcsalvess.dovaryn.web.audit.failure.AuditFailureReasonMapper;
+import java.io.Serial;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -77,13 +79,25 @@ class AuditFailureReasonMapperTests {
   class BusinessExceptionReasonTests {
 
     @Test
-    @DisplayName("Should convert a business exception name to a stable reason code")
+    @DisplayName("Should use the explicit audit reason code")
     void shouldMapBusinessException() {
       assertEquals(
           "INSUFFICIENT_BALANCE",
           AuditFailureReasonMapper.reasonOf(
               HttpStatus.CONFLICT.value(),
               new InsufficientBalanceException("insufficient")
+          )
+      );
+    }
+
+    @Test
+    @DisplayName("Should use the explicit code instead of the exception class name")
+    void shouldUseExplicitCodeInsteadOfExceptionClassName() {
+      assertEquals(
+          "CUSTOM_STABLE_REASON",
+          AuditFailureReasonMapper.reasonOf(
+              HttpStatus.CONFLICT.value(),
+              new CustomBusinessException()
           )
       );
     }
@@ -229,6 +243,20 @@ class AuditFailureReasonMapperTests {
               HttpStatus.BAD_REQUEST.value(),
               null
           )
+      );
+    }
+  }
+
+  private static final class CustomBusinessException extends BusinessException {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    private CustomBusinessException() {
+      super(
+          "custom business failure",
+          HttpStatus.CONFLICT,
+          "CUSTOM_STABLE_REASON"
       );
     }
   }

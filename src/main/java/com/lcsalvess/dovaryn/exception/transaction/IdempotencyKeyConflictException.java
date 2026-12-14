@@ -14,7 +14,8 @@ public class IdempotencyKeyConflictException extends BusinessException {
   public IdempotencyKeyConflictException() {
     super(
         ApiErrorMessages.IDEMPOTENCY_KEY_CONFLICT,
-        HttpStatus.CONFLICT
+        HttpStatus.CONFLICT,
+        "IDEMPOTENCY_KEY_CONFLICT"
     );
   }
 }

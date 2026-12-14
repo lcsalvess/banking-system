@@ -12,6 +12,6 @@ import org.springframework.http.HttpStatus;
 public class PasswordUnchangedException extends BusinessException {
 
   public PasswordUnchangedException(String message) {
-    super(message, HttpStatus.BAD_REQUEST);
+    super(message, HttpStatus.BAD_REQUEST, "PASSWORD_UNCHANGED");
   }
 }

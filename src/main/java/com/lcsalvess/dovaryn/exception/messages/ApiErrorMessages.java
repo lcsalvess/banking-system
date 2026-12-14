@@ -184,6 +184,12 @@ public final class ApiErrorMessages {
   public static final String INVALID_SORT_PROPERTY =
       "Propriedade de ordenação inválida.";
 
+  public static final String INVALID_FIELD_VALUE =
+      "Valor inválido.";
+
+  public static final String INVALID_OBJECT_VALUE =
+      "Objeto inválido.";
+
   // Infrastructure
   public static final String INTERNAL_SERVER_ERROR =
       "Ocorreu um erro interno no servidor.";

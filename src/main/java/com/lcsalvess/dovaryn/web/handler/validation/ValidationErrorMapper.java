@@ -1,10 +1,7 @@
 package com.lcsalvess.dovaryn.web.handler.validation;
 
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
-import org.springframework.stereotype.Component;
 
 /**
  * Maps validation failures to standardized field error messages.
@@ -12,8 +9,7 @@ import org.springframework.stereotype.Component;
  * <p>Required-field violations take precedence over other validation
  * violations for the same field.
  */
-@Component
-public class ValidationErrorMapper {
+public final class ValidationErrorMapper {
 
   private static final Set<String> REQUIRED_VALIDATIONS = Set.of(
       "NotBlank",
@@ -21,18 +17,47 @@ public class ValidationErrorMapper {
       "NotEmpty"
   );
 
+  private ValidationErrorMapper() {
+  }
+
   /**
-   * Adds a validation error while preserving previously collected messages.
+   * Adds a field error while preserving required-field precedence.
    *
-   * @param errors  the field error map
+   * @param errors         the field error map
+   * @param requiredFields fields that already have required violations
+   * @param field          the field associated with the error
+   * @param code           the validation constraint code
+   * @param message        the validation message
+   */
+  public static void addFieldError(
+      Map<String, String> errors,
+      Set<String> requiredFields,
+      String field,
+      String code,
+      String message
+  ) {
+
+    if (isRequiredValidation(code)) {
+      errors.put(field, message);
+      requiredFields.add(field);
+    } else if (!requiredFields.contains(field)) {
+      addError(errors, field, message);
+    }
+  }
+
+  /**
+   * Adds an error while preserving previously collected messages.
+   *
+   * @param errors  the error map
    * @param field   the field associated with the error
    * @param message the validation message
    */
-  public void addError(
+  public static void addError(
       Map<String, String> errors,
       String field,
       String message
   ) {
+
     errors.merge(
         field,
         message,
@@ -40,31 +65,7 @@ public class ValidationErrorMapper {
     );
   }
 
-  /**
-   * Determines whether a validation constraint represents a required value.
-   *
-   * @param code the validation constraint code
-   * @return true when the constraint represents a required value
-   */
-  public boolean isRequiredValidation(String code) {
-    return REQUIRED_VALIDATIONS.contains(code);
-  }
-
-  /**
-   * Creates an empty ordered map for collecting validation errors.
-   *
-   * @return an empty ordered validation error map
-   */
-  public Map<String, String> newErrorMap() {
-    return new LinkedHashMap<>();
-  }
-
-  /**
-   * Creates an empty set for tracking fields with required violations.
-   *
-   * @return an empty set of required fields
-   */
-  public Set<String> newRequiredFieldsSet() {
-    return new HashSet<>();
+  private static boolean isRequiredValidation(String code) {
+    return code != null && REQUIRED_VALIDATIONS.contains(code);
   }
 }

@@ -4,6 +4,8 @@ import com.lcsalvess.dovaryn.dto.response.exception.ApiErrorResponse;
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Clock;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -21,14 +23,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 public class ValidationExceptionHandler {
 
   private final Clock clock;
-  private final ValidationErrorMapper validationErrorMapper;
 
-  public ValidationExceptionHandler(
-      Clock clock,
-      ValidationErrorMapper validationErrorMapper
-  ) {
+  public ValidationExceptionHandler(Clock clock) {
     this.clock = clock;
-    this.validationErrorMapper = validationErrorMapper;
   }
 
   /**
@@ -38,11 +35,11 @@ public class ValidationExceptionHandler {
    * @return the standardized bad-request response containing field errors
    */
   public ApiErrorResponse handleConstraintViolation(
-      ConstraintViolationException exception) {
+      ConstraintViolationException exception
+  ) {
 
-    Map<String, String> errors = validationErrorMapper.newErrorMap();
-    Set<String> requiredFields =
-        validationErrorMapper.newRequiredFieldsSet();
+    Map<String, String> errors = new LinkedHashMap<>();
+    Set<String> requiredFields = new HashSet<>();
 
     exception.getConstraintViolations().forEach(violation -> {
       String propertyPath = violation.getPropertyPath().toString();
@@ -56,14 +53,13 @@ public class ValidationExceptionHandler {
           .annotationType()
           .getSimpleName();
 
-      String message = violation.getMessage();
-
-      if (validationErrorMapper.isRequiredValidation(code)) {
-        errors.put(field, message);
-        requiredFields.add(field);
-      } else if (!requiredFields.contains(field)) {
-        validationErrorMapper.addError(errors, field, message);
-      }
+      ValidationErrorMapper.addFieldError(
+          errors,
+          requiredFields,
+          field,
+          code,
+          violation.getMessage()
+      );
     });
 
     return ApiErrorResponse.of(
@@ -85,37 +81,35 @@ public class ValidationExceptionHandler {
       MethodArgumentNotValidException exception,
       HttpStatusCode status
   ) {
-    Map<String, String> errors = validationErrorMapper.newErrorMap();
-    Set<String> requiredFields =
-        validationErrorMapper.newRequiredFieldsSet();
+
+    Map<String, String> errors = new LinkedHashMap<>();
+    Set<String> requiredFields = new HashSet<>();
 
     exception.getBindingResult().getFieldErrors().forEach(error -> {
-      String field = error.getField();
       String message = error.getDefaultMessage() != null
           ? error.getDefaultMessage()
-          : "Valor inválido";
+          : ApiErrorMessages.INVALID_FIELD_VALUE;
 
-      if (validationErrorMapper.isRequiredValidation(error.getCode())) {
-        errors.put(field, message);
-        requiredFields.add(field);
-      } else if (!requiredFields.contains(field)) {
-        validationErrorMapper.addError(errors, field, message);
-      }
+      ValidationErrorMapper.addFieldError(
+          errors,
+          requiredFields,
+          error.getField(),
+          error.getCode(),
+          message
+      );
     });
 
-    for (var error : exception.getBindingResult().getGlobalErrors()) {
-      String message = error.getDefaultMessage();
+    exception.getBindingResult().getGlobalErrors().forEach(error -> {
+      String message = error.getDefaultMessage() != null
+          ? error.getDefaultMessage()
+          : ApiErrorMessages.INVALID_OBJECT_VALUE;
 
-      if (message == null) {
-        message = "Objeto inválido";
-      }
-
-      validationErrorMapper.addError(
+      ValidationErrorMapper.addError(
           errors,
           error.getObjectName(),
           message
       );
-    }
+    });
 
     return ApiErrorResponse.of(
         clock,

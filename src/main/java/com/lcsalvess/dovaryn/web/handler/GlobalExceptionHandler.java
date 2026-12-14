@@ -10,6 +10,7 @@ import com.lcsalvess.dovaryn.web.handler.authorization.AuthorizationExceptionHan
 import com.lcsalvess.dovaryn.web.handler.business.BusinessExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.database.DataIntegrityExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.database.DatabaseExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.infrastructure.InfrastructureExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.support.ExceptionCauseInspector;
 import com.lcsalvess.dovaryn.web.handler.validation.ValidationErrorMapper;
 import java.time.Clock;
@@ -63,6 +64,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   private final BusinessExceptionHandler businessExceptionHandler;
   private final DataIntegrityExceptionHandler dataIntegrityExceptionHandler;
   private final DatabaseExceptionHandler databaseExceptionHandler;
+  private final InfrastructureExceptionHandler infrastructureExceptionHandler;
 
   public GlobalExceptionHandler(
       Clock clock,
@@ -71,7 +73,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       AuthorizationExceptionHandler authorizationExceptionHandler,
       BusinessExceptionHandler businessExceptionHandler,
       DataIntegrityExceptionHandler dataIntegrityExceptionHandler,
-      DatabaseExceptionHandler databaseExceptionHandler
+      DatabaseExceptionHandler databaseExceptionHandler,
+      InfrastructureExceptionHandler infrastructureExceptionHandler
   ) {
     this.clock = clock;
     this.validationErrorMapper = validationErrorMapper;
@@ -80,6 +83,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     this.businessExceptionHandler = businessExceptionHandler;
     this.dataIntegrityExceptionHandler = dataIntegrityExceptionHandler;
     this.databaseExceptionHandler = databaseExceptionHandler;
+    this.infrastructureExceptionHandler = infrastructureExceptionHandler;
   }
 
   // -------------- AUTHENTICATION ---------
@@ -435,25 +439,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   /**
    * Handles failures caused by the unavailability of the external address provider.
    *
-   * @param ex the address provider availability exception
+   * @param exception the address provider availability exception
    * @return the standardized service-unavailable error response
    */
   @ExceptionHandler(AddressProviderUnavailableException.class)
-  @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
-  public ApiErrorResponse handleAddressProviderUnavailable(
-      AddressProviderUnavailableException ex) {
+  public ResponseEntity<ApiErrorResponse> handleAddressProviderUnavailable(
+      AddressProviderUnavailableException exception) {
 
-    log.error(
-        "Address lookup provider unavailable. exceptionType={}, rootCauseType={}",
-        ex.getClass().getSimpleName(),
-        ExceptionCauseInspector.rootCauseTypeOf(ex)
-    );
-
-    return ApiErrorResponse.of(
-        clock,
-        HttpStatus.SERVICE_UNAVAILABLE.value(),
-        ApiErrorMessages.ADDRESS_PROVIDER_UNAVAILABLE
-    );
+    return infrastructureExceptionHandler
+        .handleAddressProviderUnavailable(exception);
   }
 
   // -------------- DATABASE AVAILABILITY ---------

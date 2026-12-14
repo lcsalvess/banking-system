@@ -5,6 +5,7 @@ import com.lcsalvess.dovaryn.web.handler.authorization.AuthorizationExceptionHan
 import com.lcsalvess.dovaryn.web.handler.business.BusinessExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.database.DataIntegrityExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.database.DatabaseExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.infrastructure.InfrastructureExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.validation.ValidationErrorMapper;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
@@ -22,7 +23,8 @@ import org.springframework.context.annotation.Import;
     AuthorizationExceptionHandler.class,
     BusinessExceptionHandler.class,
     DataIntegrityExceptionHandler.class,
-    DatabaseExceptionHandler.class
+    DatabaseExceptionHandler.class,
+    InfrastructureExceptionHandler.class
 })
 public class WebMvcTestExceptionHandlerConfig {
 }

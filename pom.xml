@@ -53,7 +53,8 @@
         <!-- Override Spring Boot's managed Logback version to address security advisory WS-2026-0188. -->
         <logback.version>1.6.8</logback.version>
         <tomcat.version>11.0.29</tomcat.version>
-        <asm.version>9.11.1</asm.version>
+        <!-- Override Spring Boot's managed Jackson 3 BOM to address CVE-2026-142546. -->
+        <jackson-bom.version>3.1.10</jackson-bom.version>
 
         <!-- Application libraries -->
         <jjwt.version>0.13.0</jjwt.version>
@@ -92,45 +93,9 @@
             <dependency>
                 <groupId>com.fasterxml.jackson</groupId>
                 <artifactId>jackson-bom</artifactId>
-                <version>2.23.0</version>
+                <version>2.23.1</version>
                 <type>pom</type>
                 <scope>import</scope>
-            </dependency>
-
-            <!--
-                Override the Spring Boot-managed ASM version to address
-                security vulnerabilities reported by Mend:
-                CVE-2026-110257, CVE-2026-110258, CVE-2026-110260,
-                CVE-2026-110261, CVE-2026-110263, CVE-2026-110591,
-                and CVE-2026-112046.
-
-                Keep all ASM modules aligned to prevent vulnerable
-                transitive versions from being resolved.
-            -->
-            <dependency>
-                <groupId>org.ow2.asm</groupId>
-                <artifactId>asm</artifactId>
-                <version>${asm.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.ow2.asm</groupId>
-                <artifactId>asm-tree</artifactId>
-                <version>${asm.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.ow2.asm</groupId>
-                <artifactId>asm-analysis</artifactId>
-                <version>${asm.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.ow2.asm</groupId>
-                <artifactId>asm-util</artifactId>
-                <version>${asm.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.ow2.asm</groupId>
-                <artifactId>asm-commons</artifactId>
-                <version>${asm.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -369,7 +334,7 @@
 
             <!--
                 Enforces the project's Checkstyle rules during Maven verification.
-                Uses Checkstyle 14.4.0 to keep Maven validation aligned
+                Uses Checkstyle to keep Maven validation aligned
                 with the CheckStyle-IDEA configuration.
                 Loads the centralized Checkstyle configuration and suppressions.
                 Includes production and test source directories.

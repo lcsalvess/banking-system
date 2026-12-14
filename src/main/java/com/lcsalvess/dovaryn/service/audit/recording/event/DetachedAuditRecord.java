@@ -64,6 +64,15 @@ public record DetachedAuditRecord(
     }
   }
 
+  /**
+   * Creates a builder for a detached audit record.
+   *
+   * @return a new builder
+   */
+  public static DetachedAuditRecordBuilder builder() {
+    return new DetachedAuditRecordBuilder();
+  }
+
   private static String truncate(String value, int maxLength) {
     if (value == null) {
       return null;

@@ -9,6 +9,7 @@ import com.lcsalvess.dovaryn.entity.audit.AuditEntityType;
 import com.lcsalvess.dovaryn.entity.audit.AuditEventType;
 import com.lcsalvess.dovaryn.entity.audit.AuditOutcome;
 import com.lcsalvess.dovaryn.service.audit.recording.event.DetachedAuditRecord;
+import com.lcsalvess.dovaryn.service.audit.recording.event.DetachedAuditRecordBuilder;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import org.junit.jupiter.api.DisplayName;
@@ -46,19 +47,27 @@ class DetachedAuditRecordTests {
       InetAddress ipAddress,
       Integer status
   ) {
-    return new DetachedAuditRecord(
-        AuditEventType.LOGIN_FAILURE,
-        outcome,
-        AuditActorType.ANONYMOUS,
-        null,
-        username,
-        AuditEntityType.AUTHENTICATION,
-        entityId,
-        reason,
-        ipAddress,
-        status,
-        null
-    );
+    return DetachedAuditRecord.builder()
+        .eventType(AuditEventType.LOGIN_FAILURE)
+        .outcome(outcome)
+        .actorType(AuditActorType.ANONYMOUS)
+        .actorUsername(username)
+        .entityType(AuditEntityType.AUTHENTICATION)
+        .entityId(entityId)
+        .reason(reason)
+        .ipAddress(ipAddress)
+        .httpStatus(status)
+        .build();
+  }
+
+  private static DetachedAuditRecordBuilder validBuilder() {
+    return DetachedAuditRecord.builder()
+        .eventType(AuditEventType.LOGIN_FAILURE)
+        .outcome(AuditOutcome.FAILURE)
+        .actorType(AuditActorType.ANONYMOUS)
+        .entityType(AuditEntityType.AUTHENTICATION)
+        .entityId("x")
+        .reason("X");
   }
 
   @Test
@@ -192,50 +201,30 @@ class DetachedAuditRecordTests {
   void shouldRequireMandatoryFields() {
     assertThrows(
         NullPointerException.class,
-        () -> new DetachedAuditRecord(
-            null,
-            AuditOutcome.FAILURE,
-            AuditActorType.ANONYMOUS,
-            null, null,
-            AuditEntityType.AUTHENTICATION,
-            "x", "X", null, null, null
-        )
+        () -> validBuilder()
+            .eventType(null)
+            .build()
     );
 
     assertThrows(
         NullPointerException.class,
-        () -> new DetachedAuditRecord(
-            AuditEventType.LOGIN_FAILURE,
-            null,
-            AuditActorType.ANONYMOUS,
-            null, null,
-            AuditEntityType.AUTHENTICATION,
-            "x", "X", null, null, null
-        )
+        () -> validBuilder()
+            .outcome(null)
+            .build()
     );
 
     assertThrows(
         NullPointerException.class,
-        () -> new DetachedAuditRecord(
-            AuditEventType.LOGIN_FAILURE,
-            AuditOutcome.FAILURE,
-            null,
-            null, null,
-            AuditEntityType.AUTHENTICATION,
-            "x", "X", null, null, null
-        )
+        () -> validBuilder()
+            .actorType(null)
+            .build()
     );
 
     assertThrows(
         NullPointerException.class,
-        () -> new DetachedAuditRecord(
-            AuditEventType.LOGIN_FAILURE,
-            AuditOutcome.FAILURE,
-            AuditActorType.ANONYMOUS,
-            null, null,
-            null,
-            "x", "X", null, null, null
-        )
+        () -> validBuilder()
+            .entityType(null)
+            .build()
     );
   }
 }

@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.http.HttpStatus;
 
 @DisplayName("Audit event factory")
 class AuditEventFactoryTests {
@@ -49,19 +50,16 @@ class AuditEventFactoryTests {
       when(user.getId()).thenReturn(42L);
       when(user.getUsername()).thenReturn(USERNAME);
 
-      DetachedAuditRecord expected = new DetachedAuditRecord(
-          AuditEventType.LOGIN_SUCCESS,
-          AuditOutcome.SUCCESS,
-          AuditActorType.USER,
-          42L,
-          USERNAME,
-          AuditEntityType.AUTHENTICATION,
-          USERNAME,
-          null,
-          IP,
-          null,
-          null
-      );
+      DetachedAuditRecord expected = DetachedAuditRecord.builder()
+          .eventType(AuditEventType.LOGIN_SUCCESS)
+          .outcome(AuditOutcome.SUCCESS)
+          .actorType(AuditActorType.USER)
+          .actorUserId(42L)
+          .actorUsername(USERNAME)
+          .entityType(AuditEntityType.AUTHENTICATION)
+          .entityId(USERNAME)
+          .ipAddress(IP)
+          .build();
 
       assertEquals(expected, factory.loginSuccess(user, IP));
     }
@@ -69,19 +67,15 @@ class AuditEventFactoryTests {
     @Test
     @DisplayName("Should build failed login event")
     void shouldBuildFailedLoginEvent() {
-      DetachedAuditRecord expected = new DetachedAuditRecord(
-          AuditEventType.LOGIN_FAILURE,
-          AuditOutcome.FAILURE,
-          AuditActorType.ANONYMOUS,
-          null,
-          null,
-          AuditEntityType.AUTHENTICATION,
-          USERNAME_PSEUDONYM,
-          FAILURE_REASON,
-          IP,
-          null,
-          null
-      );
+      DetachedAuditRecord expected = DetachedAuditRecord.builder()
+          .eventType(AuditEventType.LOGIN_FAILURE)
+          .outcome(AuditOutcome.FAILURE)
+          .actorType(AuditActorType.ANONYMOUS)
+          .entityType(AuditEntityType.AUTHENTICATION)
+          .entityId(USERNAME_PSEUDONYM)
+          .reason(FAILURE_REASON)
+          .ipAddress(IP)
+          .build();
 
       assertEquals(
           expected,
@@ -92,19 +86,16 @@ class AuditEventFactoryTests {
     @Test
     @DisplayName("Should build blocked login event")
     void shouldBuildBlockedLoginEvent() {
-      DetachedAuditRecord expected = new DetachedAuditRecord(
-          AuditEventType.LOGIN_BLOCKED,
-          AuditOutcome.DENIED,
-          AuditActorType.ANONYMOUS,
-          null,
-          null,
-          AuditEntityType.AUTHENTICATION,
-          USERNAME_PSEUDONYM,
-          "RATE_LIMIT_CLIENT_IP",
-          IP,
-          429,
-          null
-      );
+      DetachedAuditRecord expected = DetachedAuditRecord.builder()
+          .eventType(AuditEventType.LOGIN_BLOCKED)
+          .outcome(AuditOutcome.DENIED)
+          .actorType(AuditActorType.ANONYMOUS)
+          .entityType(AuditEntityType.AUTHENTICATION)
+          .entityId(USERNAME_PSEUDONYM)
+          .reason("RATE_LIMIT_CLIENT_IP")
+          .ipAddress(IP)
+          .httpStatus(HttpStatus.TOO_MANY_REQUESTS.value())
+          .build();
 
       assertEquals(
           expected,
@@ -129,19 +120,14 @@ class AuditEventFactoryTests {
     })
     @DisplayName("Should build yield event with the supplied outcome")
     void shouldBuildYieldEventWithSuppliedOutcome(AuditOutcome outcome) {
-      DetachedAuditRecord expected = new DetachedAuditRecord(
-          AuditEventType.YIELD_RUN,
-          outcome,
-          AuditActorType.SYSTEM,
-          null,
-          null,
-          AuditEntityType.YIELD_RUN,
-          REFERENCE_DATE.toString(),
-          FAILURE_REASON,
-          null,
-          null,
-          null
-      );
+      DetachedAuditRecord expected = DetachedAuditRecord.builder()
+          .eventType(AuditEventType.YIELD_RUN)
+          .outcome(outcome)
+          .actorType(AuditActorType.SYSTEM)
+          .entityType(AuditEntityType.YIELD_RUN)
+          .entityId(REFERENCE_DATE.toString())
+          .reason(FAILURE_REASON)
+          .build();
 
       assertEquals(
           expected,
@@ -163,19 +149,19 @@ class AuditEventFactoryTests {
 
       UUID correlationId = UUID.randomUUID();
 
-      DetachedAuditRecord expected = new DetachedAuditRecord(
-          AuditEventType.HTTP_REQUEST_COMPLETED,
-          AuditOutcome.DENIED,
-          AuditActorType.USER,
-          42L,
-          USERNAME,
-          AuditEntityType.ENDPOINT,
-          CLIENT_METHOD + " " + ENDPOINT,
-          "FORBIDDEN",
-          IP,
-          403,
-          correlationId
-      );
+      DetachedAuditRecord expected = DetachedAuditRecord.builder()
+          .eventType(AuditEventType.HTTP_REQUEST_COMPLETED)
+          .outcome(AuditOutcome.DENIED)
+          .actorType(AuditActorType.USER)
+          .actorUserId(42L)
+          .actorUsername(USERNAME)
+          .entityType(AuditEntityType.ENDPOINT)
+          .entityId(CLIENT_METHOD + " " + ENDPOINT)
+          .reason("FORBIDDEN")
+          .ipAddress(IP)
+          .httpStatus(403)
+          .correlationId(correlationId)
+          .build();
 
       assertEquals(
           expected,
@@ -196,19 +182,17 @@ class AuditEventFactoryTests {
     void shouldBuildHttpRequestEventForAnonymousActor() {
       UUID correlationId = UUID.randomUUID();
 
-      DetachedAuditRecord expected = new DetachedAuditRecord(
-          AuditEventType.HTTP_REQUEST_COMPLETED,
-          AuditOutcome.FAILURE,
-          AuditActorType.ANONYMOUS,
-          null,
-          null,
-          AuditEntityType.ENDPOINT,
-          CLIENT_METHOD + " " + ENDPOINT,
-          "HTTP_CLIENT_ERROR",
-          IP,
-          400,
-          correlationId
-      );
+      DetachedAuditRecord expected = DetachedAuditRecord.builder()
+          .eventType(AuditEventType.HTTP_REQUEST_COMPLETED)
+          .outcome(AuditOutcome.FAILURE)
+          .actorType(AuditActorType.ANONYMOUS)
+          .entityType(AuditEntityType.ENDPOINT)
+          .entityId(CLIENT_METHOD + " " + ENDPOINT)
+          .reason("HTTP_CLIENT_ERROR")
+          .ipAddress(IP)
+          .httpStatus(400)
+          .correlationId(correlationId)
+          .build();
 
       assertEquals(
           expected,
@@ -241,19 +225,16 @@ class AuditEventFactoryTests {
     ) {
       String reason = AuditEventFactory.httpReasonOf(httpStatus, null);
 
-      DetachedAuditRecord expected = new DetachedAuditRecord(
-          AuditEventType.HTTP_REQUEST_COMPLETED,
-          expectedOutcome,
-          AuditActorType.ANONYMOUS,
-          null,
-          null,
-          AuditEntityType.ENDPOINT,
-          CLIENT_METHOD + " " + ENDPOINT,
-          reason,
-          IP,
-          httpStatus,
-          null
-      );
+      DetachedAuditRecord expected = DetachedAuditRecord.builder()
+          .eventType(AuditEventType.HTTP_REQUEST_COMPLETED)
+          .outcome(expectedOutcome)
+          .actorType(AuditActorType.ANONYMOUS)
+          .entityType(AuditEntityType.ENDPOINT)
+          .entityId(CLIENT_METHOD + " " + ENDPOINT)
+          .reason(reason)
+          .ipAddress(IP)
+          .httpStatus(httpStatus)
+          .build();
 
       assertEquals(
           expected,

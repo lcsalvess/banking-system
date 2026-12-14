@@ -271,19 +271,14 @@ class AuditEventWriterTests {
   }
 
   private DetachedAuditRecord auditRecord() {
-    return new DetachedAuditRecord(
-        AuditEventType.LOGIN_FAILURE,
-        AuditOutcome.FAILURE,
-        AuditActorType.ANONYMOUS,
-        null,
-        null,
-        AuditEntityType.AUTHENTICATION,
-        "username-pseudonym",
-        "INVALID_CREDENTIALS",
-        null,
-        null,
-        null
-    );
+    return DetachedAuditRecord.builder()
+        .eventType(AuditEventType.LOGIN_FAILURE)
+        .outcome(AuditOutcome.FAILURE)
+        .actorType(AuditActorType.ANONYMOUS)
+        .entityType(AuditEntityType.AUTHENTICATION)
+        .entityId("username-pseudonym")
+        .reason("INVALID_CREDENTIALS")
+        .build();
   }
 
   private double writeFailureCount() {

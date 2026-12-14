@@ -9,6 +9,7 @@ import com.lcsalvess.dovaryn.exception.security.RateLimitScope;
 import java.net.InetAddress;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 
 /**
  * Builds detached audit records for each kind of recorded event.
@@ -26,19 +27,16 @@ public final class AuditEventFactory {
    * @return the detached audit record
    */
   public DetachedAuditRecord loginSuccess(User user, InetAddress ipAddress) {
-    return new DetachedAuditRecord(
-        AuditEventType.LOGIN_SUCCESS,
-        AuditOutcome.SUCCESS,
-        AuditActorType.USER,
-        user.getId(),
-        user.getUsername(),
-        AuditEntityType.AUTHENTICATION,
-        user.getUsername(),
-        null,
-        ipAddress,
-        null,
-        null
-    );
+    return DetachedAuditRecord.builder()
+        .eventType(AuditEventType.LOGIN_SUCCESS)
+        .outcome(AuditOutcome.SUCCESS)
+        .actorType(AuditActorType.USER)
+        .actorUserId(user.getId())
+        .actorUsername(user.getUsername())
+        .entityType(AuditEntityType.AUTHENTICATION)
+        .entityId(user.getUsername())
+        .ipAddress(ipAddress)
+        .build();
   }
 
   /**
@@ -54,19 +52,15 @@ public final class AuditEventFactory {
       InetAddress ipAddress,
       String reason
   ) {
-    return new DetachedAuditRecord(
-        AuditEventType.LOGIN_FAILURE,
-        AuditOutcome.FAILURE,
-        AuditActorType.ANONYMOUS,
-        null,
-        null,
-        AuditEntityType.AUTHENTICATION,
-        usernamePseudonym,
-        reason,
-        ipAddress,
-        null,
-        null
-    );
+    return DetachedAuditRecord.builder()
+        .eventType(AuditEventType.LOGIN_FAILURE)
+        .outcome(AuditOutcome.FAILURE)
+        .actorType(AuditActorType.ANONYMOUS)
+        .entityType(AuditEntityType.AUTHENTICATION)
+        .entityId(usernamePseudonym)
+        .reason(reason)
+        .ipAddress(ipAddress)
+        .build();
   }
 
   /**
@@ -82,48 +76,52 @@ public final class AuditEventFactory {
       InetAddress ipAddress,
       RateLimitScope scope
   ) {
-    return new DetachedAuditRecord(
-        AuditEventType.LOGIN_BLOCKED,
-        AuditOutcome.DENIED,
-        AuditActorType.ANONYMOUS,
-        null,
-        null,
-        AuditEntityType.AUTHENTICATION,
-        usernamePseudonym,
-        "RATE_LIMIT_" + scope.name(),
-        ipAddress,
-        429,
-        null
-    );
+    return DetachedAuditRecord.builder()
+        .eventType(AuditEventType.LOGIN_BLOCKED)
+        .outcome(AuditOutcome.DENIED)
+        .actorType(AuditActorType.ANONYMOUS)
+        .entityType(AuditEntityType.AUTHENTICATION)
+        .entityId(usernamePseudonym)
+        .reason("RATE_LIMIT_" + scope.name())
+        .ipAddress(ipAddress)
+        .httpStatus(HttpStatus.TOO_MANY_REQUESTS.value())
+        .build();
   }
 
   /**
    * The run has no authenticated user, so the actor is SYSTEM.
+   *
+   * @param referenceDate the reference date of the yield run
+   * @param outcome       the audit outcome
+   * @param reason        the reason code
+   * @return the detached audit record
    */
   public DetachedAuditRecord yieldRun(
       LocalDate referenceDate,
       AuditOutcome outcome,
       String reason
   ) {
-    return new DetachedAuditRecord(
-        AuditEventType.YIELD_RUN,
-        outcome,
-        AuditActorType.SYSTEM,
-        null,
-        null,
-        AuditEntityType.YIELD_RUN,
-        referenceDate.toString(),
-        reason,
-        null,
-        null,
-        null
-    );
+    return DetachedAuditRecord.builder()
+        .eventType(AuditEventType.YIELD_RUN)
+        .outcome(outcome)
+        .actorType(AuditActorType.SYSTEM)
+        .entityType(AuditEntityType.YIELD_RUN)
+        .entityId(referenceDate.toString())
+        .reason(reason)
+        .build();
   }
 
   /**
    * Builds the record of a completed HTTP request.
    *
-   * @param reason the reason resolved by {@link #httpReasonOf}
+   * @param actor         the authenticated user, or {@code null}
+   * @param method        the HTTP method
+   * @param path          the request path
+   * @param ipAddress     the client IP address
+   * @param httpStatus    the HTTP response status
+   * @param reason        the reason resolved by {@link #httpReasonOf}
+   * @param correlationId the request correlation identifier
+   * @return the detached audit record
    */
   public DetachedAuditRecord httpRequestCompleted(
       User actor,
@@ -134,26 +132,37 @@ public final class AuditEventFactory {
       String reason,
       UUID correlationId
   ) {
-    return new DetachedAuditRecord(
-        AuditEventType.HTTP_REQUEST_COMPLETED,
-        outcomeOf(httpStatus),
-        actor != null
-            ? AuditActorType.USER
-            : AuditActorType.ANONYMOUS,
-        actor != null ? actor.getId() : null,
-        actor != null ? actor.getUsername() : null,
-        AuditEntityType.ENDPOINT,
-        method + " " + path,
-        reason,
-        ipAddress,
-        httpStatus,
-        correlationId
-    );
+    DetachedAuditRecordBuilder builder = DetachedAuditRecord.builder()
+        .eventType(AuditEventType.HTTP_REQUEST_COMPLETED)
+        .outcome(outcomeOf(httpStatus))
+        .actorType(
+            actor != null
+                ? AuditActorType.USER
+                : AuditActorType.ANONYMOUS
+        )
+        .entityType(AuditEntityType.ENDPOINT)
+        .entityId(method + " " + path)
+        .reason(reason)
+        .ipAddress(ipAddress)
+        .httpStatus(httpStatus)
+        .correlationId(correlationId);
+
+    if (actor != null) {
+      builder
+          .actorUserId(actor.getId())
+          .actorUsername(actor.getUsername());
+    }
+
+    return builder.build();
   }
 
   /**
    * Resolves the reason stored for an HTTP outcome: none for successes,
    * the supplied failure reason when present, and a generic code otherwise.
+   *
+   * @param httpStatus    the HTTP response status
+   * @param failureReason the resolved failure reason, if available
+   * @return the audit reason code
    */
   public static String httpReasonOf(int httpStatus, String failureReason) {
     if (httpStatus >= 200 && httpStatus < 400) {

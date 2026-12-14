@@ -3,7 +3,6 @@ package com.lcsalvess.dovaryn.web.handler;
 import com.lcsalvess.dovaryn.dto.response.exception.ApiErrorResponse;
 import com.lcsalvess.dovaryn.exception.address.AddressProviderUnavailableException;
 import com.lcsalvess.dovaryn.exception.base.BusinessException;
-import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.exception.security.RateLimitExceededException;
 import com.lcsalvess.dovaryn.web.handler.authentication.AuthenticationExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.authorization.AuthorizationExceptionHandler;
@@ -11,47 +10,32 @@ import com.lcsalvess.dovaryn.web.handler.business.BusinessExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.database.DataIntegrityExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.database.DatabaseExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.infrastructure.InfrastructureExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.support.AbstractRequestExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.unexpected.UnexpectedExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.validation.ValidationExceptionHandler;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Clock;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
-import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.dao.QueryTimeoutException;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.transaction.CannotCreateTransactionException;
-import org.springframework.web.HttpMediaTypeNotSupportedException;
-import org.springframework.web.HttpRequestMethodNotSupportedException;
-import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.MissingRequestHeaderException;
-import org.springframework.web.bind.MissingServletRequestParameterException;
-import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.context.request.WebRequest;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * Handles application exceptions and converts them into standardized API error responses.
  */
 @RestControllerAdvice
-public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+public class GlobalExceptionHandler extends AbstractRequestExceptionHandler {
 
-  private final Clock clock;
   private final ValidationExceptionHandler validationExceptionHandler;
   private final AuthenticationExceptionHandler authenticationExceptionHandler;
   private final AuthorizationExceptionHandler authorizationExceptionHandler;
@@ -72,7 +56,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       InfrastructureExceptionHandler infrastructureExceptionHandler,
       UnexpectedExceptionHandler unexpectedExceptionHandler
   ) {
-    this.clock = clock;
+    super(clock, validationExceptionHandler);
+
     this.validationExceptionHandler = validationExceptionHandler;
     this.authenticationExceptionHandler = authenticationExceptionHandler;
     this.authorizationExceptionHandler = authorizationExceptionHandler;
@@ -193,7 +178,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         .handleDataIntegrityViolation(exception);
   }
 
-  // -------------- VALIDATION / REQUEST ---------
+  // -------------- VALIDATION ---------
 
   /**
    * Handles validation failures raised by Jakarta Bean Validation.
@@ -207,160 +192,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       ConstraintViolationException exception) {
 
     return validationExceptionHandler.handleConstraintViolation(exception);
-  }
-
-  @Override
-  protected @Nullable ResponseEntity<Object> handleHttpMessageNotReadable(
-      @NonNull HttpMessageNotReadableException ex,
-      @NonNull HttpHeaders headers,
-      @NonNull HttpStatusCode status,
-      @NonNull WebRequest request) {
-
-    return buildErrorResponse(
-        ex,
-        headers,
-        status,
-        request,
-        ApiErrorMessages.INVALID_REQUEST_DATA
-    );
-  }
-
-  @Override
-  protected ResponseEntity<Object> handleMethodArgumentNotValid(
-      @NonNull MethodArgumentNotValidException ex,
-      @NonNull HttpHeaders headers,
-      @NonNull HttpStatusCode status,
-      @NonNull WebRequest request
-  ) {
-    ApiErrorResponse body =
-        validationExceptionHandler.handleMethodArgumentNotValid(ex, status);
-
-    return handleExceptionInternal(
-        ex,
-        body,
-        headers,
-        status,
-        request
-    );
-  }
-
-  @Override
-  protected @Nullable ResponseEntity<Object> handleMissingServletRequestParameter(
-      @NonNull MissingServletRequestParameterException ex,
-      @NonNull HttpHeaders headers,
-      @NonNull HttpStatusCode status,
-      @NonNull WebRequest request) {
-
-    return buildErrorResponse(
-        ex,
-        headers,
-        status,
-        request,
-        ApiErrorMessages.MISSING_REQUIRED_PARAMETER
-    );
-  }
-
-  /**
-   * Handles missing required headers and other servlet request binding failures.
-   *
-   * <p>Ensures that missing headers, such as Idempotency-Key, receive
-   * the standardized API error response instead of Spring's default
-   * ProblemDetail response.
-   *
-   * @param ex      the servlet request binding exception
-   * @param headers the response headers
-   * @param status  the HTTP response status
-   * @param request the current web request
-   * @return the standardized error response, or null if no response is produced
-   */
-  @Override
-  protected @Nullable ResponseEntity<Object> handleServletRequestBindingException(
-      @NonNull ServletRequestBindingException ex,
-      @NonNull HttpHeaders headers,
-      @NonNull HttpStatusCode status,
-      @NonNull WebRequest request) {
-
-    String message = ex instanceof MissingRequestHeaderException
-        ? ApiErrorMessages.MISSING_REQUIRED_PARAMETER
-        : ApiErrorMessages.INVALID_REQUEST_PARAMETER;
-
-    return buildErrorResponse(
-        ex,
-        headers,
-        status,
-        request,
-        message
-    );
-  }
-
-  @Override
-  protected @Nullable ResponseEntity<Object> handleTypeMismatch(
-      @NonNull TypeMismatchException ex,
-      @NonNull HttpHeaders headers,
-      @NonNull HttpStatusCode status,
-      @NonNull WebRequest request) {
-
-    return buildErrorResponse(
-        ex,
-        headers,
-        status,
-        request,
-        ApiErrorMessages.INVALID_REQUEST_PARAMETER
-    );
-  }
-
-  @Override
-  protected @Nullable ResponseEntity<Object> handleNoResourceFoundException(
-      @NonNull NoResourceFoundException ex,
-      @NonNull HttpHeaders headers,
-      @NonNull HttpStatusCode status,
-      @NonNull WebRequest request) {
-
-    return buildErrorResponse(
-        ex,
-        headers,
-        status,
-        request,
-        ApiErrorMessages.RESOURCE_NOT_FOUND
-    );
-  }
-
-  @Override
-  protected @Nullable ResponseEntity<Object> handleHttpRequestMethodNotSupported(
-      @NonNull HttpRequestMethodNotSupportedException ex,
-      @NonNull HttpHeaders headers,
-      @NonNull HttpStatusCode status,
-      @NonNull WebRequest request) {
-
-    ApiErrorResponse error = ApiErrorResponse.of(
-        clock,
-        status.value(),
-        ApiErrorMessages.METHOD_NOT_ALLOWED
-    );
-
-    return handleExceptionInternal(
-        ex,
-        error,
-        headers,
-        status,
-        request
-    );
-  }
-
-  @Override
-  protected @Nullable ResponseEntity<Object> handleHttpMediaTypeNotSupported(
-      @NonNull HttpMediaTypeNotSupportedException ex,
-      @NonNull HttpHeaders headers,
-      @NonNull HttpStatusCode status,
-      @NonNull WebRequest request) {
-
-    return buildErrorResponse(
-        ex,
-        headers,
-        status,
-        request,
-        ApiErrorMessages.UNSUPPORTED_MEDIA_TYPE
-    );
   }
 
   // -------------- INFRASTRUCTURE ---------
@@ -425,29 +256,5 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       Exception exception) {
 
     return unexpectedExceptionHandler.handleUnexpectedException(exception);
-  }
-
-  // -------------- HELPER METHODS ---------
-
-  private @Nullable ResponseEntity<Object> buildErrorResponse(
-      Exception ex,
-      HttpHeaders headers,
-      HttpStatusCode status,
-      WebRequest request,
-      String message) {
-
-    ApiErrorResponse error = ApiErrorResponse.of(
-        clock,
-        status.value(),
-        message
-    );
-
-    return handleExceptionInternal(
-        ex,
-        error,
-        headers,
-        status,
-        request
-    );
   }
 }

@@ -22,7 +22,7 @@ import com.lcsalvess.dovaryn.service.audit.AuditService;
 import com.lcsalvess.dovaryn.service.audit.recording.AuditTrailRecorder;
 import com.lcsalvess.dovaryn.service.audit.recording.event.DetachedAuditRecord;
 import com.lcsalvess.dovaryn.service.audit.recording.pseudonymization.AuditUsernamePseudonymizer;
-import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
+import com.lcsalvess.dovaryn.support.UserTestFactory;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.LocalDate;

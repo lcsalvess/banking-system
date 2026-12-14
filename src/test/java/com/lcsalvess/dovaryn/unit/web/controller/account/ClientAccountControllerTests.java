@@ -17,7 +17,7 @@ import com.lcsalvess.dovaryn.entity.account.AccountType;
 import com.lcsalvess.dovaryn.exception.client.ClientNotFoundException;
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.service.account.AccountService;
-import com.lcsalvess.dovaryn.unit.config.WebMvcTestSecurityConfig;
+import com.lcsalvess.dovaryn.support.config.MvcTestConfig;
 import com.lcsalvess.dovaryn.web.controller.account.ClientAccountController;
 import java.math.BigDecimal;
 import java.util.List;
@@ -44,7 +44,7 @@ import org.springframework.test.web.servlet.ResultActions;
 @WebMvcTest(ClientAccountController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import({
-    WebMvcTestSecurityConfig.class,
+    MvcTestConfig.class,
     PaginationConfig.class
 })
 public class ClientAccountControllerTests {

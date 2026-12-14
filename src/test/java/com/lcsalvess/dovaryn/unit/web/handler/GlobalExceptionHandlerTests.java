@@ -25,8 +25,15 @@ import com.lcsalvess.dovaryn.exception.security.RateLimitOperation;
 import com.lcsalvess.dovaryn.exception.security.RateLimitScope;
 import com.lcsalvess.dovaryn.exception.user.InvalidCurrentPasswordException;
 import com.lcsalvess.dovaryn.exception.user.PasswordUnchangedException;
-import com.lcsalvess.dovaryn.unit.config.WebMvcTestSecurityConfig;
+import com.lcsalvess.dovaryn.support.config.MvcTestConfig;
 import com.lcsalvess.dovaryn.web.handler.GlobalExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.authentication.AuthenticationExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.authorization.AuthorizationExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.business.BusinessExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.database.DataIntegrityExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.database.DatabaseExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.infrastructure.InfrastructureExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.unexpected.UnexpectedExceptionHandler;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;
 import jakarta.validation.Validation;
@@ -90,7 +97,7 @@ import org.springframework.web.bind.annotation.RestController;
 @WebMvcTest(controllers = GlobalExceptionHandlerTests.TestController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import({
-    WebMvcTestSecurityConfig.class,
+    MvcTestConfig.class,
     GlobalExceptionHandler.class,
     GlobalExceptionHandlerTests.TestController.class
 })
@@ -1121,21 +1128,31 @@ class GlobalExceptionHandlerTests {
     return new PSQLException(new ServerErrorMessage(serverError.toString()));
   }
 
-  private static List<ILoggingEvent> captureHandlerLogs(ThrowingAction action)
-      throws Exception {
+  private static List<ILoggingEvent> captureHandlerLogs(
+      ThrowingAction action
+  ) throws Exception {
 
-    Logger handlerLogger =
-        (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    List<Logger> handlerLoggers = List.of(
+        (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class),
+        (Logger) LoggerFactory.getLogger(AuthenticationExceptionHandler.class),
+        (Logger) LoggerFactory.getLogger(AuthorizationExceptionHandler.class),
+        (Logger) LoggerFactory.getLogger(BusinessExceptionHandler.class),
+        (Logger) LoggerFactory.getLogger(DataIntegrityExceptionHandler.class),
+        (Logger) LoggerFactory.getLogger(DatabaseExceptionHandler.class),
+        (Logger) LoggerFactory.getLogger(InfrastructureExceptionHandler.class),
+        (Logger) LoggerFactory.getLogger(UnexpectedExceptionHandler.class)
+    );
 
     ListAppender<ILoggingEvent> appender = new ListAppender<>();
     appender.start();
-    handlerLogger.addAppender(appender);
+
+    handlerLoggers.forEach(logger -> logger.addAppender(appender));
 
     try {
       action.run();
       return List.copyOf(appender.list);
     } finally {
-      handlerLogger.detachAppender(appender);
+      handlerLoggers.forEach(logger -> logger.detachAppender(appender));
       appender.stop();
     }
   }

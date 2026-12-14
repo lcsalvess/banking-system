@@ -30,7 +30,7 @@ import com.lcsalvess.dovaryn.exception.client.ClientEmailAlreadyExistsException;
 import com.lcsalvess.dovaryn.exception.client.ClientNotFoundException;
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.service.client.ClientService;
-import com.lcsalvess.dovaryn.unit.config.WebMvcTestSecurityConfig;
+import com.lcsalvess.dovaryn.support.config.MvcTestConfig;
 import com.lcsalvess.dovaryn.validation.messages.ValidationMessages;
 import com.lcsalvess.dovaryn.web.controller.client.ClientController;
 import java.util.List;
@@ -61,7 +61,7 @@ import tools.jackson.databind.ObjectMapper;
 @WebMvcTest(ClientController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import({
-    WebMvcTestSecurityConfig.class,
+    MvcTestConfig.class,
     PaginationConfig.class
 })
 public class ClientControllerTests {

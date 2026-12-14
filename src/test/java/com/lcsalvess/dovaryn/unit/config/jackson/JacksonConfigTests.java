@@ -17,7 +17,7 @@ import com.lcsalvess.dovaryn.entity.transaction.TransactionType;
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.service.transaction.idempotency.IdempotencyService;
 import com.lcsalvess.dovaryn.service.transaction.query.TransactionQueryService;
-import com.lcsalvess.dovaryn.unit.config.WebMvcTestSecurityConfig;
+import com.lcsalvess.dovaryn.support.config.MvcTestConfig;
 import com.lcsalvess.dovaryn.web.controller.transaction.TransactionController;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -46,7 +46,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc(addFilters = false)
 @Import({
     JacksonConfig.class,
-    WebMvcTestSecurityConfig.class
+    MvcTestConfig.class
 })
 class JacksonConfigTests {
 

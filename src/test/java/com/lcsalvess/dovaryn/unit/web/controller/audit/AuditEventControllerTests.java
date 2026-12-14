@@ -25,7 +25,7 @@ import com.lcsalvess.dovaryn.exception.audit.InvalidAuditEventQuerySnapshotExcep
 import com.lcsalvess.dovaryn.service.audit.contract.AuditEventPageResult;
 import com.lcsalvess.dovaryn.service.audit.contract.AuditEventQueryFilter;
 import com.lcsalvess.dovaryn.service.audit.query.AuditEventQueryService;
-import com.lcsalvess.dovaryn.unit.config.WebMvcTestSecurityConfig;
+import com.lcsalvess.dovaryn.support.config.MvcTestConfig;
 import com.lcsalvess.dovaryn.web.controller.audit.AuditEventController;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -53,7 +53,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @WebMvcTest(AuditEventController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import({
-    WebMvcTestSecurityConfig.class,
+    MvcTestConfig.class,
     PaginationConfig.class
 })
 class AuditEventControllerTests {

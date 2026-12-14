@@ -25,7 +25,7 @@ import com.lcsalvess.dovaryn.exception.transaction.InsufficientBalanceException;
 import com.lcsalvess.dovaryn.exception.transaction.TransactionNotFoundException;
 import com.lcsalvess.dovaryn.service.transaction.idempotency.IdempotencyService;
 import com.lcsalvess.dovaryn.service.transaction.query.TransactionQueryService;
-import com.lcsalvess.dovaryn.unit.config.WebMvcTestSecurityConfig;
+import com.lcsalvess.dovaryn.support.config.MvcTestConfig;
 import com.lcsalvess.dovaryn.validation.messages.ValidationMessages;
 import com.lcsalvess.dovaryn.web.controller.transaction.TransactionController;
 import java.math.BigDecimal;
@@ -53,7 +53,7 @@ import tools.jackson.databind.ObjectMapper;
 @WebMvcTest(TransactionController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import({
-    WebMvcTestSecurityConfig.class,
+    MvcTestConfig.class,
     PaginationConfig.class
 })
 public class TransactionControllerTests {

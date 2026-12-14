@@ -6,9 +6,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.lcsalvess.dovaryn.config.security.JwtServiceConfiguration;
 import com.lcsalvess.dovaryn.config.security.SecurityConfig;
-import com.lcsalvess.dovaryn.config.time.ClockConfig;
 import com.lcsalvess.dovaryn.properties.security.JwtProperties;
 import com.lcsalvess.dovaryn.service.security.authentication.CustomUserDetailsService;
+import com.lcsalvess.dovaryn.support.config.ExceptionHandlersConfig;
 import com.lcsalvess.dovaryn.web.security.handler.RestAccessDeniedHandler;
 import com.lcsalvess.dovaryn.web.security.handler.RestAuthenticationEntryPoint;
 import com.lcsalvess.securityprobetest.SecurityProbeController;
@@ -41,11 +41,11 @@ import org.springframework.web.context.WebApplicationContext;
 @EnableWebSecurity
 @EnableConfigurationProperties(JwtProperties.class)
 @Import({
-    ClockConfig.class,
     SecurityConfig.class,
     JwtServiceConfiguration.class,
     RestAuthenticationEntryPoint.class,
     RestAccessDeniedHandler.class,
+    ExceptionHandlersConfig.class,
     SecurityProbeController.class
 })
 @ActiveProfiles("prod")

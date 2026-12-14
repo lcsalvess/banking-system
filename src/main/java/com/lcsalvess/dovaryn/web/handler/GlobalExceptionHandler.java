@@ -9,6 +9,8 @@ import com.lcsalvess.dovaryn.web.handler.authentication.AuthenticationExceptionH
 import com.lcsalvess.dovaryn.web.handler.authorization.AuthorizationExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.business.BusinessExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.database.DataIntegrityExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.database.DatabaseExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.support.ExceptionCauseInspector;
 import com.lcsalvess.dovaryn.web.handler.validation.ValidationErrorMapper;
 import java.time.Clock;
 import java.util.Map;
@@ -18,7 +20,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
-import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -52,7 +53,8 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-  private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+  private static final Logger log =
+      LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
   private final Clock clock;
   private final ValidationErrorMapper validationErrorMapper;
@@ -60,6 +62,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   private final AuthorizationExceptionHandler authorizationExceptionHandler;
   private final BusinessExceptionHandler businessExceptionHandler;
   private final DataIntegrityExceptionHandler dataIntegrityExceptionHandler;
+  private final DatabaseExceptionHandler databaseExceptionHandler;
 
   public GlobalExceptionHandler(
       Clock clock,
@@ -67,7 +70,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       AuthenticationExceptionHandler authenticationExceptionHandler,
       AuthorizationExceptionHandler authorizationExceptionHandler,
       BusinessExceptionHandler businessExceptionHandler,
-      DataIntegrityExceptionHandler dataIntegrityExceptionHandler
+      DataIntegrityExceptionHandler dataIntegrityExceptionHandler,
+      DatabaseExceptionHandler databaseExceptionHandler
   ) {
     this.clock = clock;
     this.validationErrorMapper = validationErrorMapper;
@@ -75,6 +79,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     this.authorizationExceptionHandler = authorizationExceptionHandler;
     this.businessExceptionHandler = businessExceptionHandler;
     this.dataIntegrityExceptionHandler = dataIntegrityExceptionHandler;
+    this.databaseExceptionHandler = databaseExceptionHandler;
   }
 
   // -------------- AUTHENTICATION ---------
@@ -326,11 +331,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
    * Handles missing required headers and other servlet request binding failures.
    *
    * <p>Ensures that missing headers, such as Idempotency-Key, receive
-   * the standardized API error response instead of Spring's default ProblemDetail response.
+   * the standardized API error response instead of Spring's default
+   * ProblemDetail response.
    *
-   * @param ex the servlet request binding exception
+   * @param ex      the servlet request binding exception
    * @param headers the response headers
-   * @param status the HTTP response status
+   * @param status  the HTTP response status
    * @param request the current web request
    * @return the standardized error response, or null if no response is produced
    */
@@ -400,7 +406,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     );
 
     return handleExceptionInternal(
-        ex, error, headers, status, request
+        ex,
+        error,
+        headers,
+        status,
+        request
     );
   }
 
@@ -436,7 +446,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     log.error(
         "Address lookup provider unavailable. exceptionType={}, rootCauseType={}",
         ex.getClass().getSimpleName(),
-        rootCauseTypeOf(ex)
+        ExceptionCauseInspector.rootCauseTypeOf(ex)
     );
 
     return ApiErrorResponse.of(
@@ -445,6 +455,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ApiErrorMessages.ADDRESS_PROVIDER_UNAVAILABLE
     );
   }
+
+  // -------------- DATABASE AVAILABILITY ---------
 
   /**
    * Handles database connectivity and resource availability failures.
@@ -457,20 +469,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       QueryTimeoutException.class,
       CannotCreateTransactionException.class
   })
-  @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
-  public ApiErrorResponse handleDatabaseUnavailable(Exception exception) {
+  public ResponseEntity<ApiErrorResponse> handleDatabaseUnavailable(
+      RuntimeException exception) {
 
-    log.error(
-        "Database unavailable. exceptionType={}, rootCauseType={}",
-        exception.getClass().getSimpleName(),
-        rootCauseTypeOf(exception)
-    );
-
-    return ApiErrorResponse.of(
-        clock,
-        HttpStatus.SERVICE_UNAVAILABLE.value(),
-        ApiErrorMessages.DATABASE_TEMPORARILY_UNAVAILABLE
-    );
+    return databaseExceptionHandler.handleDatabaseUnavailable(exception);
   }
 
   /**
@@ -480,21 +482,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
    * @return the standardized service-unavailable error response
    */
   @ExceptionHandler(PessimisticLockingFailureException.class)
-  @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
-  public ApiErrorResponse handlePessimisticLockingFailure(
+  public ResponseEntity<ApiErrorResponse> handlePessimisticLockingFailure(
       PessimisticLockingFailureException exception) {
 
-    log.warn(
-        "Could not acquire database lock. exceptionType={}, rootCauseType={}",
-        exception.getClass().getSimpleName(),
-        rootCauseTypeOf(exception)
-    );
-
-    return ApiErrorResponse.of(
-        clock,
-        HttpStatus.SERVICE_UNAVAILABLE.value(),
-        ApiErrorMessages.DATABASE_TEMPORARILY_UNAVAILABLE
-    );
+    return databaseExceptionHandler
+        .handlePessimisticLockingFailure(exception);
   }
 
   // -------------- UNEXPECTED EXCEPTIONS ---------
@@ -512,7 +504,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     log.error(
         "Unexpected error while processing request. exceptionType={}, rootCauseType={}",
         exception.getClass().getSimpleName(),
-        rootCauseTypeOf(exception)
+        ExceptionCauseInspector.rootCauseTypeOf(exception)
     );
 
     return ApiErrorResponse.of(
@@ -544,13 +536,5 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         status,
         request
     );
-  }
-
-  private static String rootCauseTypeOf(Throwable throwable) {
-    Throwable rootCause = NestedExceptionUtils.getRootCause(throwable);
-
-    return rootCause == null
-        ? "none"
-        : rootCause.getClass().getSimpleName();
   }
 }

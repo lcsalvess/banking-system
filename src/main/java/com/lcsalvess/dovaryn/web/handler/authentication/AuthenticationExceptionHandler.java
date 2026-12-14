@@ -3,18 +3,16 @@ package com.lcsalvess.dovaryn.web.handler.authentication;
 import com.lcsalvess.dovaryn.dto.response.exception.ApiErrorResponse;
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.exception.security.RateLimitExceededException;
+import com.lcsalvess.dovaryn.web.handler.support.ExceptionCauseInspector;
 import java.time.Clock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.core.NestedExceptionUtils;
-import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.TransactionException;
 
 /**
  * Handles authentication and rate-limiting failures.
@@ -61,12 +59,12 @@ public class AuthenticationExceptionHandler {
   public ResponseEntity<ApiErrorResponse> handleAuthenticationServiceException(
       AuthenticationServiceException exception) {
 
-    if (isDatabaseFailure(exception)) {
+    if (ExceptionCauseInspector.isDatabaseFailure(exception)) {
       log.error(
           "Authentication unavailable: database failure. "
               + "exceptionType={}, rootCauseType={}",
           exception.getClass().getSimpleName(),
-          rootCauseTypeOf(exception)
+          ExceptionCauseInspector.rootCauseTypeOf(exception)
       );
 
       return ResponseEntity
@@ -82,7 +80,7 @@ public class AuthenticationExceptionHandler {
         "Authentication failed due to an internal error. "
             + "exceptionType={}, rootCauseType={}",
         exception.getClass().getSimpleName(),
-        rootCauseTypeOf(exception)
+        ExceptionCauseInspector.rootCauseTypeOf(exception)
     );
 
     return ResponseEntity
@@ -138,27 +136,5 @@ public class AuthenticationExceptionHandler {
             HttpStatus.TOO_MANY_REQUESTS.value(),
             exception.getMessage()
         ));
-  }
-
-  private static boolean isDatabaseFailure(Throwable throwable) {
-    for (Throwable cause = throwable;
-         cause != null;
-         cause = cause.getCause()) {
-
-      if (cause instanceof DataAccessException
-          || cause instanceof TransactionException) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  private static String rootCauseTypeOf(Throwable throwable) {
-    Throwable rootCause = NestedExceptionUtils.getRootCause(throwable);
-
-    return rootCause == null
-        ? "none"
-        : rootCause.getClass().getSimpleName();
   }
 }

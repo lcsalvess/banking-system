@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.unit.config;
+package com.lcsalvess.dovaryn.support.config;
 
 import com.lcsalvess.dovaryn.config.time.ClockConfig;
 import com.lcsalvess.dovaryn.service.security.authentication.CustomUserDetailsService;

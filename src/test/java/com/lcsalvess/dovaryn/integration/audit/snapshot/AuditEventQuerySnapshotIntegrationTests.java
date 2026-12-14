@@ -19,7 +19,7 @@ import com.lcsalvess.dovaryn.service.audit.contract.AuditEventPageResult;
 import com.lcsalvess.dovaryn.service.audit.contract.AuditEventQueryFilter;
 import com.lcsalvess.dovaryn.service.audit.policy.AuditEventQueryPolicy;
 import com.lcsalvess.dovaryn.service.audit.query.snapshot.AuditEventQuerySnapshotService;
-import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
+import com.lcsalvess.dovaryn.support.UserTestFactory;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;

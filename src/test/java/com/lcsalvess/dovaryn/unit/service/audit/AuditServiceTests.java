@@ -17,7 +17,7 @@ import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.repository.audit.AuditEventRepository;
 import com.lcsalvess.dovaryn.service.audit.AuditService;
 import com.lcsalvess.dovaryn.service.security.CurrentUserService;
-import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
+import com.lcsalvess.dovaryn.support.UserTestFactory;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;

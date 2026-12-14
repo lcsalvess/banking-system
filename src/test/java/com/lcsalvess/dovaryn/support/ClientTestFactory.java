@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.testsupport;
+package com.lcsalvess.dovaryn.support;
 
 import com.lcsalvess.dovaryn.entity.address.Address;
 import com.lcsalvess.dovaryn.entity.address.State;

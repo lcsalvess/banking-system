@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.testsupport;
+package com.lcsalvess.dovaryn.support;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;

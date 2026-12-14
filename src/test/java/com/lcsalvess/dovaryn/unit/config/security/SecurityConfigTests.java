@@ -31,7 +31,8 @@ import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.properties.security.JwtProperties;
 import com.lcsalvess.dovaryn.service.security.authentication.CustomUserDetailsService;
 import com.lcsalvess.dovaryn.service.security.jwt.JwtService;
-import com.lcsalvess.dovaryn.testsupport.UserTestFactory;
+import com.lcsalvess.dovaryn.support.UserTestFactory;
+import com.lcsalvess.dovaryn.support.config.WebMvcTestExceptionHandlerConfig;
 import com.lcsalvess.dovaryn.web.filter.CorrelationIdFilter;
 import com.lcsalvess.dovaryn.web.security.handler.RestAccessDeniedHandler;
 import com.lcsalvess.dovaryn.web.security.handler.RestAuthenticationEntryPoint;
@@ -111,6 +112,7 @@ import org.springframework.web.context.WebApplicationContext;
     JwtServiceConfiguration.class,
     RestAuthenticationEntryPoint.class,
     RestAccessDeniedHandler.class,
+    WebMvcTestExceptionHandlerConfig.class,
     SecurityProbeController.class
 })
 @ActiveProfiles("test")

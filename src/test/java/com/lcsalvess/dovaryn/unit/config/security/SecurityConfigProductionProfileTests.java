@@ -9,6 +9,7 @@ import com.lcsalvess.dovaryn.config.security.SecurityConfig;
 import com.lcsalvess.dovaryn.config.time.ClockConfig;
 import com.lcsalvess.dovaryn.properties.security.JwtProperties;
 import com.lcsalvess.dovaryn.service.security.authentication.CustomUserDetailsService;
+import com.lcsalvess.dovaryn.support.config.WebMvcTestExceptionHandlerConfig;
 import com.lcsalvess.dovaryn.web.security.handler.RestAccessDeniedHandler;
 import com.lcsalvess.dovaryn.web.security.handler.RestAuthenticationEntryPoint;
 import com.lcsalvess.securityprobetest.SecurityProbeController;
@@ -46,6 +47,7 @@ import org.springframework.web.context.WebApplicationContext;
     JwtServiceConfiguration.class,
     RestAuthenticationEntryPoint.class,
     RestAccessDeniedHandler.class,
+    WebMvcTestExceptionHandlerConfig.class,
     SecurityProbeController.class
 })
 @ActiveProfiles("prod")

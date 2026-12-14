@@ -25,13 +25,14 @@ import com.lcsalvess.dovaryn.exception.security.RateLimitOperation;
 import com.lcsalvess.dovaryn.exception.security.RateLimitScope;
 import com.lcsalvess.dovaryn.exception.user.InvalidCurrentPasswordException;
 import com.lcsalvess.dovaryn.exception.user.PasswordUnchangedException;
-import com.lcsalvess.dovaryn.unit.config.WebMvcTestSecurityConfig;
+import com.lcsalvess.dovaryn.support.config.WebMvcTestExceptionHandlerConfig;
+import com.lcsalvess.dovaryn.support.config.WebMvcTestSecurityConfig;
 import com.lcsalvess.dovaryn.web.handler.GlobalExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.authentication.AuthenticationExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.authorization.AuthorizationExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.business.BusinessExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.database.DataIntegrityExceptionHandler;
-import com.lcsalvess.dovaryn.web.handler.validation.ValidationErrorMapper;
+import com.lcsalvess.dovaryn.web.handler.database.DatabaseExceptionHandler;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;
 import jakarta.validation.Validation;
@@ -96,12 +97,8 @@ import org.springframework.web.bind.annotation.RestController;
 @AutoConfigureMockMvc(addFilters = false)
 @Import({
     WebMvcTestSecurityConfig.class,
+    WebMvcTestExceptionHandlerConfig.class,
     GlobalExceptionHandler.class,
-    ValidationErrorMapper.class,
-    AuthenticationExceptionHandler.class,
-    AuthorizationExceptionHandler.class,
-    BusinessExceptionHandler.class,
-    DataIntegrityExceptionHandler.class,
     GlobalExceptionHandlerTests.TestController.class
 })
 class GlobalExceptionHandlerTests {
@@ -1140,7 +1137,8 @@ class GlobalExceptionHandlerTests {
         (Logger) LoggerFactory.getLogger(AuthenticationExceptionHandler.class),
         (Logger) LoggerFactory.getLogger(AuthorizationExceptionHandler.class),
         (Logger) LoggerFactory.getLogger(BusinessExceptionHandler.class),
-        (Logger) LoggerFactory.getLogger(DataIntegrityExceptionHandler.class)
+        (Logger) LoggerFactory.getLogger(DataIntegrityExceptionHandler.class),
+        (Logger) LoggerFactory.getLogger(DatabaseExceptionHandler.class)
     );
 
     ListAppender<ILoggingEvent> appender = new ListAppender<>();

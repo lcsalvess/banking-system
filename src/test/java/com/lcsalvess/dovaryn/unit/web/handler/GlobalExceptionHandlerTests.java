@@ -25,8 +25,7 @@ import com.lcsalvess.dovaryn.exception.security.RateLimitOperation;
 import com.lcsalvess.dovaryn.exception.security.RateLimitScope;
 import com.lcsalvess.dovaryn.exception.user.InvalidCurrentPasswordException;
 import com.lcsalvess.dovaryn.exception.user.PasswordUnchangedException;
-import com.lcsalvess.dovaryn.support.config.WebMvcTestExceptionHandlerConfig;
-import com.lcsalvess.dovaryn.support.config.WebMvcTestSecurityConfig;
+import com.lcsalvess.dovaryn.support.config.MvcTestConfig;
 import com.lcsalvess.dovaryn.web.handler.GlobalExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.authentication.AuthenticationExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.authorization.AuthorizationExceptionHandler;
@@ -98,8 +97,7 @@ import org.springframework.web.bind.annotation.RestController;
 @WebMvcTest(controllers = GlobalExceptionHandlerTests.TestController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import({
-    WebMvcTestSecurityConfig.class,
-    WebMvcTestExceptionHandlerConfig.class,
+    MvcTestConfig.class,
     GlobalExceptionHandler.class,
     GlobalExceptionHandlerTests.TestController.class
 })

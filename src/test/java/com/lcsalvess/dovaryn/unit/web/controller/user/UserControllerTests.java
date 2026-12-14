@@ -28,8 +28,7 @@ import com.lcsalvess.dovaryn.exception.user.UserEmailAlreadyExistsException;
 import com.lcsalvess.dovaryn.exception.user.UserNotFoundException;
 import com.lcsalvess.dovaryn.exception.user.UsernameAlreadyExistsException;
 import com.lcsalvess.dovaryn.service.user.UserService;
-import com.lcsalvess.dovaryn.support.config.WebMvcTestExceptionHandlerConfig;
-import com.lcsalvess.dovaryn.support.config.WebMvcTestSecurityConfig;
+import com.lcsalvess.dovaryn.support.config.MvcTestConfig;
 import com.lcsalvess.dovaryn.validation.messages.ValidationMessages;
 import com.lcsalvess.dovaryn.web.controller.user.UserController;
 import java.time.Instant;
@@ -62,8 +61,7 @@ import tools.jackson.databind.ObjectMapper;
 @WebMvcTest(UserController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import({
-    WebMvcTestSecurityConfig.class,
-    WebMvcTestExceptionHandlerConfig.class,
+    MvcTestConfig.class,
     PaginationConfig.class
 })
 public class UserControllerTests {

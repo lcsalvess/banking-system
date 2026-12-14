@@ -23,8 +23,7 @@ import com.lcsalvess.dovaryn.exception.account.InvalidAccountDigitException;
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.service.transaction.query.TransactionPageResult;
 import com.lcsalvess.dovaryn.service.transaction.query.TransactionQueryService;
-import com.lcsalvess.dovaryn.support.config.WebMvcTestExceptionHandlerConfig;
-import com.lcsalvess.dovaryn.support.config.WebMvcTestSecurityConfig;
+import com.lcsalvess.dovaryn.support.config.MvcTestConfig;
 import com.lcsalvess.dovaryn.validation.messages.ValidationMessages;
 import com.lcsalvess.dovaryn.web.controller.transaction.AccountTransactionController;
 import java.math.BigDecimal;
@@ -60,8 +59,7 @@ import tools.jackson.databind.ObjectMapper;
 @WebMvcTest(AccountTransactionController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import({
-    WebMvcTestSecurityConfig.class,
-    WebMvcTestExceptionHandlerConfig.class,
+    MvcTestConfig.class,
     PaginationConfig.class
 })
 @DisplayName("AccountTransactionController")

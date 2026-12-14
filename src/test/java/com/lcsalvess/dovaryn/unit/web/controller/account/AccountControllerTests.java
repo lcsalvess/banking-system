@@ -28,8 +28,7 @@ import com.lcsalvess.dovaryn.exception.account.InvalidAccountDigitException;
 import com.lcsalvess.dovaryn.exception.client.ClientNotFoundException;
 import com.lcsalvess.dovaryn.exception.messages.ApiErrorMessages;
 import com.lcsalvess.dovaryn.service.account.AccountService;
-import com.lcsalvess.dovaryn.support.config.WebMvcTestExceptionHandlerConfig;
-import com.lcsalvess.dovaryn.support.config.WebMvcTestSecurityConfig;
+import com.lcsalvess.dovaryn.support.config.MvcTestConfig;
 import com.lcsalvess.dovaryn.validation.messages.ValidationMessages;
 import com.lcsalvess.dovaryn.web.controller.account.AccountController;
 import java.math.BigDecimal;
@@ -61,8 +60,7 @@ import tools.jackson.databind.ObjectMapper;
 @WebMvcTest(AccountController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import({
-    WebMvcTestSecurityConfig.class,
-    WebMvcTestExceptionHandlerConfig.class,
+    MvcTestConfig.class,
     PaginationConfig.class
 })
 public class AccountControllerTests {

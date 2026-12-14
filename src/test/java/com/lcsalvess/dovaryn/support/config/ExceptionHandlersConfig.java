@@ -1,5 +1,6 @@
 package com.lcsalvess.dovaryn.support.config;
 
+import com.lcsalvess.dovaryn.config.time.ClockConfig;
 import com.lcsalvess.dovaryn.web.handler.authentication.AuthenticationExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.authorization.AuthorizationExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.business.BusinessExceptionHandler;
@@ -20,6 +21,7 @@ import org.springframework.context.annotation.Import;
  */
 @TestConfiguration(proxyBeanMethods = false)
 @Import({
+    ClockConfig.class,
     ValidationErrorMapper.class,
     ValidationExceptionHandler.class,
     AuthenticationExceptionHandler.class,
@@ -30,5 +32,5 @@ import org.springframework.context.annotation.Import;
     InfrastructureExceptionHandler.class,
     UnexpectedExceptionHandler.class
 })
-public class WebMvcTestExceptionHandlerConfig {
+public class ExceptionHandlersConfig {
 }

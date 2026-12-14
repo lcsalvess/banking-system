@@ -1,32 +1,13 @@
 package com.lcsalvess.dovaryn.service.security.ratelimit;
 
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
 import com.lcsalvess.dovaryn.exception.security.RateLimitExceededException;
 import com.lcsalvess.dovaryn.exception.security.RateLimitOperation;
 import com.lcsalvess.dovaryn.exception.security.RateLimitScope;
 import com.lcsalvess.dovaryn.properties.security.LoginRateLimitProperties;
 import com.lcsalvess.dovaryn.util.normalization.UsernameNormalizer;
-import io.github.bucket4j.Bandwidth;
-import io.github.bucket4j.Bucket;
-import io.github.bucket4j.BucketConfiguration;
-import io.github.bucket4j.ConsumptionProbe;
-import io.github.bucket4j.TimeMeter;
-import io.github.bucket4j.caffeine.Bucket4jCaffeine;
-import io.github.bucket4j.distributed.ExpirationAfterWriteStrategy;
-import io.github.bucket4j.distributed.proxy.ProxyManager;
-import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
-import java.util.EnumMap;
-import java.util.Map;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.regex.Pattern;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -36,12 +17,11 @@ import org.springframework.stereotype.Service;
  * and username alone. Password change attempts are limited per authenticated
  * user.
  *
- * <p>IP limits use Bucket4j. Login attempt counters and password change
- * attempt counters use state maintained by Caffeine.
- *
- * <p>Attempt counters are updated atomically before password verification.
- * Successful operations can reset their associated counters, while
- * infrastructure failures can cancel attempts that could not be evaluated.
+ * <p>IP limits are handled by {@link IpRateLimiter} (Bucket4j). Attempt
+ * counters are handled by {@link AttemptCounterStore} (Caffeine) and are
+ * updated atomically before password verification. Successful operations can
+ * reset their associated counters, while infrastructure failures can cancel
+ * attempts that could not be evaluated.
  *
  * <p>The state is held in memory, is not shared between application instances,
  * and may be lost on restart or when entries are evicted from the cache.
@@ -49,112 +29,26 @@ import org.springframework.stereotype.Service;
 @Service
 public class RateLimitProtectionService {
 
-  private static final Logger log =
-      LoggerFactory.getLogger(RateLimitProtectionService.class);
-
-  private static final String REJECTION_METRIC =
-      "security.rate_limit.rejected";
-
-  private static final Duration BUCKET_RETENTION_AFTER_REFILL =
-      Duration.ofSeconds(30);
-
-  private static final String UNKNOWN_IP = "unknown";
-  private static final String INVALID_IP = "invalid";
-
-  // Acceptable text for IPv4/IPv6 addresses. Invalid values share one bucket
-  // to avoid excessively large keys and log injection.
-  private static final Pattern IP_TEXT =
-      Pattern.compile("[0-9A-Za-z:.%-]{1,64}");
-
   private static final String USERNAME_AND_IP_PREFIX = "username-ip:";
   private static final String USERNAME_PREFIX = "username:";
   private static final String PASSWORD_CHANGE_PREFIX = "password-change:";
 
   private final LoginRateLimitProperties properties;
   private final Clock clock;
-
-  private final ProxyManager<String> ipBucketManager;
-
-  private final Cache<String, AttemptState> attemptStates;
-
-  private final Map<RateLimitOperation, Map<RateLimitScope, Counter>>
-      rejectionCounters = new EnumMap<>(RateLimitOperation.class);
+  private final IpRateLimiter ipRateLimiter;
+  private final AttemptCounterStore attemptCounters;
 
   public RateLimitProtectionService(
       LoginRateLimitProperties properties,
       Clock clock,
       MeterRegistry meterRegistry
   ) {
+    RateLimitRejector rejector = new RateLimitRejector(meterRegistry);
+
     this.properties = properties;
     this.clock = clock;
-
-    this.ipBucketManager = Bucket4jCaffeine
-        .<String>builderFor(
-            Caffeine.newBuilder()
-                .maximumSize(properties.maximumTrackedKeys())
-        )
-        .clientClock(toTimeMeter(clock))
-        .expirationAfterWrite(
-            ExpirationAfterWriteStrategy
-                .basedOnTimeForRefillingBucketUpToMax(
-                    BUCKET_RETENTION_AFTER_REFILL
-                )
-        )
-        .build();
-
-    this.attemptStates = Caffeine.newBuilder()
-        .maximumSize(properties.maximumTrackedKeys())
-        .expireAfterWrite(
-            properties.failureWindow()
-                .plus(properties.lockDuration())
-        )
-        .build();
-
-    registerRejectionCounter(
-        meterRegistry,
-        RateLimitOperation.LOGIN,
-        RateLimitScope.CLIENT_IP
-    );
-
-    registerRejectionCounter(
-        meterRegistry,
-        RateLimitOperation.LOGIN,
-        RateLimitScope.USERNAME_AND_IP
-    );
-
-    registerRejectionCounter(
-        meterRegistry,
-        RateLimitOperation.LOGIN,
-        RateLimitScope.USERNAME
-    );
-
-    registerRejectionCounter(
-        meterRegistry,
-        RateLimitOperation.PASSWORD_CHANGE,
-        RateLimitScope.USER_ID
-    );
-  }
-
-  /**
-   * Registers a rejection counter for a specific operation and scope.
-   */
-  private void registerRejectionCounter(
-      MeterRegistry meterRegistry,
-      RateLimitOperation operation,
-      RateLimitScope scope
-  ) {
-    Counter counter = Counter.builder(REJECTION_METRIC)
-        .description("Requests rejected by the security rate limiter")
-        .tag("operation", operation.metricTag())
-        .tag("scope", scope.metricTag())
-        .register(meterRegistry);
-
-    rejectionCounters
-        .computeIfAbsent(
-            operation,
-            ignored -> new EnumMap<>(RateLimitScope.class)
-        )
-        .put(scope, counter);
+    this.ipRateLimiter = new IpRateLimiter(properties, clock, rejector);
+    this.attemptCounters = new AttemptCounterStore(properties, rejector);
   }
 
   /**
@@ -167,16 +61,14 @@ public class RateLimitProtectionService {
    * cannot be completed because of an infrastructure failure.
    */
   public LoginAttempt beginAttempt(String clientIp, String username) {
-    String ip = normalizeIp(clientIp);
-
-    consumeIpToken(ip);
+    String ip = ipRateLimiter.consume(clientIp);
 
     String normalizedUsername = normalizeUsername(username);
     String usernameAndIpKey = usernameAndIpKey(normalizedUsername, ip);
     String usernameKey = usernameKey(normalizedUsername);
     Instant now = clock.instant();
 
-    Instant usernameAndIpWindowStartedAt = reserve(
+    Instant usernameAndIpWindowStartedAt = attemptCounters.reserve(
         usernameAndIpKey,
         properties.maxFailedAttempts(),
         RateLimitOperation.LOGIN,
@@ -187,7 +79,7 @@ public class RateLimitProtectionService {
     Instant usernameWindowStartedAt;
 
     try {
-      usernameWindowStartedAt = reserve(
+      usernameWindowStartedAt = attemptCounters.reserve(
           usernameKey,
           properties.maxFailedAttemptsPerUsername(),
           RateLimitOperation.LOGIN,
@@ -197,7 +89,7 @@ public class RateLimitProtectionService {
     } catch (RateLimitExceededException exception) {
       // The attempt was not admitted: it must not count against
       // the username/IP combination.
-      release(
+      attemptCounters.release(
           usernameAndIpKey,
           usernameAndIpWindowStartedAt
       );
@@ -216,8 +108,8 @@ public class RateLimitProtectionService {
    * Resets the username and username/IP counters after a successful login.
    */
   public void recordSuccessfulLogin(LoginAttempt attempt) {
-    attemptStates.invalidate(attempt.usernameAndIpKey());
-    attemptStates.invalidate(attempt.usernameKey());
+    attemptCounters.reset(attempt.usernameAndIpKey());
+    attemptCounters.reset(attempt.usernameKey());
   }
 
   /**
@@ -225,12 +117,12 @@ public class RateLimitProtectionService {
    * infrastructure failure. Does not alter a newer attempt sequence.
    */
   public void cancelAttempt(LoginAttempt attempt) {
-    release(
+    attemptCounters.release(
         attempt.usernameAndIpKey(),
         attempt.usernameAndIpWindowStartedAt()
     );
 
-    release(
+    attemptCounters.release(
         attempt.usernameKey(),
         attempt.usernameWindowStartedAt()
     );
@@ -250,7 +142,7 @@ public class RateLimitProtectionService {
   public PasswordChangeAttempt beginPasswordChangeAttempt(long userId) {
     String key = PASSWORD_CHANGE_PREFIX + userId;
 
-    Instant windowStartedAt = reserve(
+    Instant windowStartedAt = attemptCounters.reserve(
         key,
         properties.maxFailedAttempts(),
         RateLimitOperation.PASSWORD_CHANGE,
@@ -268,7 +160,7 @@ public class RateLimitProtectionService {
   public void recordSuccessfulCurrentPasswordVerification(
       PasswordChangeAttempt attempt
   ) {
-    attemptStates.invalidate(attempt.key());
+    attemptCounters.reset(attempt.key());
   }
 
   /**
@@ -276,7 +168,7 @@ public class RateLimitProtectionService {
    * Does not alter a newer attempt sequence.
    */
   public void cancelPasswordChangeAttempt(PasswordChangeAttempt attempt) {
-    release(attempt.key(), attempt.windowStartedAt());
+    attemptCounters.release(attempt.key(), attempt.windowStartedAt());
   }
 
   /**
@@ -288,199 +180,11 @@ public class RateLimitProtectionService {
    */
   public void clearFailures(String username) {
     String normalizedUsername = normalizeUsername(username);
-    String prefix = usernameAndIpKey(normalizedUsername, "");
 
-    attemptStates.invalidate(usernameKey(normalizedUsername));
-
-    attemptStates.asMap()
-        .keySet()
-        .removeIf(key -> key.startsWith(prefix));
-  }
-
-  private void consumeIpToken(String ip) {
-    Bucket bucket = ipBucketManager.getProxy(
-        "ip:" + ip,
-        this::createIpBucketConfiguration
+    attemptCounters.reset(usernameKey(normalizedUsername));
+    attemptCounters.removeByPrefix(
+        usernameAndIpKey(normalizedUsername, "")
     );
-
-    ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
-
-    if (!probe.isConsumed()) {
-      throw rejection(
-          RateLimitOperation.LOGIN,
-          RateLimitScope.CLIENT_IP,
-          Duration.ofNanos(probe.getNanosToWaitForRefill())
-      );
-    }
-  }
-
-  /**
-   * Atomically records an attempt for the supplied key and returns the
-   * beginning of the window in which it was recorded.
-   *
-   * <p>Throws if the key is already blocked. The attempt that reaches the
-   * configured limit is still evaluated; subsequent attempts are rejected.
-   */
-  private Instant reserve(
-      String key,
-      int limit,
-      RateLimitOperation operation,
-      RateLimitScope scope,
-      Instant now
-  ) {
-    AtomicReference<Instant> windowStartedAt = new AtomicReference<>();
-
-    attemptStates.asMap().compute(key, (ignored, previous) -> {
-      AttemptState current = activeState(previous, now);
-
-      // Reject an active block without changing or extending it.
-      if (current != null && current.blockedUntil() != null) {
-        throw rejection(
-            operation,
-            scope,
-            Duration.between(now, current.blockedUntil())
-        );
-      }
-
-      Instant started =
-          current == null ? now : current.windowStartedAt();
-
-      int attempts =
-          current == null ? 1 : current.attempts() + 1;
-
-      Instant blockedUntil = attempts >= limit
-          ? now.plus(properties.lockDuration())
-          : null;
-
-      windowStartedAt.set(started);
-
-      return new AttemptState(
-          attempts,
-          started,
-          blockedUntil
-      );
-    });
-
-    return windowStartedAt.get();
-  }
-
-  private void release(String key, Instant windowStartedAt) {
-    attemptStates.asMap().computeIfPresent(key, (ignored, state) -> {
-      // A newer sequence does not belong to this attempt.
-      if (!state.windowStartedAt().equals(windowStartedAt)) {
-        return state;
-      }
-
-      int attempts = state.attempts() - 1;
-
-      if (attempts < 1) {
-        return null;
-      }
-
-      return new AttemptState(
-          attempts,
-          state.windowStartedAt(),
-          null
-      );
-    });
-  }
-
-  /**
-   * Returns the state if it is still active, or null if its block or
-   * failure window has expired and a new sequence should begin.
-   */
-  private AttemptState activeState(
-      AttemptState previous,
-      Instant now
-  ) {
-    if (previous == null) {
-      return null;
-    }
-
-    if (previous.blockedUntil() != null) {
-      return now.isBefore(previous.blockedUntil())
-          ? previous
-          : null;
-    }
-
-    boolean windowExpired = !now.isBefore(
-        previous.windowStartedAt()
-            .plus(properties.failureWindow())
-    );
-
-    return windowExpired ? null : previous;
-  }
-
-  private RateLimitExceededException rejection(
-      RateLimitOperation operation,
-      RateLimitScope scope,
-      Duration wait
-  ) {
-    Map<RateLimitScope, Counter> counters =
-        rejectionCounters.get(operation);
-
-    Counter counter = counters == null ? null : counters.get(scope);
-
-    if (counter == null) {
-      throw new IllegalStateException(
-          "No rejection counter registered for operation "
-              + operation + " and scope " + scope
-      );
-    }
-
-    counter.increment();
-
-    log.warn(
-        "Request rejected: rate limit exceeded. "
-            + "operation={}, scope={}",
-        operation.metricTag(),
-        scope.metricTag()
-    );
-
-    return new RateLimitExceededException(
-        retryAfterSeconds(wait),
-        operation,
-        scope
-    );
-  }
-
-  private static TimeMeter toTimeMeter(Clock clock) {
-    return new TimeMeter() {
-
-      @Override
-      public long currentTimeNanos() {
-        return TimeUnit.MILLISECONDS.toNanos(clock.millis());
-      }
-
-      @Override
-      public boolean isWallClockBased() {
-        return true;
-      }
-    };
-  }
-
-  private BucketConfiguration createIpBucketConfiguration() {
-    Bandwidth limit = Bandwidth.builder()
-        .capacity(properties.ipCapacity())
-        .refillGreedy(
-            properties.ipCapacity(),
-            properties.ipRefillPeriod()
-        )
-        .build();
-
-    return BucketConfiguration.builder()
-        .addLimit(limit)
-        .build();
-  }
-
-  private static String normalizeIp(String clientIp) {
-    if (clientIp == null || clientIp.isBlank()) {
-      return UNKNOWN_IP;
-    }
-
-    String ip = clientIp.trim();
-
-    return IP_TEXT.matcher(ip).matches() ? ip : INVALID_IP;
   }
 
   private static String normalizeUsername(String username) {
@@ -498,26 +202,5 @@ public class RateLimitProtectionService {
 
   private static String usernameKey(String normalizedUsername) {
     return USERNAME_PREFIX + normalizedUsername;
-  }
-
-  private long retryAfterSeconds(Duration duration) {
-    if (duration.isNegative() || duration.isZero()) {
-      return 1L;
-    }
-
-    long seconds = duration.getSeconds();
-
-    if (duration.getNano() > 0) {
-      seconds++;
-    }
-
-    return Math.max(1L, seconds);
-  }
-
-  private record AttemptState(
-      int attempts,
-      Instant windowStartedAt,
-      Instant blockedUntil
-  ) {
   }
 }

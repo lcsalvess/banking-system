@@ -48,6 +48,8 @@ class RateLimitProtectionServiceTests {
   private static final Instant INITIAL_INSTANT =
       Instant.parse("2026-01-01T12:00:00Z");
 
+  private static final String RATE_LIMIT_LOGGER_NAME =
+      "com.lcsalvess.dovaryn.service.security.ratelimit";
   private static final String REJECTION_METRIC = "security.rate_limit.rejected";
 
   private static final String TEST_IP = "192.0.2.10";
@@ -86,7 +88,7 @@ class RateLimitProtectionServiceTests {
     );
 
     logger = (Logger) LoggerFactory.getLogger(
-        RateLimitProtectionService.class
+          RATE_LIMIT_LOGGER_NAME
     );
 
     previousLogLevel = logger.getLevel();

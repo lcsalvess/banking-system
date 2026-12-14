@@ -13,6 +13,7 @@ import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.exception.security.RateLimitScope;
 import com.lcsalvess.dovaryn.service.audit.recording.event.AuditEventFactory;
 import com.lcsalvess.dovaryn.service.audit.recording.event.DetachedAuditRecord;
+import com.lcsalvess.dovaryn.service.audit.recording.policy.AuditHttpOutcomePolicy;
 import java.net.InetAddress;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -223,7 +224,7 @@ class AuditEventFactoryTests {
         int httpStatus,
         AuditOutcome expectedOutcome
     ) {
-      String reason = AuditEventFactory.httpReasonOf(httpStatus, null);
+      String reason = AuditHttpOutcomePolicy.httpReasonOf(httpStatus, null);
 
       DetachedAuditRecord expected = DetachedAuditRecord.builder()
           .eventType(AuditEventType.HTTP_REQUEST_COMPLETED)
@@ -265,7 +266,7 @@ class AuditEventFactoryTests {
     @DisplayName("Should not assign failure reason to successful responses")
     void shouldNotAssignFailureReasonToSuccessfulResponses(int httpStatus) {
       assertNull(
-          AuditEventFactory.httpReasonOf(httpStatus, FAILURE_REASON)
+          AuditHttpOutcomePolicy.httpReasonOf(httpStatus, FAILURE_REASON)
       );
     }
 
@@ -285,7 +286,7 @@ class AuditEventFactoryTests {
     ) {
       assertEquals(
           expectedReason,
-          AuditEventFactory.httpReasonOf(httpStatus, null)
+          AuditHttpOutcomePolicy.httpReasonOf(httpStatus, null)
       );
     }
 
@@ -294,7 +295,7 @@ class AuditEventFactoryTests {
     void shouldPreserveSuppliedHttpFailureReason() {
       assertEquals(
           FAILURE_REASON,
-          AuditEventFactory.httpReasonOf(400, FAILURE_REASON)
+          AuditHttpOutcomePolicy.httpReasonOf(400, FAILURE_REASON)
       );
     }
 
@@ -303,7 +304,7 @@ class AuditEventFactoryTests {
     void shouldUseDefaultReasonWhenSuppliedReasonIsBlank() {
       assertEquals(
           "FORBIDDEN",
-          AuditEventFactory.httpReasonOf(403, " ")
+          AuditHttpOutcomePolicy.httpReasonOf(403, " ")
       );
     }
   }

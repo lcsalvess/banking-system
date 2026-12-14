@@ -2,7 +2,7 @@ package com.lcsalvess.dovaryn.web.audit.failure;
 
 import com.lcsalvess.dovaryn.exception.address.AddressProviderUnavailableException;
 import com.lcsalvess.dovaryn.exception.base.BusinessException;
-import jakarta.servlet.http.HttpServletResponse;
+import com.lcsalvess.dovaryn.service.audit.recording.policy.AuditHttpOutcomePolicy;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -18,8 +18,6 @@ public final class AuditFailureReasonMapper {
 
   private static final String INTERNAL_ERROR = "INTERNAL_ERROR";
 
-  private static final int TOO_MANY_REQUESTS = 429;
-
   private AuditFailureReasonMapper() {
   }
 
@@ -33,16 +31,11 @@ public final class AuditFailureReasonMapper {
    * apply its generic code for the status
    */
   public static String reasonOf(int httpStatus, Throwable failure) {
-    if (httpStatus == HttpServletResponse.SC_UNAUTHORIZED) {
-      return "UNAUTHORIZED";
-    }
+    String fixedReason =
+        AuditHttpOutcomePolicy.fixedFailureReasonOf(httpStatus);
 
-    if (httpStatus == HttpServletResponse.SC_FORBIDDEN) {
-      return "FORBIDDEN";
-    }
-
-    if (httpStatus == TOO_MANY_REQUESTS) {
-      return "RATE_LIMIT_EXCEEDED";
+    if (fixedReason != null) {
+      return fixedReason;
     }
 
     String knownReason = knownReasonOf(failure);
@@ -65,7 +58,7 @@ public final class AuditFailureReasonMapper {
    */
   private static String knownReasonOf(Throwable failure) {
     if (failure instanceof BusinessException businessException) {
-      return businessReasonOf(businessException);
+      return businessException.getAuditReasonCode();
     }
 
     if (failure instanceof DataIntegrityViolationException) {
@@ -90,9 +83,5 @@ public final class AuditFailureReasonMapper {
     }
 
     return null;
-  }
-
-  private static String businessReasonOf(BusinessException exception) {
-    return exception.getAuditReasonCode();
   }
 }

@@ -6,6 +6,7 @@ import com.lcsalvess.dovaryn.entity.audit.AuditEventType;
 import com.lcsalvess.dovaryn.entity.audit.AuditOutcome;
 import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.exception.security.RateLimitScope;
+import com.lcsalvess.dovaryn.service.audit.recording.policy.AuditHttpOutcomePolicy;
 import java.net.InetAddress;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -119,7 +120,7 @@ public final class AuditEventFactory {
    * @param path          the request path
    * @param ipAddress     the client IP address
    * @param httpStatus    the HTTP response status
-   * @param reason        the reason resolved by {@link #httpReasonOf}
+   * @param reason        the resolved failure reason
    * @param correlationId the request correlation identifier
    * @return the detached audit record
    */
@@ -134,7 +135,7 @@ public final class AuditEventFactory {
   ) {
     DetachedAuditRecordBuilder builder = DetachedAuditRecord.builder()
         .eventType(AuditEventType.HTTP_REQUEST_COMPLETED)
-        .outcome(outcomeOf(httpStatus))
+        .outcome(AuditHttpOutcomePolicy.outcomeOf(httpStatus))
         .actorType(
             actor != null
                 ? AuditActorType.USER
@@ -154,54 +155,5 @@ public final class AuditEventFactory {
     }
 
     return builder.build();
-  }
-
-  /**
-   * Resolves the reason stored for an HTTP outcome: none for successes,
-   * the supplied failure reason when present, and a generic code otherwise.
-   *
-   * @param httpStatus    the HTTP response status
-   * @param failureReason the resolved failure reason, if available
-   * @return the audit reason code
-   */
-  public static String httpReasonOf(int httpStatus, String failureReason) {
-    if (httpStatus >= 200 && httpStatus < 400) {
-      return null;
-    }
-
-    if (failureReason != null && !failureReason.isBlank()) {
-      return failureReason;
-    }
-
-    return switch (httpStatus) {
-      case 401 -> "UNAUTHORIZED";
-      case 403 -> "FORBIDDEN";
-      case 429 -> "RATE_LIMIT_EXCEEDED";
-      default -> {
-        if (httpStatus >= 500) {
-          yield "HTTP_SERVER_ERROR";
-        }
-
-        if (httpStatus >= 400) {
-          yield "HTTP_CLIENT_ERROR";
-        }
-
-        yield "HTTP_UNEXPECTED_STATUS";
-      }
-    };
-  }
-
-  private static AuditOutcome outcomeOf(int httpStatus) {
-    if (httpStatus >= 200 && httpStatus < 400) {
-      return AuditOutcome.SUCCESS;
-    }
-
-    if (httpStatus == 401
-        || httpStatus == 403
-        || httpStatus == 429) {
-      return AuditOutcome.DENIED;
-    }
-
-    return AuditOutcome.FAILURE;
   }
 }

@@ -9,6 +9,7 @@ import com.lcsalvess.dovaryn.service.audit.recording.deduplication.AuditEventDed
 import com.lcsalvess.dovaryn.service.audit.recording.deduplication.AuditEventDeduplicator;
 import com.lcsalvess.dovaryn.service.audit.recording.event.AuditEventFactory;
 import com.lcsalvess.dovaryn.service.audit.recording.event.DetachedAuditRecord;
+import com.lcsalvess.dovaryn.service.audit.recording.policy.AuditHttpOutcomePolicy;
 import com.lcsalvess.dovaryn.service.audit.recording.pseudonymization.AuditUsernamePseudonymizer;
 import com.lcsalvess.dovaryn.service.audit.recording.pseudonymization.BestEffortAuditUsernamePseudonymizer;
 import com.lcsalvess.dovaryn.service.audit.recording.writing.AuditEventWriter;
@@ -190,7 +191,11 @@ public class AuditTrailRecorder {
       UUID correlationId
   ) {
     InetAddress ipAddress = ClientIpParser.parse(clientIp);
-    String reason = AuditEventFactory.httpReasonOf(httpStatus, failureReason);
+
+    String reason = AuditHttpOutcomePolicy.httpReasonOf(
+        httpStatus,
+        failureReason
+    );
 
     DetachedAuditRecord record = eventFactory.httpRequestCompleted(
         actor,
@@ -202,7 +207,7 @@ public class AuditTrailRecorder {
         correlationId
     );
 
-    if (!AuditEventDeduplicator.isDeduplicableFailure(httpStatus)) {
+    if (!AuditHttpOutcomePolicy.isDeduplicableFailure(httpStatus)) {
       writer.write(record);
       return;
     }
@@ -223,6 +228,10 @@ public class AuditTrailRecorder {
    * Writes the record only if its key is not already reserved. The
    * reservation is released when the write fails, so that a later attempt
    * is not suppressed by an event that was never persisted.
+   *
+   * @param category the deduplication category
+   * @param key      the deduplication key
+   * @param record   the record to write
    */
   private void writeOnce(
       AuditEventDeduplicator.Category category,

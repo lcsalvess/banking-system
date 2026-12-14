@@ -34,6 +34,7 @@ import com.lcsalvess.dovaryn.web.handler.business.BusinessExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.database.DataIntegrityExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.database.DatabaseExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.infrastructure.InfrastructureExceptionHandler;
+import com.lcsalvess.dovaryn.web.handler.unexpected.UnexpectedExceptionHandler;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;
 import jakarta.validation.Validation;
@@ -1140,7 +1141,8 @@ class GlobalExceptionHandlerTests {
         (Logger) LoggerFactory.getLogger(BusinessExceptionHandler.class),
         (Logger) LoggerFactory.getLogger(DataIntegrityExceptionHandler.class),
         (Logger) LoggerFactory.getLogger(DatabaseExceptionHandler.class),
-        (Logger) LoggerFactory.getLogger(InfrastructureExceptionHandler.class)
+        (Logger) LoggerFactory.getLogger(InfrastructureExceptionHandler.class),
+        (Logger) LoggerFactory.getLogger(UnexpectedExceptionHandler.class)
     );
 
     ListAppender<ILoggingEvent> appender = new ListAppender<>();

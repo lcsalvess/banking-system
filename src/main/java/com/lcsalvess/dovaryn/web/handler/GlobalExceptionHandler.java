@@ -11,15 +11,13 @@ import com.lcsalvess.dovaryn.web.handler.business.BusinessExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.database.DataIntegrityExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.database.DatabaseExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.infrastructure.InfrastructureExceptionHandler;
-import com.lcsalvess.dovaryn.web.handler.support.ExceptionCauseInspector;
+import com.lcsalvess.dovaryn.web.handler.unexpected.UnexpectedExceptionHandler;
 import com.lcsalvess.dovaryn.web.handler.validation.ValidationErrorMapper;
 import java.time.Clock;
 import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -54,9 +52,6 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-  private static final Logger log =
-      LoggerFactory.getLogger(GlobalExceptionHandler.class);
-
   private final Clock clock;
   private final ValidationErrorMapper validationErrorMapper;
   private final AuthenticationExceptionHandler authenticationExceptionHandler;
@@ -65,6 +60,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   private final DataIntegrityExceptionHandler dataIntegrityExceptionHandler;
   private final DatabaseExceptionHandler databaseExceptionHandler;
   private final InfrastructureExceptionHandler infrastructureExceptionHandler;
+  private final UnexpectedExceptionHandler unexpectedExceptionHandler;
 
   public GlobalExceptionHandler(
       Clock clock,
@@ -74,7 +70,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       BusinessExceptionHandler businessExceptionHandler,
       DataIntegrityExceptionHandler dataIntegrityExceptionHandler,
       DatabaseExceptionHandler databaseExceptionHandler,
-      InfrastructureExceptionHandler infrastructureExceptionHandler
+      InfrastructureExceptionHandler infrastructureExceptionHandler,
+      UnexpectedExceptionHandler unexpectedExceptionHandler
   ) {
     this.clock = clock;
     this.validationErrorMapper = validationErrorMapper;
@@ -84,6 +81,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     this.dataIntegrityExceptionHandler = dataIntegrityExceptionHandler;
     this.databaseExceptionHandler = databaseExceptionHandler;
     this.infrastructureExceptionHandler = infrastructureExceptionHandler;
+    this.unexpectedExceptionHandler = unexpectedExceptionHandler;
   }
 
   // -------------- AUTHENTICATION ---------
@@ -492,20 +490,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
    * @return the standardized internal-server-error response
    */
   @ExceptionHandler(Exception.class)
-  @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-  public ApiErrorResponse handleUnexpectedException(Exception exception) {
+  public ResponseEntity<ApiErrorResponse> handleUnexpectedException(
+      Exception exception) {
 
-    log.error(
-        "Unexpected error while processing request. exceptionType={}, rootCauseType={}",
-        exception.getClass().getSimpleName(),
-        ExceptionCauseInspector.rootCauseTypeOf(exception)
-    );
-
-    return ApiErrorResponse.of(
-        clock,
-        HttpStatus.INTERNAL_SERVER_ERROR.value(),
-        ApiErrorMessages.INTERNAL_SERVER_ERROR
-    );
+    return unexpectedExceptionHandler.handleUnexpectedException(exception);
   }
 
   // -------------- HELPER METHODS ---------

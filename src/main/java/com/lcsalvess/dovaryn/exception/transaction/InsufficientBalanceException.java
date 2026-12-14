@@ -9,7 +9,8 @@ import org.springframework.http.HttpStatus;
  * <p>Represents an HTTP 409 Conflict response.
  */
 public class InsufficientBalanceException extends BusinessException {
+
   public InsufficientBalanceException(String message) {
-    super(message, HttpStatus.CONFLICT);
+    super(message, HttpStatus.CONFLICT, "INSUFFICIENT_BALANCE");
   }
 }

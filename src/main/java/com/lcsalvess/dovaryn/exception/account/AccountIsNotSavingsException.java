@@ -10,6 +10,6 @@ import org.springframework.http.HttpStatus;
 public class AccountIsNotSavingsException extends BusinessException {
 
   public AccountIsNotSavingsException(String message) {
-    super(message, HttpStatus.CONFLICT);
+    super(message, HttpStatus.CONFLICT, "ACCOUNT_IS_NOT_SAVINGS");
   }
 }

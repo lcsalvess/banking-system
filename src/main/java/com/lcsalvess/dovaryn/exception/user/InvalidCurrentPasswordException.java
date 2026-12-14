@@ -11,6 +11,6 @@ import org.springframework.http.HttpStatus;
 public class InvalidCurrentPasswordException extends BusinessException {
 
   public InvalidCurrentPasswordException(String message) {
-    super(message, HttpStatus.BAD_REQUEST);
+    super(message, HttpStatus.BAD_REQUEST, "INVALID_CURRENT_PASSWORD");
   }
 }

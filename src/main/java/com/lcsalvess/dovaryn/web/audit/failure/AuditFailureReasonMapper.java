@@ -3,8 +3,6 @@ package com.lcsalvess.dovaryn.web.audit.failure;
 import com.lcsalvess.dovaryn.exception.address.AddressProviderUnavailableException;
 import com.lcsalvess.dovaryn.exception.base.BusinessException;
 import jakarta.servlet.http.HttpServletResponse;
-import java.util.Locale;
-import java.util.regex.Pattern;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -21,9 +19,6 @@ public final class AuditFailureReasonMapper {
   private static final String INTERNAL_ERROR = "INTERNAL_ERROR";
 
   private static final int TOO_MANY_REQUESTS = 429;
-
-  private static final Pattern CAMEL_BOUNDARY =
-      Pattern.compile("(?<=[a-z0-9])(?=[A-Z])");
 
   private AuditFailureReasonMapper() {
   }
@@ -69,8 +64,8 @@ public final class AuditFailureReasonMapper {
    * @return the reason code, or {@code null} when the type is not recognized
    */
   private static String knownReasonOf(Throwable failure) {
-    if (failure instanceof BusinessException) {
-      return businessReasonOf(failure);
+    if (failure instanceof BusinessException businessException) {
+      return businessReasonOf(businessException);
     }
 
     if (failure instanceof DataIntegrityViolationException) {
@@ -97,20 +92,7 @@ public final class AuditFailureReasonMapper {
     return null;
   }
 
-  private static String businessReasonOf(Throwable failure) {
-    String name = failure.getClass().getSimpleName();
-
-    if (name.endsWith("Exception")) {
-      name = name.substring(
-          0,
-          name.length() - "Exception".length()
-      );
-    }
-
-    String code = CAMEL_BOUNDARY.matcher(name)
-        .replaceAll("_")
-        .toUpperCase(Locale.ROOT);
-
-    return code.isEmpty() ? INTERNAL_ERROR : code;
+  private static String businessReasonOf(BusinessException exception) {
+    return exception.getAuditReasonCode();
   }
 }

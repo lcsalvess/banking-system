@@ -11,6 +11,6 @@ import org.springframework.http.HttpStatus;
 public class SelfRoleChangeNotAllowedException extends BusinessException {
 
   public SelfRoleChangeNotAllowedException(String message) {
-    super(message, HttpStatus.FORBIDDEN);
+    super(message, HttpStatus.FORBIDDEN, "SELF_ROLE_CHANGE_NOT_ALLOWED");
   }
 }

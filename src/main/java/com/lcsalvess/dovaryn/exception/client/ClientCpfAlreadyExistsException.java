@@ -9,13 +9,18 @@ import org.springframework.http.HttpStatus;
 public class ClientCpfAlreadyExistsException extends BusinessException {
 
   public ClientCpfAlreadyExistsException(String message) {
-    super(message, HttpStatus.CONFLICT);
+    super(message, HttpStatus.CONFLICT, "CLIENT_CPF_ALREADY_EXISTS");
   }
 
   public ClientCpfAlreadyExistsException(
       String message,
       Throwable cause
   ) {
-    super(message, HttpStatus.CONFLICT, cause);
+    super(
+        message,
+        HttpStatus.CONFLICT,
+        "CLIENT_CPF_ALREADY_EXISTS",
+        cause
+    );
   }
 }

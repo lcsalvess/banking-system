@@ -11,6 +11,10 @@ import org.springframework.http.HttpStatus;
 public class InvalidAuditEventQuerySnapshotException extends BusinessException {
 
   public InvalidAuditEventQuerySnapshotException(String message) {
-    super(message, HttpStatus.BAD_REQUEST);
+    super(
+        message,
+        HttpStatus.BAD_REQUEST,
+        "INVALID_AUDIT_EVENT_QUERY_SNAPSHOT"
+    );
   }
 }

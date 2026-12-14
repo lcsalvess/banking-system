@@ -9,6 +9,6 @@ import org.springframework.http.HttpStatus;
 public class BalanceLimitExceededException extends BusinessException {
 
   public BalanceLimitExceededException(String message) {
-    super(message, HttpStatus.CONFLICT);
+    super(message, HttpStatus.CONFLICT, "BALANCE_LIMIT_EXCEEDED");
   }
 }

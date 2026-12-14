@@ -16,6 +16,6 @@ public class AccountAlreadyExistsException extends BusinessException {
    * @param message the description of the business rule violation
    */
   public AccountAlreadyExistsException(String message) {
-    super(message, HttpStatus.CONFLICT);
+    super(message, HttpStatus.CONFLICT, "ACCOUNT_ALREADY_EXISTS");
   }
 }

@@ -11,6 +11,6 @@ import org.springframework.http.HttpStatus;
 public class PostalCodeNotFoundException extends BusinessException {
 
   public PostalCodeNotFoundException(String message) {
-    super(message, HttpStatus.NOT_FOUND);
+    super(message, HttpStatus.NOT_FOUND, "POSTAL_CODE_NOT_FOUND");
   }
 }

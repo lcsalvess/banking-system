@@ -9,10 +9,15 @@ import org.springframework.http.HttpStatus;
 public class ClientEmailAlreadyExistsException extends BusinessException {
 
   public ClientEmailAlreadyExistsException(String message) {
-    super(message, HttpStatus.CONFLICT);
+    super(message, HttpStatus.CONFLICT, "CLIENT_EMAIL_ALREADY_EXISTS");
   }
 
   public ClientEmailAlreadyExistsException(String message, Throwable cause) {
-    super(message, HttpStatus.CONFLICT, cause);
+    super(
+        message,
+        HttpStatus.CONFLICT,
+        "CLIENT_EMAIL_ALREADY_EXISTS",
+        cause
+    );
   }
 }

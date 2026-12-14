@@ -16,6 +16,6 @@ public class AccountHasBalanceException extends BusinessException {
    * @param message the description of the business rule violation
    */
   public AccountHasBalanceException(String message) {
-    super(message, HttpStatus.CONFLICT);
+    super(message, HttpStatus.CONFLICT, "ACCOUNT_HAS_BALANCE");
   }
 }

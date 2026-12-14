@@ -11,6 +11,6 @@ import org.springframework.http.HttpStatus;
 public class SelfDeactivationNotAllowedException extends BusinessException {
 
   public SelfDeactivationNotAllowedException(String message) {
-    super(message, HttpStatus.FORBIDDEN);
+    super(message, HttpStatus.FORBIDDEN, "SELF_DEACTIVATION_NOT_ALLOWED");
   }
 }

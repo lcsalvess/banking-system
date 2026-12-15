@@ -1,7 +1,7 @@
 package com.lcsalvess.dovaryn.web.audit.request;
 
+import com.lcsalvess.dovaryn.api.ApiRouteCatalog;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.Set;
 import org.springframework.web.servlet.HandlerMapping;
 
 /**
@@ -11,27 +11,6 @@ import org.springframework.web.servlet.HandlerMapping;
  * text or identifiers, so it is safe for the append-only audit table.
  */
 public final class AuditEndpointPathSanitizer {
-
-  private static final String API_BASE_PATH = "/api/v1";
-
-  /*
-   * Routes known to the API. Used only when a request was rejected before
-   * MVC dispatch (no route pattern available), so that client-controlled
-   * path text never reaches the append-only audit table. Keep in sync with
-   * SecurityConfig; an unlisted literal degrades safely to {id}.
-   */
-  private static final Set<String> KNOWN_RESOURCES = Set.of(
-      "auth", "users", "clients", "accounts", "transactions",
-      "audit-events"
-  );
-
-  private static final Set<String> KNOWN_ACTIONS = Set.of(
-      "login", "logout", "password",
-      "deposits", "withdrawals", "transfers",
-      "accounts", "transactions",
-      "deactivate", "reactivate", "role",
-      "me"
-  );
 
   private static final int MAX_UNMATCHED_SEGMENTS = 4;
 
@@ -71,8 +50,8 @@ public final class AuditEndpointPathSanitizer {
    * @return {@code true} when the path is outside the API
    */
   public static boolean isOutsideApi(String path) {
-    return !path.equals(API_BASE_PATH)
-        && !path.startsWith(API_BASE_PATH + "/");
+    return !path.equals(ApiRouteCatalog.API_BASE_PATH)
+        && !path.startsWith(ApiRouteCatalog.API_BASE_PATH + "/");
   }
 
   /**
@@ -86,10 +65,14 @@ public final class AuditEndpointPathSanitizer {
       return path;
     }
 
-    StringBuilder sanitized = new StringBuilder(API_BASE_PATH);
+    String relativePath =
+        path.substring(ApiRouteCatalog.API_BASE_PATH.length());
+    StringBuilder sanitized = new StringBuilder(
+        ApiRouteCatalog.API_BASE_PATH
+    );
     int kept = 0;
 
-    for (String segment : path.substring(API_BASE_PATH.length()).split("/", -1)) {
+    for (String segment : relativePath.split("/", -1)) {
       if (segment.isEmpty()) {
         continue;
       }
@@ -99,14 +82,16 @@ public final class AuditEndpointPathSanitizer {
       }
 
       if (kept == 0) {
-        if (!KNOWN_RESOURCES.contains(segment)) {
-          return API_BASE_PATH + "/{unmatched}";
+        if (!ApiRouteCatalog.KNOWN_RESOURCES.contains(segment)) {
+          return ApiRouteCatalog.API_BASE_PATH + "/{unmatched}";
         }
 
         sanitized.append('/').append(segment);
       } else {
         sanitized.append('/').append(
-            KNOWN_ACTIONS.contains(segment) ? segment : "{id}"
+            ApiRouteCatalog.KNOWN_ACTIONS.contains(segment)
+                ? segment
+                : "{id}"
         );
       }
 

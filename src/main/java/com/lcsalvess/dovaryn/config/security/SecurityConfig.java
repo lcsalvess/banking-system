@@ -1,5 +1,6 @@
 package com.lcsalvess.dovaryn.config.security;
 
+import com.lcsalvess.dovaryn.api.ApiRouteCatalog;
 import com.lcsalvess.dovaryn.web.filter.CorrelationIdFilter;
 import com.lcsalvess.dovaryn.web.security.filter.JwtAuthenticationFilter;
 import com.lcsalvess.dovaryn.web.security.handler.RestAccessDeniedHandler;
@@ -62,113 +63,113 @@ public class SecurityConfig {
           // Public access: login only.
           auth.requestMatchers(
               HttpMethod.POST,
-              "/api/v1/auth/login"
+              ApiRouteCatalog.AUTH_LOGIN_PATH
           ).permitAll();
 
           // Logout: any authenticated user.
           auth.requestMatchers(
               HttpMethod.POST,
-              "/api/v1/auth/logout"
+              ApiRouteCatalog.AUTH_LOGOUT_PATH
           ).authenticated();
 
           // Password change: any authenticated user.
           auth.requestMatchers(
               HttpMethod.PATCH,
-              "/api/v1/auth/password"
+              ApiRouteCatalog.AUTH_PASSWORD_PATH
           ).authenticated();
 
           // OpenAPI documentation: local profile only, never in production.
           if (environment.acceptsProfiles(Profiles.of("local & !prod"))) {
             auth.requestMatchers(
-                "/swagger-ui/**",
-                "/swagger-ui.html",
-                "/v3/api-docs/**"
+                ApiRouteCatalog.SWAGGER_UI_PATTERN,
+                ApiRouteCatalog.SWAGGER_UI_HTML_PATH,
+                ApiRouteCatalog.API_DOCS_PATTERN
             ).permitAll();
           }
 
           // Actuator: public liveness and readiness probes.
           auth.requestMatchers(
-              "/actuator/health/liveness",
-              "/actuator/health/readiness"
+              ApiRouteCatalog.ACTUATOR_HEALTH_LIVENESS_PATH,
+              ApiRouteCatalog.ACTUATOR_HEALTH_READINESS_PATH
           ).permitAll();
 
           // Actuator: health and info.
           auth.requestMatchers(
-              "/actuator/health",
-              "/actuator/info"
+              ApiRouteCatalog.ACTUATOR_HEALTH_PATH,
+              ApiRouteCatalog.ACTUATOR_INFO_PATH
           ).hasAnyRole("EMPLOYEE", "ADMIN");
 
           // Actuator: metrics restricted to administrators.
           auth.requestMatchers(
-              "/actuator/metrics",
-              "/actuator/metrics/**"
+              ApiRouteCatalog.ACTUATOR_METRICS_PATH,
+              ApiRouteCatalog.ACTUATOR_METRICS_PATTERN
           ).hasRole("ADMIN");
 
           // Current user profile: any authenticated user.
           auth.requestMatchers(
               HttpMethod.GET,
-              "/api/v1/users/me"
+              ApiRouteCatalog.USERS_ME_PATH
           ).authenticated();
 
           // User management: administrators only.
           auth.requestMatchers(
-              "/api/v1/users",
-              "/api/v1/users/**"
+              ApiRouteCatalog.USERS_PATH,
+              ApiRouteCatalog.USERS_PATTERN
           ).hasRole("ADMIN");
 
           // Client management: employees only.
           auth.requestMatchers(
               HttpMethod.POST,
-              "/api/v1/clients"
+              ApiRouteCatalog.CLIENTS_PATH
           ).hasRole("EMPLOYEE");
 
           auth.requestMatchers(
               HttpMethod.GET,
-              "/api/v1/clients",
-              "/api/v1/clients/**"
+              ApiRouteCatalog.CLIENTS_PATH,
+              ApiRouteCatalog.CLIENTS_PATTERN
           ).hasRole("EMPLOYEE");
 
           auth.requestMatchers(
               HttpMethod.PATCH,
-              "/api/v1/clients/**"
+              ApiRouteCatalog.CLIENTS_PATTERN
           ).hasRole("EMPLOYEE");
 
           // Account management: employees only.
           auth.requestMatchers(
               HttpMethod.POST,
-              "/api/v1/accounts"
+              ApiRouteCatalog.ACCOUNTS_PATH
           ).hasRole("EMPLOYEE");
 
           auth.requestMatchers(
               HttpMethod.GET,
-              "/api/v1/accounts",
-              "/api/v1/accounts/**"
+              ApiRouteCatalog.ACCOUNTS_PATH,
+              ApiRouteCatalog.ACCOUNTS_PATTERN
           ).hasRole("EMPLOYEE");
 
           auth.requestMatchers(
               HttpMethod.PATCH,
-              "/api/v1/accounts/**"
+              ApiRouteCatalog.ACCOUNTS_PATTERN
           ).hasRole("EMPLOYEE");
 
           // Financial operations: employees only.
           auth.requestMatchers(
               HttpMethod.POST,
-              "/api/v1/transactions/deposits",
-              "/api/v1/transactions/withdrawals",
-              "/api/v1/transactions/transfers"
+              ApiRouteCatalog.TRANSACTION_DEPOSITS_PATH,
+              ApiRouteCatalog.TRANSACTION_WITHDRAWALS_PATH,
+              ApiRouteCatalog.TRANSACTION_TRANSFERS_PATH
           ).hasRole("EMPLOYEE");
 
           // Transaction history and lookup: employees only.
           auth.requestMatchers(
               HttpMethod.GET,
-              "/api/v1/transactions/**"
+              ApiRouteCatalog.TRANSACTIONS_PATTERN
           ).hasRole("EMPLOYEE");
 
           // Audit trail: read-only access for auditors.
           auth.requestMatchers(
               HttpMethod.GET,
-              "/api/v1/audit-events",
-              "/api/v1/audit-events/**"
+              ApiRouteCatalog.AUDIT_EVENTS_PATH,
+              ApiRouteCatalog.AUDIT_EVENTS_PATTERN
           ).hasRole("AUDITOR");
 
           // Deny any endpoint not explicitly authorized above.

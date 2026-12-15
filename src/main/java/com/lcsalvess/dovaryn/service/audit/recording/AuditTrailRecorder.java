@@ -1,6 +1,5 @@
 package com.lcsalvess.dovaryn.service.audit.recording;
 
-import com.github.benmanes.caffeine.cache.Ticker;
 import com.lcsalvess.dovaryn.entity.audit.AuditOutcome;
 import com.lcsalvess.dovaryn.entity.user.User;
 import com.lcsalvess.dovaryn.exception.security.RateLimitScope;
@@ -10,14 +9,11 @@ import com.lcsalvess.dovaryn.service.audit.recording.deduplication.AuditEventDed
 import com.lcsalvess.dovaryn.service.audit.recording.event.AuditEventFactory;
 import com.lcsalvess.dovaryn.service.audit.recording.event.DetachedAuditRecord;
 import com.lcsalvess.dovaryn.service.audit.recording.policy.AuditHttpOutcomePolicy;
-import com.lcsalvess.dovaryn.service.audit.recording.pseudonymization.AuditUsernamePseudonymizer;
 import com.lcsalvess.dovaryn.service.audit.recording.pseudonymization.BestEffortAuditUsernamePseudonymizer;
 import com.lcsalvess.dovaryn.service.audit.recording.writing.AuditEventWriter;
-import io.micrometer.core.instrument.MeterRegistry;
 import java.net.InetAddress;
 import java.time.LocalDate;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -42,38 +38,7 @@ public class AuditTrailRecorder {
   private final AuditEventDeduplicator deduplicator;
   private final AuditEventWriter writer;
 
-  @Autowired
   public AuditTrailRecorder(
-      AuditService auditService,
-      MeterRegistry meterRegistry,
-      AuditUsernamePseudonymizer usernamePseudonymizer
-  ) {
-    this(
-        auditService,
-        meterRegistry,
-        Ticker.systemTicker(),
-        usernamePseudonymizer
-    );
-  }
-
-  public AuditTrailRecorder(
-      AuditService auditService,
-      MeterRegistry meterRegistry,
-      Ticker ticker,
-      AuditUsernamePseudonymizer usernamePseudonymizer
-  ) {
-    this(
-        new AuditEventFactory(),
-        new BestEffortAuditUsernamePseudonymizer(
-            usernamePseudonymizer,
-            meterRegistry
-        ),
-        new AuditEventDeduplicator(meterRegistry, ticker),
-        new AuditEventWriter(auditService, meterRegistry, ticker)
-    );
-  }
-
-  private AuditTrailRecorder(
       AuditEventFactory eventFactory,
       BestEffortAuditUsernamePseudonymizer usernamePseudonymizer,
       AuditEventDeduplicator deduplicator,

@@ -20,8 +20,12 @@ import com.lcsalvess.dovaryn.exception.security.RateLimitScope;
 import com.lcsalvess.dovaryn.properties.audit.AuditPseudonymizationProperties;
 import com.lcsalvess.dovaryn.service.audit.AuditService;
 import com.lcsalvess.dovaryn.service.audit.recording.AuditTrailRecorder;
+import com.lcsalvess.dovaryn.service.audit.recording.deduplication.AuditEventDeduplicator;
+import com.lcsalvess.dovaryn.service.audit.recording.event.AuditEventFactory;
 import com.lcsalvess.dovaryn.service.audit.recording.event.DetachedAuditRecord;
 import com.lcsalvess.dovaryn.service.audit.recording.pseudonymization.AuditUsernamePseudonymizer;
+import com.lcsalvess.dovaryn.service.audit.recording.pseudonymization.BestEffortAuditUsernamePseudonymizer;
+import com.lcsalvess.dovaryn.service.audit.recording.writing.AuditEventWriter;
 import com.lcsalvess.dovaryn.support.UserTestFactory;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
@@ -67,18 +71,34 @@ class AuditTrailRecorderTests {
         new AuditPseudonymizationProperties(TEST_KEY)
     );
 
-    Ticker ticker = tickerNanos::get;
-
-    recorder = new AuditTrailRecorder(
-        auditService,
-        meterRegistry,
-        ticker,
-        pseudonymizer
-    );
+    recorder = createRecorder(pseudonymizer);
 
     actor = UserTestFactory.userBuilder()
         .withId(7L)
         .build();
+  }
+
+  private AuditTrailRecorder createRecorder(
+      AuditUsernamePseudonymizer delegate
+  ) {
+    Ticker ticker = tickerNanos::get;
+
+    return new AuditTrailRecorder(
+        new AuditEventFactory(),
+        new BestEffortAuditUsernamePseudonymizer(
+            delegate,
+            meterRegistry
+        ),
+        new AuditEventDeduplicator(
+            meterRegistry,
+            ticker
+        ),
+        new AuditEventWriter(
+            auditService,
+            meterRegistry,
+            ticker
+        )
+    );
   }
 
   @AfterEach
@@ -202,12 +222,8 @@ class AuditTrailRecorderTests {
       when(failingPseudonymizer.pseudonymize("ghost"))
           .thenThrow(new IllegalStateException("sensitive failure"));
 
-      AuditTrailRecorder failingRecorder = new AuditTrailRecorder(
-          auditService,
-          meterRegistry,
-          tickerNanos::get,
-          failingPseudonymizer
-      );
+      AuditTrailRecorder failingRecorder =
+          createRecorder(failingPseudonymizer);
 
       failingRecorder.recordLoginFailure(
           "ghost",

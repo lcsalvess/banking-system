@@ -52,6 +52,17 @@
                   value="Do not log exceptions or their messages; log getClass().getSimpleName() instead."/>
     </module>
 
+    <!--
+        Route paths must come from ApiRouteCatalog, not string literals.
+        Scoped to SecurityConfig through suppressions.xml.
+    -->
+    <module name="RegexpSingleline">
+        <property name="id" value="NoHardcodedRoutePaths"/>
+        <property name="format" value="&quot;/(?:api|actuator|swagger-ui|v3)"/>
+        <property name="message"
+                  value="Use ApiRouteCatalog instead of hardcoded route paths."/>
+    </module>
+
     <module name="NewlineAtEndOfFile"/>
 
     <module name="LineLength">

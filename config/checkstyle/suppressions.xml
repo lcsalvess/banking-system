@@ -23,4 +23,9 @@
     <suppress
             checks="MissingJavadocMethod"
             files=".*[\\/]src[\\/]test[\\/]java[\\/].*"/>
+
+    <!-- Route paths are only enforced in SecurityConfig. -->
+    <suppress
+            id="NoHardcodedRoutePaths"
+            files="^(?!.*SecurityConfig\.java$).*$"/>
 </suppressions>

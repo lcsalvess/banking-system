@@ -15,7 +15,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Detect PostgreSQL Docker images in the tests workflow",
+      "description": "Detect PostgreSQL Docker image references passed to the reusable tests workflow",
       "managerFilePatterns": [
         "/^\\.github\\/workflows\\/tests\\.yml$/"
       ],

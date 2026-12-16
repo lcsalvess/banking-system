@@ -84,14 +84,15 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @SpringBootTest
 @ActiveProfiles("privilege-e2e")
-@EnabledIfEnvironmentVariable(named = "PRIVILEGE_TEST_DB_URL", matches = ".+")
+@EnabledIfEnvironmentVariable(
+    named = "PRIVILEGE_TEST_DB_URL",
+    matches = ".+"
+)
 @DisplayName("Application flows under the restricted runtime role")
 class RuntimePrivilegesEndToEndTests {
 
   private static final String PASSWORD = "OldPass123!";
   private static final String NEW_PASSWORD = "NewPass456!";
-  private static final String JWT_SECRET =
-      "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
 
   private static final BigDecimal INITIAL_SAVINGS_BALANCE =
       new BigDecimal("1000.00");
@@ -128,7 +129,10 @@ class RuntimePrivilegesEndToEndTests {
         () -> "classpath:db/migration,classpath:db/callback"
     );
 
-    registry.add("core.security.jwt.secret", () -> JWT_SECRET);
+    registry.add(
+        "core.security.jwt.secret",
+        RuntimePrivilegesEndToEndTests::requiredJwtSecret
+    );
     registry.add("bootstrap.admin.required", () -> "false");
     registry.add(
         "core.audit.pseudonymization.key",
@@ -553,6 +557,18 @@ class RuntimePrivilegesEndToEndTests {
     );
 
     return total == null ? 0 : total;
+  }
+
+  private static String requiredJwtSecret() {
+    String value = System.getenv("JWT_SECRET");
+
+    if (value == null || value.isBlank()) {
+      throw new IllegalStateException(
+          "Required environment variable is missing: JWT_SECRET"
+      );
+    }
+
+    return value;
   }
 
   private static String shortId() {

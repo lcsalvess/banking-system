@@ -38,7 +38,11 @@ jobs:
     name: Dependency-Check (PR)
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master')
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 30
+
+    concurrency:
+      group: dovaryn-maven-central
+      queue: max
 
     steps:
       - name: Checkout Repository
@@ -150,7 +154,11 @@ jobs:
     name: Dependency-Check (Trusted)
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 45
+
+    concurrency:
+      group: dovaryn-maven-central
+      queue: max
 
     environment:
       name: dependency-check

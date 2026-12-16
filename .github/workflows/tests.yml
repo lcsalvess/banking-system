@@ -24,6 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
+    concurrency:
+      group: dovaryn-maven-central
+      queue: max
+
     strategy:
       max-parallel: 1
       fail-fast: false
@@ -209,4 +213,3 @@ jobs:
           path: target/spotbugsXml.xml
           if-no-files-found: error
           retention-days: 14
-

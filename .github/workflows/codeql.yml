@@ -26,6 +26,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
+    concurrency:
+      group: ${{ matrix.language == 'java-kotlin' && 'dovaryn-maven-central' || github.run_id }}
+      queue: max
+
     permissions:
       actions: read # Required by CodeQL to retrieve workflow run details.
       contents: read

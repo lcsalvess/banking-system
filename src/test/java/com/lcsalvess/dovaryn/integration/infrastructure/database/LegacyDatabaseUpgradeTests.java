@@ -66,15 +66,6 @@ class LegacyDatabaseUpgradeTests {
 
   private static final String APP = "dovaryn_api";
 
-  private static final String LEGACY_OWNER_PASSWORD =
-      "LegacyOwner123!";
-
-  private static final String MIGRATOR_PASSWORD =
-      "DovarynMigrator123!";
-
-  private static final String APP_PASSWORD =
-      "DovarynApi123!";
-
   private static final String LEGACY_AUDIT_EVENT_TYPE =
       "LEGACY_UPGRADE_TEST";
 
@@ -176,6 +167,18 @@ class LegacyDatabaseUpgradeTests {
         "LEGACY_UPGRADE_ADMIN_PASSWORD"
     );
 
+    String legacyOwnerPassword = requiredEnvironmentVariable(
+        "LEGACY_UPGRADE_OWNER_PASSWORD"
+    );
+
+    String migratorPassword = requiredEnvironmentVariable(
+        "LEGACY_UPGRADE_MIGRATOR_PASSWORD"
+    );
+
+    String appPassword = requiredEnvironmentVariable(
+        "LEGACY_UPGRADE_APP_PASSWORD"
+    );
+
     try (Connection admin = DriverManager.getConnection(
         databaseUrl,
         adminUser,
@@ -184,16 +187,16 @@ class LegacyDatabaseUpgradeTests {
       assertDatabaseIsEmpty(admin);
       assertLegacyRolesAreAvailable(admin);
 
-      createLegacyRoles(admin);
+      createLegacyRoles(admin, legacyOwnerPassword);
 
       // -----------------------------------------------------------
       // Phase 1: reproduce the legacy database.
       // -----------------------------------------------------------
 
-      migrateLegacyBaseline(databaseUrl);
+      migrateLegacyBaseline(databaseUrl, legacyOwnerPassword);
 
       Map<String, Integer> legacyChecksums =
-          readLegacyChecksums(databaseUrl);
+          readLegacyChecksums(databaseUrl, legacyOwnerPassword);
 
       assertEquals(
           LEGACY_BASELINE,
@@ -219,7 +222,7 @@ class LegacyDatabaseUpgradeTests {
       // Insert representative legacy data before changing ownership
       // or moving any database objects.
       final AuditEventSnapshot legacyAuditEvent =
-          insertLegacyAuditEvent(databaseUrl);
+          insertLegacyAuditEvent(databaseUrl, legacyOwnerPassword);
 
       // -----------------------------------------------------------
       // Phase 2: bootstrap the new roles and transfer ownership.
@@ -232,7 +235,7 @@ class LegacyDatabaseUpgradeTests {
           adminPassword
       );
 
-      setRolePasswords(admin);
+      setRolePasswords(admin, migratorPassword, appPassword);
 
       assertTrue(roleExists(admin, MIGRATOR));
       assertTrue(roleExists(admin, APP));
@@ -296,7 +299,7 @@ class LegacyDatabaseUpgradeTests {
       // Phase 3: apply V20-V34 without the final privilege callback.
       // -----------------------------------------------------------
 
-      migrateIntermediateVersions(databaseUrl);
+      migrateIntermediateVersions(databaseUrl, migratorPassword);
 
       assertTrue(
           migrationSucceeded(admin, 34),
@@ -334,7 +337,7 @@ class LegacyDatabaseUpgradeTests {
       // Phase 4: apply V35 and the final afterMigrate callback.
       // -----------------------------------------------------------
 
-      migrateFinalVersion(databaseUrl);
+      migrateFinalVersion(databaseUrl, migratorPassword);
 
       assertTrue(
           migrationSucceeded(admin, FINAL_VERSION),
@@ -422,9 +425,15 @@ class LegacyDatabaseUpgradeTests {
       // Phase 7: verify actual runtime database access.
       // -----------------------------------------------------------
 
-      verifyRuntimeRoleCanAccessApplicationData(databaseUrl);
+      verifyRuntimeRoleCanAccessApplicationData(
+          databaseUrl,
+          appPassword
+      );
 
-      verifyRuntimeRoleCannotAccessMigrationMetadata(databaseUrl);
+      verifyRuntimeRoleCannotAccessMigrationMetadata(
+          databaseUrl,
+          appPassword
+      );
     }
   }
 
@@ -505,13 +514,15 @@ class LegacyDatabaseUpgradeTests {
     }
   }
 
-  private static void createLegacyRoles(Connection connection)
-      throws SQLException {
+  private static void createLegacyRoles(
+      Connection connection,
+      String legacyOwnerPassword
+  ) throws SQLException {
 
     try (Statement statement = connection.createStatement()) {
       statement.execute(
           "CREATE ROLE " + LEGACY_OWNER
-              + " LOGIN PASSWORD '" + LEGACY_OWNER_PASSWORD + "'"
+              + " LOGIN PASSWORD '" + legacyOwnerPassword + "'"
       );
 
       statement.execute(
@@ -538,18 +549,21 @@ class LegacyDatabaseUpgradeTests {
     }
   }
 
-  private static void setRolePasswords(Connection connection)
-      throws SQLException {
+  private static void setRolePasswords(
+      Connection connection,
+      String migratorPassword,
+      String appPassword
+  ) throws SQLException {
 
     try (Statement statement = connection.createStatement()) {
       statement.execute(
           "ALTER ROLE " + MIGRATOR
-              + " PASSWORD '" + MIGRATOR_PASSWORD + "'"
+              + " PASSWORD '" + migratorPassword + "'"
       );
 
       statement.execute(
           "ALTER ROLE " + APP
-              + " PASSWORD '" + APP_PASSWORD + "'"
+              + " PASSWORD '" + appPassword + "'"
       );
     }
   }
@@ -559,7 +573,8 @@ class LegacyDatabaseUpgradeTests {
   // ---------------------------------------------------------------------
 
   private static AuditEventSnapshot insertLegacyAuditEvent(
-      String databaseUrl
+      String databaseUrl,
+      String legacyOwnerPassword
   ) throws SQLException {
 
     String sql =
@@ -578,7 +593,7 @@ class LegacyDatabaseUpgradeTests {
     try (Connection connection = DriverManager.getConnection(
         databaseUrl,
         LEGACY_OWNER,
-        LEGACY_OWNER_PASSWORD
+        legacyOwnerPassword
     )) {
 
       long id;
@@ -744,12 +759,15 @@ class LegacyDatabaseUpgradeTests {
   // Flyway migration phases
   // ---------------------------------------------------------------------
 
-  private static void migrateLegacyBaseline(String databaseUrl) {
+  private static void migrateLegacyBaseline(
+      String databaseUrl,
+      String legacyOwnerPassword
+  ) {
     Flyway.configure()
         .dataSource(
             databaseUrl,
             LEGACY_OWNER,
-            LEGACY_OWNER_PASSWORD
+            legacyOwnerPassword
         )
         .defaultSchema("public")
         .schemas("public")
@@ -793,12 +811,15 @@ class LegacyDatabaseUpgradeTests {
     }
   }
 
-  private static void migrateIntermediateVersions(String databaseUrl) {
+  private static void migrateIntermediateVersions(
+      String databaseUrl,
+      String migratorPassword
+  ) {
     Flyway.configure()
         .dataSource(
             databaseUrl,
             MIGRATOR,
-            MIGRATOR_PASSWORD
+            migratorPassword
         )
         .defaultSchema(CORE_SCHEMA)
         .schemas(CORE_SCHEMA, "public")
@@ -810,12 +831,15 @@ class LegacyDatabaseUpgradeTests {
         .migrate();
   }
 
-  private static void migrateFinalVersion(String databaseUrl) {
+  private static void migrateFinalVersion(
+      String databaseUrl,
+      String migratorPassword
+  ) {
     Flyway.configure()
         .dataSource(
             databaseUrl,
             MIGRATOR,
-            MIGRATOR_PASSWORD
+            migratorPassword
         )
         .defaultSchema(CORE_SCHEMA)
         .schemas(CORE_SCHEMA, "public")
@@ -835,7 +859,8 @@ class LegacyDatabaseUpgradeTests {
   // ---------------------------------------------------------------------
 
   private static Map<String, Integer> readLegacyChecksums(
-      String databaseUrl
+      String databaseUrl,
+      String legacyOwnerPassword
   ) throws SQLException {
 
     Map<String, Integer> checksums = new HashMap<>();
@@ -858,7 +883,7 @@ class LegacyDatabaseUpgradeTests {
     try (Connection connection = DriverManager.getConnection(
         databaseUrl,
         LEGACY_OWNER,
-        LEGACY_OWNER_PASSWORD
+        legacyOwnerPassword
     );
          Statement statement = connection.createStatement();
          ResultSet resultSet = statement.executeQuery(sql)) {
@@ -1233,7 +1258,8 @@ class LegacyDatabaseUpgradeTests {
   }
 
   private static void verifyRuntimeRoleCanAccessApplicationData(
-      String databaseUrl
+      String databaseUrl,
+      String appPassword
   ) throws SQLException {
 
     String sql =
@@ -1245,7 +1271,7 @@ class LegacyDatabaseUpgradeTests {
     try (Connection connection = DriverManager.getConnection(
         databaseUrl,
         APP,
-        APP_PASSWORD
+        appPassword
     );
          Statement statement = connection.createStatement();
          ResultSet resultSet = statement.executeQuery(sql)) {
@@ -1258,7 +1284,8 @@ class LegacyDatabaseUpgradeTests {
   }
 
   private static void verifyRuntimeRoleCannotAccessMigrationMetadata(
-      String databaseUrl
+      String databaseUrl,
+      String appPassword
   ) throws SQLException {
 
     String sql =
@@ -1271,7 +1298,7 @@ class LegacyDatabaseUpgradeTests {
     try (Connection connection = DriverManager.getConnection(
         databaseUrl,
         APP,
-        APP_PASSWORD
+        appPassword
     );
          Statement statement = connection.createStatement()) {
 

@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.unit.service.transaction.yield;
+package com.lcsalvess.dovaryn.unit.service.transaction.yield.processing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -9,7 +9,7 @@ import com.lcsalvess.dovaryn.context.correlation.CorrelationIdContext;
 import com.lcsalvess.dovaryn.entity.audit.AuditOutcome;
 import com.lcsalvess.dovaryn.service.transaction.yield.DailyYieldProcessingResult;
 import com.lcsalvess.dovaryn.service.transaction.yield.DailyYieldRunStatus;
-import com.lcsalvess.dovaryn.unit.service.transaction.yield.support.YieldSchedulerTestSupport;
+import com.lcsalvess.dovaryn.unit.service.transaction.yield.processing.support.YieldSchedulerTestSupport;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;

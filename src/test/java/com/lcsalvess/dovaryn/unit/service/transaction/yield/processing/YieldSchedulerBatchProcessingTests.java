@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.unit.service.transaction.yield;
+package com.lcsalvess.dovaryn.unit.service.transaction.yield.processing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,7 +11,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.lcsalvess.dovaryn.entity.account.SavingsAccount;
 import com.lcsalvess.dovaryn.service.transaction.yield.DailyYieldProcessingResult;
-import com.lcsalvess.dovaryn.unit.service.transaction.yield.support.YieldSchedulerTestSupport;
+import com.lcsalvess.dovaryn.unit.service.transaction.yield.processing.support.YieldSchedulerTestSupport;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;

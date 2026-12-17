@@ -9,7 +9,8 @@ Application errors return a consistent structure:
 ```json
 {
   "status": 400,
-  "message": "O valor informado é maior do que o saldo."
+  "message": "O valor informado é maior do que o saldo.",
+  "timestamp": "2026-12-17T15:04:05Z"
 }
 ```
 
@@ -19,6 +20,7 @@ Validation errors also include the invalid fields. The same structure is used fo
 {
   "status": 400,
   "message": "Erro de validação.",
+  "timestamp": "2026-12-17T15:04:05Z",
   "errors": {
     "postalCode": "O CEP deve conter exatamente 8 dígitos."
   }

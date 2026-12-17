@@ -132,6 +132,24 @@ header, with the same filters and sort, to read other pages of the same result:
   the oldest, whose identifier then returns `400 Bad Request`.
 - A page beyond the last one is valid and returns an empty `content`.
 
+### Transaction History Snapshots
+
+The account transaction history endpoint
+(`GET /api/v1/accounts/{accountNumber}/transactions`) supports stable
+pagination through the `X-Transaction-Snapshot` header.
+
+- **First request.** Send the request without the
+  `X-Transaction-Snapshot` header. The response includes this header with
+  a snapshot identifier that establishes the upper transaction ID boundary
+  for subsequent pages.
+- **Subsequent requests.** Send the same `X-Transaction-Snapshot` value
+  when requesting other pages of the same transaction history. This keeps
+  transactions created after the initial request out of subsequent pages.
+- **New snapshot.** To establish a new transaction history boundary,
+  send a request without the `X-Transaction-Snapshot` header.
+- **Invalid snapshot.** An invalid snapshot identifier returns
+  `400 Bad Request`.
+
 ## Address Lookup Integration
 
 Address lookup is not exposed as a standalone endpoint. It is performed internally by `POST /api/v1/clients` and by `PATCH /api/v1/clients/{clientId}` when address data is included. The client operations can return `404 Not Found` when the postal code is not found or `503 Service Unavailable` when the address providers cannot resolve it due to failures.

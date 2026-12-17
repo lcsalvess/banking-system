@@ -33,11 +33,11 @@ The project explores software engineering practices through the development of a
 | Spring Scheduling    | -       | Scheduled yield processing, balance reconciliation, and idempotency cleanup |
 | Spring Boot Actuator | -       | Health, info, metrics, and probes                                           |
 | Micrometer           | -       | Metrics and observability                                                   |
-| JWT (JJWT)           | 0.13.0  | Stateless authentication                                                    |
+| JWT (JJWT)           | -       | Stateless authentication                                                    |
 | BCrypt               | -       | Password hashing                                                            |
 | PostgreSQL           | 18      | Relational database                                                         |
 | Flyway               | -       | Versioned database migrations                                               |
-| springdoc-openapi    | 3.2.1   | OpenAPI / Swagger UI documentation                                          |
+| springdoc-openapi    | -       | OpenAPI / Swagger UI documentation                                          |
 | Maven                | -       | Dependency management and build                                             |
 | JUnit                | 6       | Unit and integration testing                                                |
 | Mockito              | 5       | Mocking for tests                                                           |

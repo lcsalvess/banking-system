@@ -39,6 +39,14 @@ public class YieldProcessingMetrics {
   private static final String LAST_SUCCESSFUL_RUN_TIMESTAMP_METRIC =
       "yield.processing.last.successful.run.timestamp";
 
+  /**
+   * Values of the {@code result} tag that are not {@link DailyYieldProcessingResult}
+   * constants. They must never equal a lower-cased enum name, otherwise
+   * Micrometer would silently merge both counters into one.
+   */
+  public static final String FAILED_RESULT_TAG = "failed";
+  public static final String UNKNOWN_RESULT_TAG = "unknown";
+
   private final Map<DailyYieldRunStatus, Counter> runCounters;
   private final Map<DailyYieldRunStatus, Timer> durationTimers;
   private final Map<DailyYieldProcessingResult, Counter> periodCounters;
@@ -102,8 +110,8 @@ public class YieldProcessingMetrics {
         .description("Daily yield processing periods attempted")
         .register(meterRegistry);
 
-    this.failedPeriods = registerPeriodCounter(meterRegistry, "failed");
-    this.unknownPeriods = registerPeriodCounter(meterRegistry, "unknown");
+    this.failedPeriods = registerPeriodCounter(meterRegistry, FAILED_RESULT_TAG);
+    this.unknownPeriods = registerPeriodCounter(meterRegistry, UNKNOWN_RESULT_TAG);
 
     this.retries = Counter.builder(RETRIES_METRIC)
         .description("Daily yield processing retry attempts")

@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -60,6 +61,10 @@ public class DailyYieldScheduler {
    * <p>Accounts are retrieved in batches using their database identifiers as pagination
    * cursors. A dedicated correlation context is maintained throughout the execution,
    * including metrics logging and audit recording.
+   *
+   * <p>Audit recording failures are propagated from this method. Execution
+   * metrics are still recorded, even when audit recording fails. The yield processing
+   * itself may already have completed before such a failure is propagated.
    */
   @Scheduled(
       cron = "${core.yield.daily.cron}",
@@ -131,7 +136,7 @@ public class DailyYieldScheduler {
         DailyYieldRunStatus status = runStatus(aborted, metrics);
 
         try {
-          logMetrics(referenceDate, aborted, metrics);
+          logMetrics(referenceDate, status, metrics);
           recordRun(referenceDate, status, metrics);
         } finally {
           yieldProcessingMetrics.recordRun(
@@ -178,18 +183,16 @@ public class DailyYieldScheduler {
 
   private void logMetrics(
       LocalDate referenceDate,
-      boolean aborted,
+      DailyYieldRunStatus status,
       DailyYieldRunMetrics metrics
   ) {
-    String status = aborted
-        ? "aborted"
-        : metrics.getFailed() > 0 || metrics.getUnknown() > 0
-        ? "completed with failures"
-        : "completed";
+    // Derived from the enum so the log can never diverge from the audited status.
+    String statusLabel =
+        status.name().toLowerCase(Locale.ROOT).replace('_', ' ');
 
     log.info(
         "Daily yield processing {} for {}: {}",
-        status,
+        statusLabel,
         referenceDate,
         metrics
     );

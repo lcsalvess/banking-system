@@ -5,9 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.lcsalvess.dovaryn.service.transaction.yield.DailyYieldProcessingResult;
 import com.lcsalvess.dovaryn.service.transaction.yield.DailyYieldRunStatus;
 import com.lcsalvess.dovaryn.service.transaction.yield.metrics.YieldProcessingMetrics;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -122,10 +125,71 @@ class YieldProcessingMetricsTests {
     metrics.recordSkippedAccount();
 
     assertThat(counterCount(ATTEMPTED_PERIODS_METRIC)).isEqualTo(1.0);
-    assertThat(periodCount("failed")).isEqualTo(1.0);
-    assertThat(periodCount("unknown")).isEqualTo(1.0);
+    assertThat(periodCount(YieldProcessingMetrics.FAILED_RESULT_TAG))
+        .isEqualTo(1.0);
+    assertThat(periodCount(YieldProcessingMetrics.UNKNOWN_RESULT_TAG))
+        .isEqualTo(1.0);
     assertThat(counterCount(RETRIES_METRIC)).isEqualTo(1.0);
     assertThat(counterCount(SKIPPED_ACCOUNTS_METRIC)).isEqualTo(1.0);
+  }
+
+  @Test
+  @DisplayName("Should not reuse a processing result name as a reserved result tag")
+  void shouldNotReuseProcessingResultNameAsReservedResultTag() {
+    List<String> resultTags = Arrays.stream(DailyYieldProcessingResult.values())
+        .map(result -> result.name().toLowerCase(Locale.ROOT))
+        .toList();
+
+    assertThat(resultTags)
+        .doesNotContain(
+            YieldProcessingMetrics.FAILED_RESULT_TAG,
+            YieldProcessingMetrics.UNKNOWN_RESULT_TAG
+        );
+  }
+
+  @Test
+  @DisplayName("Should register one distinct period counter per result tag")
+  void shouldRegisterOneDistinctPeriodCounterPerResultTag() {
+    List<String> registeredTags = meterRegistry.find(PERIODS_METRIC)
+        .counters()
+        .stream()
+        .map(Counter::getId)
+        .map(id -> id.getTag("result"))
+        .toList();
+
+    // A collision would make Micrometer return the same counter twice,
+    // leaving fewer distinct meters than expected.
+    assertThat(registeredTags)
+        .hasSize(DailyYieldProcessingResult.values().length + 2)
+        .doesNotHaveDuplicates()
+        .contains(
+            YieldProcessingMetrics.FAILED_RESULT_TAG,
+            YieldProcessingMetrics.UNKNOWN_RESULT_TAG
+        );
+  }
+
+  @Test
+  @DisplayName("Should keep failed and unknown counts separate from processing results")
+  void shouldKeepFailedAndUnknownCountsSeparateFromProcessingResults() {
+    for (DailyYieldProcessingResult result
+        : DailyYieldProcessingResult.values()) {
+      metrics.recordPeriodResult(result);
+    }
+
+    metrics.recordFailedPeriod();
+    metrics.recordFailedPeriod();
+    metrics.recordUnknownPeriod();
+
+    for (DailyYieldProcessingResult result
+        : DailyYieldProcessingResult.values()) {
+      assertThat(periodCount(result.name().toLowerCase(Locale.ROOT)))
+          .isEqualTo(1.0);
+    }
+
+    assertThat(periodCount(YieldProcessingMetrics.FAILED_RESULT_TAG))
+        .isEqualTo(2.0);
+    assertThat(periodCount(YieldProcessingMetrics.UNKNOWN_RESULT_TAG))
+        .isEqualTo(1.0);
   }
 
   private double runCount(String outcome) {

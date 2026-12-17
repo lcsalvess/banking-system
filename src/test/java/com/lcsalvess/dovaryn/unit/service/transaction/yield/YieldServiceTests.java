@@ -483,6 +483,210 @@ class YieldServiceTests {
       verifyNoMoreInteractionsOnMocks();
     }
 
+    @Test
+    @DisplayName("Should return already processed when the date equals the last processed date")
+    void shouldReturnAlreadyProcessedWhenDateEqualsLastProcessedDate() {
+      SavingsAccount account = savingsAccountWithDates(
+          TODAY.minusDays(1),
+          TODAY
+      );
+
+      stubAccountOperationLookup(account);
+
+      DailyYieldProcessingResult result =
+          dailyYieldService.processDailyYieldForDate(
+              SAVINGS_NUMBER,
+              SAVINGS_DIGIT,
+              TODAY
+          );
+
+      assertEquals(DailyYieldProcessingResult.ALREADY_PROCESSED, result);
+      assertBalance("1000.00", account);
+      assertEquals(TODAY.minusDays(1), account.getLastYieldDate());
+      assertEquals(TODAY, account.getLastYieldProcessedDate());
+
+      verifyAccountOperationLookup(account);
+      verifyNoMoreInteractionsOnMocks();
+    }
+
+    @Test
+    @DisplayName("Should return already processed when the date precedes the last processed date")
+    void shouldReturnAlreadyProcessedWhenDatePrecedesLastProcessedDate() {
+      SavingsAccount account = savingsAccountWithDates(
+          TODAY.minusDays(1),
+          TODAY
+      );
+
+      stubAccountOperationLookup(account);
+
+      DailyYieldProcessingResult result =
+          dailyYieldService.processDailyYieldForDate(
+              SAVINGS_NUMBER,
+              SAVINGS_DIGIT,
+              TODAY.minusDays(1)
+          );
+
+      assertEquals(DailyYieldProcessingResult.ALREADY_PROCESSED, result);
+      assertBalance("1000.00", account);
+      assertEquals(TODAY.minusDays(1), account.getLastYieldDate());
+      assertEquals(TODAY, account.getLastYieldProcessedDate());
+
+      verifyAccountOperationLookup(account);
+      verifyNoMoreInteractionsOnMocks();
+    }
+
+    @Test
+    @DisplayName("Should keep the last yield date when the existing yield is on the same date")
+    void shouldKeepLastYieldDateWhenExistingYieldIsOnSameDate() {
+      SavingsAccount account = savingsAccountWithDates(
+          TODAY,
+          TODAY.minusDays(1)
+      );
+
+      stubAccountOperationLookup(account);
+
+      when(transactionRepository.existsByAccountIdAndTypeAndYieldDate(
+          SAVINGS_ID,
+          TransactionType.YIELD,
+          TODAY
+      )).thenReturn(true);
+
+      DailyYieldProcessingResult result =
+          dailyYieldService.processDailyYieldForDate(
+              SAVINGS_NUMBER,
+              SAVINGS_DIGIT,
+              TODAY
+          );
+
+      assertEquals(DailyYieldProcessingResult.ALREADY_PROCESSED, result);
+      assertBalance("1000.00", account);
+      assertEquals(TODAY, account.getLastYieldDate());
+      assertEquals(TODAY, account.getLastYieldProcessedDate());
+
+      verifyAccountOperationLookup(account);
+      verify(transactionRepository).existsByAccountIdAndTypeAndYieldDate(
+          SAVINGS_ID,
+          TransactionType.YIELD,
+          TODAY
+      );
+
+      verifyNoMoreInteractionsOnMocks();
+    }
+
+    @Test
+    @DisplayName("Should not move the last yield date back when an existing yield is newer")
+    void shouldNotMoveLastYieldDateBackWhenExistingYieldIsNewer() {
+      SavingsAccount account = savingsAccountWithDates(
+          TODAY.plusDays(1),
+          TODAY.minusDays(1)
+      );
+
+      stubAccountOperationLookup(account);
+
+      when(transactionRepository.existsByAccountIdAndTypeAndYieldDate(
+          SAVINGS_ID,
+          TransactionType.YIELD,
+          TODAY
+      )).thenReturn(true);
+
+      DailyYieldProcessingResult result =
+          dailyYieldService.processDailyYieldForDate(
+              SAVINGS_NUMBER,
+              SAVINGS_DIGIT,
+              TODAY
+          );
+
+      assertEquals(DailyYieldProcessingResult.ALREADY_PROCESSED, result);
+      assertBalance("1000.00", account);
+      assertEquals(TODAY.plusDays(1), account.getLastYieldDate());
+      assertEquals(TODAY, account.getLastYieldProcessedDate());
+
+      verifyAccountOperationLookup(account);
+      verify(transactionRepository).existsByAccountIdAndTypeAndYieldDate(
+          SAVINGS_ID,
+          TransactionType.YIELD,
+          TODAY
+      );
+
+      verifyNoMoreInteractionsOnMocks();
+    }
+
+    @Test
+    @DisplayName("Should mark date processed when the account is not eligible on that date")
+    void shouldMarkDateProcessedWhenAccountIsNotEligibleOnThatDate() {
+      SavingsAccount account = savingsAccountWithDates(
+          TODAY,
+          TODAY.minusDays(1)
+      );
+
+      stubAccountOperationLookup(account);
+
+      when(transactionRepository.existsByAccountIdAndTypeAndYieldDate(
+          SAVINGS_ID,
+          TransactionType.YIELD,
+          TODAY
+      )).thenReturn(false);
+
+      DailyYieldProcessingResult result =
+          dailyYieldService.processDailyYieldForDate(
+              SAVINGS_NUMBER,
+              SAVINGS_DIGIT,
+              TODAY
+          );
+
+      assertEquals(DailyYieldProcessingResult.NOT_ELIGIBLE, result);
+      assertBalance("1000.00", account);
+      assertEquals(TODAY, account.getLastYieldDate());
+      assertEquals(TODAY, account.getLastYieldProcessedDate());
+
+      verifyAccountOperationLookup(account);
+      verify(transactionRepository).existsByAccountIdAndTypeAndYieldDate(
+          SAVINGS_ID,
+          TransactionType.YIELD,
+          TODAY
+      );
+
+      verifyNoMoreInteractionsOnMocks();
+    }
+
+    @Test
+    @DisplayName("Should mark date processed when the last yield date is after the reference date")
+    void shouldMarkDateProcessedWhenLastYieldDateIsAfterReferenceDate() {
+      SavingsAccount account = savingsAccountWithDates(
+          TODAY.plusDays(1),
+          TODAY.minusDays(1)
+      );
+
+      stubAccountOperationLookup(account);
+
+      when(transactionRepository.existsByAccountIdAndTypeAndYieldDate(
+          SAVINGS_ID,
+          TransactionType.YIELD,
+          TODAY
+      )).thenReturn(false);
+
+      DailyYieldProcessingResult result =
+          dailyYieldService.processDailyYieldForDate(
+              SAVINGS_NUMBER,
+              SAVINGS_DIGIT,
+              TODAY
+          );
+
+      assertEquals(DailyYieldProcessingResult.NOT_ELIGIBLE, result);
+      assertBalance("1000.00", account);
+      assertEquals(TODAY.plusDays(1), account.getLastYieldDate());
+      assertEquals(TODAY, account.getLastYieldProcessedDate());
+
+      verifyAccountOperationLookup(account);
+      verify(transactionRepository).existsByAccountIdAndTypeAndYieldDate(
+          SAVINGS_ID,
+          TransactionType.YIELD,
+          TODAY
+      );
+
+      verifyNoMoreInteractionsOnMocks();
+    }
+
   }
 
   private void stubAccountOperationLookup(Account account) {
@@ -574,5 +778,18 @@ class YieldServiceTests {
 
   private static SavingsAccount eligibleSavingsAccount(String balance) {
     return savingsAccount(balance, TODAY.minusDays(1));
+  }
+
+  private static SavingsAccount savingsAccountWithDates(
+      LocalDate lastYieldDate,
+      LocalDate lastYieldProcessedDate
+  ) {
+    SavingsAccount account = savingsAccount("1000.00", lastYieldDate);
+    ReflectionTestUtils.setField(
+        account,
+        "lastYieldProcessedDate",
+        lastYieldProcessedDate
+    );
+    return account;
   }
 }

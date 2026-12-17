@@ -6,8 +6,11 @@ import com.lcsalvess.dovaryn.entity.account.SavingsAccount;
 import com.lcsalvess.dovaryn.exception.account.AccountIsNotActiveException;
 import com.lcsalvess.dovaryn.repository.AccountRepository;
 import com.lcsalvess.dovaryn.service.audit.recording.AuditTrailRecorder;
+import com.lcsalvess.dovaryn.service.transaction.yield.metrics.DailyYieldRunMetrics;
+import com.lcsalvess.dovaryn.service.transaction.yield.metrics.YieldProcessingMetrics;
 import com.lcsalvess.dovaryn.util.time.AppTimeZone;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -40,17 +43,20 @@ public class DailyYieldScheduler {
   private final DailyYieldService dailyYieldService;
   private final AuditTrailRecorder auditTrailRecorder;
   private final Clock clock;
+  private final YieldProcessingMetrics yieldProcessingMetrics;
 
   public DailyYieldScheduler(
       AccountRepository accountRepository,
       DailyYieldService dailyYieldService,
       AuditTrailRecorder auditTrailRecorder,
-      Clock clock
+      Clock clock,
+      YieldProcessingMetrics yieldProcessingMetrics
   ) {
     this.accountRepository = accountRepository;
     this.dailyYieldService = dailyYieldService;
     this.auditTrailRecorder = auditTrailRecorder;
     this.clock = clock;
+    this.yieldProcessingMetrics = yieldProcessingMetrics;
   }
 
   /**
@@ -65,6 +71,7 @@ public class DailyYieldScheduler {
       zone = AppTimeZone.ID
   )
   public void processDailyYields() {
+    long startNanos = System.nanoTime();
     LocalDate referenceDate = LocalDate.now(clock);
 
     try (CorrelationIdContext.Scope ignored =
@@ -72,7 +79,7 @@ public class DailyYieldScheduler {
 
       long lastId = 0L;
 
-      YieldMetrics metrics = new YieldMetrics();
+      DailyYieldRunMetrics metrics = new DailyYieldRunMetrics();
       boolean aborted = false;
 
       try {
@@ -126,15 +133,25 @@ public class DailyYieldScheduler {
         );
 
       } finally {
-        logMetrics(referenceDate, aborted, metrics);
-        recordRun(referenceDate, runStatus(aborted, metrics), metrics);
+        DailyYieldRunStatus status = runStatus(aborted, metrics);
+
+        try {
+          logMetrics(referenceDate, aborted, metrics);
+          recordRun(referenceDate, status, metrics);
+        } finally {
+          yieldProcessingMetrics.recordRun(
+              status,
+              Duration.ofNanos(System.nanoTime() - startNanos),
+              clock.instant()
+          );
+        }
       }
     }
   }
 
   private static DailyYieldRunStatus runStatus(
       boolean aborted,
-      YieldMetrics metrics
+      DailyYieldRunMetrics metrics
   ) {
     if (aborted) {
       return DailyYieldRunStatus.ABORTED;
@@ -148,7 +165,7 @@ public class DailyYieldScheduler {
   private void recordRun(
       LocalDate referenceDate,
       DailyYieldRunStatus status,
-      YieldMetrics metrics
+      DailyYieldRunMetrics metrics
   ) {
     // A startup recovery with nothing pending must not add a row per
     // restart to an append-only table. An aborted run is always recorded.
@@ -167,7 +184,7 @@ public class DailyYieldScheduler {
   private void processAccountYields(
       SavingsAccount account,
       LocalDate referenceDate,
-      YieldMetrics metrics
+      DailyYieldRunMetrics metrics
   ) throws InterruptedException {
 
     LocalDate processingDate =
@@ -175,15 +192,21 @@ public class DailyYieldScheduler {
 
     while (!processingDate.isAfter(referenceDate)) {
       metrics.incrementAttempted();
+      yieldProcessingMetrics.recordAttemptedPeriod();
 
       try {
         DailyYieldProcessingResult result =
-            processWithRetry(account, processingDate);
+            processWithRetry(account, processingDate, metrics);
 
-        metrics.registerResult(result);
+        if (metrics.registerResult(result)) {
+          yieldProcessingMetrics.recordPeriodResult(result);
+        } else {
+          yieldProcessingMetrics.recordUnknownPeriod();
+        }
 
       } catch (AccountIsNotActiveException ex) {
         metrics.incrementSkipped();
+        yieldProcessingMetrics.recordSkippedAccount();
 
         log.info(
             "Daily yield recovery stopped for inactive "
@@ -196,6 +219,7 @@ public class DailyYieldScheduler {
 
       } catch (RuntimeException ex) {
         metrics.incrementFailed();
+        yieldProcessingMetrics.recordFailedPeriod();
 
         log.error(
             "Daily yield recovery stopped for savings account "
@@ -215,7 +239,8 @@ public class DailyYieldScheduler {
 
   private DailyYieldProcessingResult processWithRetry(
       SavingsAccount account,
-      LocalDate referenceDate
+      LocalDate referenceDate,
+      DailyYieldRunMetrics metrics
   ) throws InterruptedException {
 
     for (int attempt = 1; attempt < MAX_ATTEMPTS; attempt++) {
@@ -242,6 +267,9 @@ public class DailyYieldScheduler {
         );
 
         Thread.sleep(RETRY_DELAY_MILLIS * attempt);
+
+        metrics.incrementRetries();
+        yieldProcessingMetrics.recordRetry();
       }
     }
 
@@ -256,7 +284,7 @@ public class DailyYieldScheduler {
   private void logMetrics(
       LocalDate referenceDate,
       boolean aborted,
-      YieldMetrics metrics
+      DailyYieldRunMetrics metrics
   ) {
     String status = aborted
         ? "aborted"
@@ -270,89 +298,5 @@ public class DailyYieldScheduler {
         referenceDate,
         metrics
     );
-  }
-
-  /**
-   * Encapsulates the daily yield processing metrics.
-   */
-  private static class YieldMetrics {
-
-    private int attempted;
-    private int applied;
-    private int alreadyProcessed;
-    private int notEligible;
-    private int noYield;
-    private int balanceLimitReached;
-    private int unknown;
-    private int skippedAccounts;
-    private int failed;
-
-    private void incrementAttempted() {
-      attempted++;
-    }
-
-    private void incrementSkipped() {
-      skippedAccounts++;
-    }
-
-    private void incrementFailed() {
-      failed++;
-    }
-
-    private int getAttempted() {
-      return attempted;
-    }
-
-    private int getFailed() {
-      return failed;
-    }
-
-    private int getUnknown() {
-      return unknown;
-    }
-
-    private void registerResult(DailyYieldProcessingResult result) {
-      if (result == null) {
-        registerUnknownResult(null);
-        return;
-      }
-
-      switch (result) {
-        case APPLIED -> applied++;
-        case ALREADY_PROCESSED -> alreadyProcessed++;
-        case NOT_ELIGIBLE -> notEligible++;
-        case NO_YIELD_AVAILABLE -> noYield++;
-        case BALANCE_LIMIT_REACHED -> balanceLimitReached++;
-        default -> registerUnknownResult(result);
-      }
-    }
-
-    private void registerUnknownResult(DailyYieldProcessingResult result) {
-      unknown++;
-
-      log.warn(
-          "Unknown daily yield processing result: {}",
-          result
-      );
-    }
-
-    @Override
-    public String toString() {
-      return String.format(
-          "attempted=%d, applied=%d, alreadyProcessed=%d, "
-              + "notEligible=%d, noYield=%d, "
-              + "balanceLimitReached=%d, unknown=%d, "
-              + "skippedAccounts=%d, failed=%d",
-          attempted,
-          applied,
-          alreadyProcessed,
-          notEligible,
-          noYield,
-          balanceLimitReached,
-          unknown,
-          skippedAccounts,
-          failed
-      );
-    }
   }
 }

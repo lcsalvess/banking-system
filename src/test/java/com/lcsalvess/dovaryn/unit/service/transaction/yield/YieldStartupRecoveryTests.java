@@ -32,7 +32,7 @@ import org.springframework.core.task.TaskExecutor;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Daily yield startup recovery tests")
-class DailyYieldStartupRecoveryTests {
+class YieldStartupRecoveryTests {
 
   private static final String SENSITIVE_EXCEPTION_MESSAGE =
       "Sensitive SQL value: 888888";

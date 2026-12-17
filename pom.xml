@@ -52,7 +52,8 @@
         <hibernate.version>7.4.17.Final</hibernate.version>
         <!-- Override Spring Boot's managed Logback version to address security advisory WS-2026-0188. -->
         <logback.version>1.6.8</logback.version>
-        <tomcat.version>11.0.29</tomcat.version>
+        <!-- Override Spring Boot's managed Tomcat version to address CVE-2026-135103. -->
+        <tomcat.version>11.0.30</tomcat.version>
         <!-- Override Spring Boot's managed Jackson 3 BOM to address CVE-2026-142546. -->
         <jackson-bom.version>3.1.10</jackson-bom.version>
 

@@ -16,14 +16,18 @@ public abstract class BusinessException extends RuntimeException {
   private final HttpStatus status;
   private final String auditReasonCode;
 
+  private record ValidatedMetadata(
+      HttpStatus status,
+      String auditReasonCode
+  ) {
+  }
+
   protected BusinessException(
       String message,
       HttpStatus status,
       String auditReasonCode
   ) {
-    super(message);
-    this.status = Objects.requireNonNull(status, "status");
-    this.auditReasonCode = validateAuditReasonCode(auditReasonCode);
+    this(message, validateMetadata(status, auditReasonCode));
   }
 
   protected BusinessException(
@@ -32,9 +36,26 @@ public abstract class BusinessException extends RuntimeException {
       String auditReasonCode,
       Throwable cause
   ) {
+    this(message, validateMetadata(status, auditReasonCode), cause);
+  }
+
+  private BusinessException(
+      String message,
+      ValidatedMetadata metadata
+  ) {
+    super(message);
+    this.status = metadata.status();
+    this.auditReasonCode = metadata.auditReasonCode();
+  }
+
+  private BusinessException(
+      String message,
+      ValidatedMetadata metadata,
+      Throwable cause
+  ) {
     super(message, cause);
-    this.status = Objects.requireNonNull(status, "status");
-    this.auditReasonCode = validateAuditReasonCode(auditReasonCode);
+    this.status = metadata.status();
+    this.auditReasonCode = metadata.auditReasonCode();
   }
 
   /**
@@ -53,6 +74,16 @@ public abstract class BusinessException extends RuntimeException {
    */
   public String getAuditReasonCode() {
     return auditReasonCode;
+  }
+
+  private static ValidatedMetadata validateMetadata(
+      HttpStatus status,
+      String auditReasonCode
+  ) {
+    return new ValidatedMetadata(
+        Objects.requireNonNull(status, "status"),
+        validateAuditReasonCode(auditReasonCode)
+    );
   }
 
   private static String validateAuditReasonCode(String auditReasonCode) {

@@ -321,7 +321,12 @@ class AdminBootstrapRunnerTests {
       verify(employeeIdGenerator).generate();
       verify(passwordEncoder).encode(VALID_PASSWORD);
       verify(adminBootstrapService).create(captor.capture());
-      verifyNoMoreInteractions(userRepository, employeeIdGenerator, passwordEncoder, adminBootstrapService);
+      verifyNoMoreInteractions(
+          userRepository,
+          employeeIdGenerator,
+          passwordEncoder,
+          adminBootstrapService
+      );
 
       User saved = captor.getValue();
 
@@ -356,7 +361,12 @@ class AdminBootstrapRunnerTests {
       verify(employeeIdGenerator).generate();
       verify(passwordEncoder).encode(VALID_PASSWORD);
       verify(adminBootstrapService).create(any(User.class));
-      verifyNoMoreInteractions(userRepository, employeeIdGenerator, passwordEncoder, adminBootstrapService);
+      verifyNoMoreInteractions(
+          userRepository,
+          employeeIdGenerator,
+          passwordEncoder,
+          adminBootstrapService
+      );
     }
 
     @Test
@@ -379,7 +389,12 @@ class AdminBootstrapRunnerTests {
       verify(employeeIdGenerator).generate();
       verify(passwordEncoder).encode(password);
       verify(adminBootstrapService).create(any(User.class));
-      verifyNoMoreInteractions(userRepository, employeeIdGenerator, passwordEncoder, adminBootstrapService);
+      verifyNoMoreInteractions(
+          userRepository,
+          employeeIdGenerator,
+          passwordEncoder,
+          adminBootstrapService
+      );
     }
 
     @Test
@@ -400,7 +415,12 @@ class AdminBootstrapRunnerTests {
       verify(employeeIdGenerator).generate();
       verify(passwordEncoder).encode(VALID_PASSWORD);
       verify(adminBootstrapService).create(any(User.class));
-      verifyNoMoreInteractions(userRepository, employeeIdGenerator, passwordEncoder, adminBootstrapService);
+      verifyNoMoreInteractions(
+          userRepository,
+          employeeIdGenerator,
+          passwordEncoder,
+          adminBootstrapService
+      );
     }
   }
 

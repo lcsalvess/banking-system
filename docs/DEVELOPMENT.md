@@ -3,9 +3,11 @@
 ## Prerequisites
 
 - Java 21
-- PostgreSQL 18
+- PostgreSQL 18 (reference version)
 - Maven (or the included Maven Wrapper)
 - Git
+
+PostgreSQL 18 is the reference version for local development and the full CI quality checks. The CI pipeline also runs compatibility tests against PostgreSQL 19, but Checkstyle, SpotBugs, and JaCoCo quality checks are skipped for that compatibility run.
 
 ## Configuration
 

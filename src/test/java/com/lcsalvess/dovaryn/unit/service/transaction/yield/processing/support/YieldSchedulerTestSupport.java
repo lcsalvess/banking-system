@@ -1,4 +1,4 @@
-package com.lcsalvess.dovaryn.unit.service.transaction.yield.support;
+package com.lcsalvess.dovaryn.unit.service.transaction.yield.processing.support;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -19,9 +19,10 @@ import com.lcsalvess.dovaryn.repository.AccountRepository;
 import com.lcsalvess.dovaryn.service.audit.recording.AuditTrailRecorder;
 import com.lcsalvess.dovaryn.service.transaction.yield.DailyYieldProcessingResult;
 import com.lcsalvess.dovaryn.service.transaction.yield.DailyYieldRunStatus;
-import com.lcsalvess.dovaryn.service.transaction.yield.DailyYieldScheduler;
 import com.lcsalvess.dovaryn.service.transaction.yield.DailyYieldService;
 import com.lcsalvess.dovaryn.service.transaction.yield.metrics.YieldProcessingMetrics;
+import com.lcsalvess.dovaryn.service.transaction.yield.processing.DailyYieldAccountProcessor;
+import com.lcsalvess.dovaryn.service.transaction.yield.processing.DailyYieldScheduler;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -40,10 +41,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
- * Provides shared fixtures and utilities for daily yield scheduler tests.
+ * Provides shared fixtures and utilities for daily yield processing tests.
  *
- * <p>Centralizes mock initialization, scheduler construction, metrics registry
- * lifecycle, logging capture, and common test fixtures.
+ * <p>Centralizes mock initialization, processor and scheduler construction,
+ * metrics registry lifecycle, logging capture, and common test fixtures.
  */
 @ExtendWith(MockitoExtension.class)
 public abstract class YieldSchedulerTestSupport {
@@ -78,9 +79,13 @@ public abstract class YieldSchedulerTestSupport {
   protected DailyYieldService dailyYieldService;
 
   protected SimpleMeterRegistry meterRegistry;
+
+  protected DailyYieldAccountProcessor accountProcessor;
   protected DailyYieldScheduler scheduler;
 
   protected Logger schedulerLogger;
+  protected Logger accountProcessorLogger;
+
   protected ListAppender<ILoggingEvent> logAppender;
 
   @BeforeEach
@@ -90,9 +95,14 @@ public abstract class YieldSchedulerTestSupport {
     YieldProcessingMetrics yieldProcessingMetrics =
         new YieldProcessingMetrics(meterRegistry);
 
+    accountProcessor = new DailyYieldAccountProcessor(
+        dailyYieldService,
+        yieldProcessingMetrics
+    );
+
     scheduler = new DailyYieldScheduler(
         accountRepository,
-        dailyYieldService,
+        accountProcessor,
         auditTrailRecorder,
         CLOCK,
         yieldProcessingMetrics
@@ -101,15 +111,21 @@ public abstract class YieldSchedulerTestSupport {
     schedulerLogger =
         (Logger) LoggerFactory.getLogger(DailyYieldScheduler.class);
 
+    accountProcessorLogger =
+        (Logger) LoggerFactory.getLogger(DailyYieldAccountProcessor.class);
+
     logAppender = new ListAppender<>();
     logAppender.start();
 
     schedulerLogger.addAppender(logAppender);
+    accountProcessorLogger.addAppender(logAppender);
   }
 
   @AfterEach
   protected void tearDownSchedulerTestSupport() {
     schedulerLogger.detachAppender(logAppender);
+    accountProcessorLogger.detachAppender(logAppender);
+
     logAppender.stop();
 
     meterRegistry.close();

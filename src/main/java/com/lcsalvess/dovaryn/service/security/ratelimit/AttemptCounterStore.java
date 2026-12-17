@@ -155,7 +155,7 @@ final class AttemptCounterStore {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    private final transient Instant blockedUntil;
+    private final Instant blockedUntil;
 
     BlockedSignal(Instant blockedUntil) {
       super(null, null, false, false);

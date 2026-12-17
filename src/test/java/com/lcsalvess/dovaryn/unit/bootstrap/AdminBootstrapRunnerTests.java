@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.lcsalvess.dovaryn.bootstrap.AdminBootstrapRunner;
+import com.lcsalvess.dovaryn.bootstrap.AdminBootstrapService;
 import com.lcsalvess.dovaryn.config.bootstrap.AdminBootstrapProperties;
 import com.lcsalvess.dovaryn.entity.user.Role;
 import com.lcsalvess.dovaryn.entity.user.User;
@@ -72,6 +73,9 @@ class AdminBootstrapRunnerTests {
   @Mock
   private PasswordEncoder passwordEncoder;
 
+  @Mock
+  private AdminBootstrapService adminBootstrapService;
+
   private AdminBootstrapRunner runner;
 
   @BeforeAll
@@ -105,7 +109,7 @@ class AdminBootstrapRunnerTests {
 
       verify(userRepository).existsByRoleAndActiveTrue(Role.ADMIN);
       verifyNoMoreInteractions(userRepository);
-      verifyNoInteractions(employeeIdGenerator, passwordEncoder);
+      verifyNoInteractions(employeeIdGenerator, passwordEncoder, adminBootstrapService);
     }
 
     @Test
@@ -118,7 +122,7 @@ class AdminBootstrapRunnerTests {
 
       verify(userRepository).existsByRoleAndActiveTrue(Role.ADMIN);
       verifyNoMoreInteractions(userRepository);
-      verifyNoInteractions(employeeIdGenerator, passwordEncoder);
+      verifyNoInteractions(employeeIdGenerator, passwordEncoder, adminBootstrapService);
     }
   }
 
@@ -148,7 +152,7 @@ class AdminBootstrapRunnerTests {
       verify(userRepository).existsByRoleAndActiveTrue(Role.ADMIN);
       verify(userRepository).existsByRole(Role.ADMIN);
       verifyNoMoreInteractions(userRepository);
-      verifyNoInteractions(employeeIdGenerator, passwordEncoder);
+      verifyNoInteractions(employeeIdGenerator, passwordEncoder, adminBootstrapService);
     }
   }
 
@@ -175,7 +179,7 @@ class AdminBootstrapRunnerTests {
       verify(userRepository).existsByRoleAndActiveTrue(Role.ADMIN);
       verify(userRepository).existsByRole(Role.ADMIN);
       verifyNoMoreInteractions(userRepository);
-      verifyNoInteractions(employeeIdGenerator, passwordEncoder);
+      verifyNoInteractions(employeeIdGenerator, passwordEncoder, adminBootstrapService);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -203,7 +207,7 @@ class AdminBootstrapRunnerTests {
       verify(userRepository).existsByRoleAndActiveTrue(Role.ADMIN);
       verify(userRepository).existsByRole(Role.ADMIN);
       verifyNoMoreInteractions(userRepository);
-      verifyNoInteractions(employeeIdGenerator, passwordEncoder);
+      verifyNoInteractions(employeeIdGenerator, passwordEncoder, adminBootstrapService);
     }
   }
 
@@ -235,7 +239,7 @@ class AdminBootstrapRunnerTests {
       verify(userRepository).existsByRoleAndActiveTrue(Role.ADMIN);
       verify(userRepository).existsByRole(Role.ADMIN);
       verifyNoMoreInteractions(userRepository);
-      verifyNoInteractions(employeeIdGenerator, passwordEncoder);
+      verifyNoInteractions(employeeIdGenerator, passwordEncoder, adminBootstrapService);
     }
 
     @Test
@@ -261,7 +265,7 @@ class AdminBootstrapRunnerTests {
       verify(userRepository).existsByRoleAndActiveTrue(Role.ADMIN);
       verify(userRepository).existsByRole(Role.ADMIN);
       verifyNoMoreInteractions(userRepository);
-      verifyNoInteractions(employeeIdGenerator, passwordEncoder);
+      verifyNoInteractions(employeeIdGenerator, passwordEncoder, adminBootstrapService);
     }
 
     @Test
@@ -285,7 +289,7 @@ class AdminBootstrapRunnerTests {
       verify(userRepository).existsByRoleAndActiveTrue(Role.ADMIN);
       verify(userRepository).existsByRole(Role.ADMIN);
       verifyNoMoreInteractions(userRepository);
-      verifyNoInteractions(employeeIdGenerator, passwordEncoder);
+      verifyNoInteractions(employeeIdGenerator, passwordEncoder, adminBootstrapService);
     }
   }
 
@@ -316,8 +320,8 @@ class AdminBootstrapRunnerTests {
       verify(userRepository).existsByRole(Role.ADMIN);
       verify(employeeIdGenerator).generate();
       verify(passwordEncoder).encode(VALID_PASSWORD);
-      verify(userRepository).save(captor.capture());
-      verifyNoMoreInteractions(userRepository, employeeIdGenerator, passwordEncoder);
+      verify(adminBootstrapService).create(captor.capture());
+      verifyNoMoreInteractions(userRepository, employeeIdGenerator, passwordEncoder, adminBootstrapService);
 
       User saved = captor.getValue();
 
@@ -351,8 +355,8 @@ class AdminBootstrapRunnerTests {
       verify(userRepository).existsByRole(Role.ADMIN);
       verify(employeeIdGenerator).generate();
       verify(passwordEncoder).encode(VALID_PASSWORD);
-      verify(userRepository).save(any(User.class));
-      verifyNoMoreInteractions(userRepository, employeeIdGenerator, passwordEncoder);
+      verify(adminBootstrapService).create(any(User.class));
+      verifyNoMoreInteractions(userRepository, employeeIdGenerator, passwordEncoder, adminBootstrapService);
     }
 
     @Test
@@ -374,8 +378,8 @@ class AdminBootstrapRunnerTests {
       verify(userRepository).existsByRole(Role.ADMIN);
       verify(employeeIdGenerator).generate();
       verify(passwordEncoder).encode(password);
-      verify(userRepository).save(any(User.class));
-      verifyNoMoreInteractions(userRepository, employeeIdGenerator, passwordEncoder);
+      verify(adminBootstrapService).create(any(User.class));
+      verifyNoMoreInteractions(userRepository, employeeIdGenerator, passwordEncoder, adminBootstrapService);
     }
 
     @Test
@@ -395,8 +399,8 @@ class AdminBootstrapRunnerTests {
       verify(userRepository).existsByRole(Role.ADMIN);
       verify(employeeIdGenerator).generate();
       verify(passwordEncoder).encode(VALID_PASSWORD);
-      verify(userRepository).save(any(User.class));
-      verifyNoMoreInteractions(userRepository, employeeIdGenerator, passwordEncoder);
+      verify(adminBootstrapService).create(any(User.class));
+      verifyNoMoreInteractions(userRepository, employeeIdGenerator, passwordEncoder, adminBootstrapService);
     }
   }
 
@@ -524,7 +528,8 @@ class AdminBootstrapRunnerTests {
         employeeIdGenerator,
         passwordEncoder,
         validator,
-        properties
+        properties,
+        adminBootstrapService
     );
   }
 }

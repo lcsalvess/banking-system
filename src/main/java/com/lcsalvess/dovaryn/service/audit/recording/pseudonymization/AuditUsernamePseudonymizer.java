@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
  * authentication audit events.
  */
 @Component
-public class AuditUsernamePseudonymizer {
+public final class AuditUsernamePseudonymizer {
 
   private static final String HMAC_ALGORITHM = "HmacSHA256";
   private static final String DOMAIN_SEPARATOR =

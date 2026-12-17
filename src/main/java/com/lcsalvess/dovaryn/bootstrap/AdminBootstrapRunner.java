@@ -35,19 +35,22 @@ public class AdminBootstrapRunner implements CommandLineRunner {
   private final PasswordEncoder passwordEncoder;
   private final Validator validator;
   private final AdminBootstrapProperties adminBootstrapProperties;
+  private final AdminBootstrapService adminBootstrapService;
 
   public AdminBootstrapRunner(
       UserRepository userRepository,
       EmployeeIdGenerator employeeIdGenerator,
       PasswordEncoder passwordEncoder,
       Validator validator,
-      AdminBootstrapProperties adminBootstrapProperties
+      AdminBootstrapProperties adminBootstrapProperties,
+      AdminBootstrapService adminBootstrapService
   ) {
     this.userRepository = userRepository;
     this.employeeIdGenerator = employeeIdGenerator;
     this.passwordEncoder = passwordEncoder;
     this.validator = validator;
     this.adminBootstrapProperties = adminBootstrapProperties;
+    this.adminBootstrapService = adminBootstrapService;
   }
 
   @Override
@@ -105,7 +108,7 @@ public class AdminBootstrapRunner implements CommandLineRunner {
         Role.ADMIN
     );
 
-    userRepository.save(admin);
+    adminBootstrapService.create(admin);
 
     log.info("Initial administrator user created successfully.");
   }

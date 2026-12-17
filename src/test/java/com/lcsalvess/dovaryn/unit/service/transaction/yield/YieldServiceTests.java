@@ -44,7 +44,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
-class DailyYieldServiceTests {
+class YieldServiceTests {
 
   private static final String ACCOUNT_NUMBER = "00001";
   private static final String ACCOUNT_DIGIT = "9";
@@ -552,10 +552,10 @@ class DailyYieldServiceTests {
   private static CheckingAccount checkingAccount() {
     CheckingAccount account = new CheckingAccount(
         null,
-        DailyYieldServiceTests.ACCOUNT_NUMBER,
-        DailyYieldServiceTests.ACCOUNT_DIGIT
+        YieldServiceTests.ACCOUNT_NUMBER,
+        YieldServiceTests.ACCOUNT_DIGIT
     );
-    ReflectionTestUtils.setField(account, "id", DailyYieldServiceTests.ACCOUNT_ID);
+    ReflectionTestUtils.setField(account, "id", YieldServiceTests.ACCOUNT_ID);
     account.credit(new BigDecimal("100.00"));
     return account;
   }

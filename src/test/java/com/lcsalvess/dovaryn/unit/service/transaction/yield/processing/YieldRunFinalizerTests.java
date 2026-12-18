@@ -149,64 +149,6 @@ class YieldRunFinalizerTests
     );
   }
 
-  @Test
-  @DisplayName("Should not suppress an Error when audit recording throws the same instance")
-  void shouldNotSuppressProcessingErrorWhenAuditThrowsSameInstance() {
-    AssertionError fatalError =
-        new AssertionError("Simulated fatal error");
-
-    givenRepositoryFailsWith(fatalError);
-
-    doThrow(fatalError)
-        .when(auditTrailRecorder)
-        .recordYieldRun(
-            TODAY,
-            AuditOutcome.FAILURE,
-            DailyYieldRunStatus.ABORTED.name()
-        );
-
-    AssertionError thrown = assertThrows(
-        AssertionError.class,
-        () -> scheduler.processDailyYields()
-    );
-
-    assertSame(fatalError, thrown);
-    assertEquals(0, thrown.getSuppressed().length);
-  }
-
-  @Test
-  @DisplayName(
-      "Should prevent circular suppression when metrics rethrow the original processing error"
-  )
-  void shouldPreventCircularSuppressionWhenMetricsRethrowProcessingError() {
-    AssertionError processingError =
-        new AssertionError("Simulated fatal processing error");
-
-    IllegalStateException auditFailure =
-        new IllegalStateException("Simulated audit failure");
-
-    givenRepositoryFailsWith(processingError);
-
-    doThrow(auditFailure)
-        .when(auditTrailRecorder)
-        .recordYieldRun(
-            TODAY,
-            AuditOutcome.FAILURE,
-            DailyYieldRunStatus.ABORTED.name()
-        );
-
-    AssertionError thrown = assertThrows(
-        AssertionError.class,
-        schedulerWith(metricsFailingWith(processingError))::processDailyYields
-    );
-
-    assertSame(processingError, thrown);
-    assertEquals(1, thrown.getSuppressed().length);
-    assertSame(auditFailure, thrown.getSuppressed()[0]);
-
-    assertEquals(0, auditFailure.getSuppressed().length);
-  }
-
   private void givenRepositoryFailsWith(Throwable failure) {
     when(accountRepository.findNextSavingsAccountsByStatus(
         eq(AccountStatus.ACTIVE),

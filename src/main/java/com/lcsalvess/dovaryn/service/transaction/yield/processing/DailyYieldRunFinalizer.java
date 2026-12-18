@@ -16,8 +16,11 @@ import org.springframework.stereotype.Component;
  * Finalizes daily yield executions by recording their outcome,
  * publishing operational metrics, and preserving processing failures.
  *
- * <p>Finalization failures must never replace an original processing
- * error. Secondary failures are retained as suppressed exceptions.
+ * <p>Logging, audit recording, and metric publication are attempted
+ * independently. A fatal JVM error during finalization prevents
+ * subsequent steps from executing. The original processing error
+ * remains primary unless finalization encounters a
+ * VirtualMachineError and the original error is non-fatal.
  */
 @Component
 public class DailyYieldRunFinalizer {
@@ -43,10 +46,10 @@ public class DailyYieldRunFinalizer {
    * Finalizes a daily yield execution.
    *
    * <p>Logging, audit recording, and metric publication are attempted
-   * independently, ensuring that a failure in one step does not prevent
-   * the remaining finalization steps from executing. When processing
-   * already failed with an Error, finalization failures are attached
-   * to the original error as suppressed exceptions.
+   * independently, unless a fatal JVM error is raised. When processing
+   * already failed, finalization failures are preserved as suppressed
+   * exceptions, except when a VirtualMachineError during finalization
+   * takes precedence over a non-fatal processing error.
    *
    * @param referenceDate   the execution reference date
    * @param finished        whether processing completed normally
@@ -61,77 +64,34 @@ public class DailyYieldRunFinalizer {
       long startNanos,
       Error processingError
   ) {
+    FinalizationFailureCollector failures =
+        new FinalizationFailureCollector(processingError);
+
     DailyYieldRunStatus status;
 
     try {
       status = runStatus(finished, metrics);
 
     } catch (RuntimeException | Error ex) {
-      if (processingError != null) {
-        addSuppressedIfDistinct(processingError, ex);
-        return;
-      }
+      failures.run(() -> {
+        throw ex;
+      });
 
-      throw ex;
-    }
-
-    FinalizationFailure finalizationFailure =
-        new FinalizationFailure(processingError);
-
-    try {
-      logMetrics(referenceDate, status, metrics);
-
-    } catch (RuntimeException ex) {
-      finalizationFailure.capture(ex);
-
-    } catch (Error ex) {
-      finalizationFailure.capture(ex);
-    }
-
-    try {
-      recordRun(referenceDate, status, metrics);
-
-    } catch (RuntimeException ex) {
-      finalizationFailure.capture(ex);
-
-    } catch (Error ex) {
-      finalizationFailure.capture(ex);
-    }
-
-    try {
-      yieldProcessingMetrics.recordRun(
-          status,
-          Duration.ofNanos(System.nanoTime() - startNanos),
-          clock.instant()
-      );
-
-    } catch (RuntimeException ex) {
-      finalizationFailure.capture(ex);
-
-    } catch (Error ex) {
-      finalizationFailure.capture(ex);
-    }
-
-    if (!finalizationFailure.hasFailure()) {
+      failures.propagateFailures();
       return;
     }
 
-    if (processingError != null) {
-      finalizationFailure.attachTo(processingError);
-      return;
-    }
+    failures.run(() -> logMetrics(referenceDate, status, metrics));
 
-    if (finalizationFailure.error() != null) {
-      throw finalizationFailure.error();
-    }
+    failures.run(() -> recordRun(referenceDate, status, metrics));
 
-    if (finalizationFailure.runtimeException() != null) {
-      throw finalizationFailure.runtimeException();
-    }
+    failures.run(() -> yieldProcessingMetrics.recordRun(
+        status,
+        Duration.ofNanos(System.nanoTime() - startNanos),
+        clock.instant()
+    ));
 
-    throw new IllegalStateException(
-        "A finalization failure was captured without an exception."
-    );
+    failures.propagateFailures();
   }
 
   private static DailyYieldRunStatus runStatus(
@@ -180,77 +140,5 @@ public class DailyYieldRunFinalizer {
         referenceDate,
         metrics
     );
-  }
-
-  /**
-   * Adds a secondary failure without attempting self-suppression.
-   *
-   * @param primary   the original failure
-   * @param secondary the additional failure
-   */
-  @SuppressWarnings("ReferenceEquality")
-  private static void addSuppressedIfDistinct(
-      Throwable primary,
-      Throwable secondary
-  ) {
-    if (primary != secondary) {
-      primary.addSuppressed(secondary);
-    }
-  }
-
-  /**
-   * Retains the original failure type and subsequent finalization failures.
-   */
-  private static final class FinalizationFailure {
-
-    private final Error processingError;
-
-    private Throwable primaryFailure;
-    private RuntimeException primaryRuntimeException;
-    private Error primaryError;
-
-    private FinalizationFailure(Error processingError) {
-      this.processingError = processingError;
-    }
-
-    private void capture(RuntimeException failure) {
-      if (primaryFailure == null) {
-        primaryFailure = failure;
-        primaryRuntimeException = failure;
-      } else {
-        addSuppressedIfDistinct(primaryFailure, failure);
-      }
-    }
-
-    @SuppressWarnings("ReferenceEquality")
-    private void capture(Error failure) {
-      // Never attach the original processing error to another failure.
-      if (failure == processingError) {
-        return;
-      }
-
-      if (primaryFailure == null) {
-        primaryFailure = failure;
-        primaryError = failure;
-      } else {
-        addSuppressedIfDistinct(primaryFailure, failure);
-      }
-    }
-
-    private boolean hasFailure() {
-      return primaryFailure != null;
-    }
-
-    private void attachTo(Error original) {
-      addSuppressedIfDistinct(original, primaryFailure);
-    }
-
-    private RuntimeException runtimeException() {
-      return primaryRuntimeException;
-    }
-
-    private Error error() {
-      return primaryError;
-    }
   }
 }

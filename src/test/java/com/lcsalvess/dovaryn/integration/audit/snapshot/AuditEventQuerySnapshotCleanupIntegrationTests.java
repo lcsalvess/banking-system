@@ -14,8 +14,8 @@ import com.lcsalvess.dovaryn.repository.UserRepository;
 import com.lcsalvess.dovaryn.repository.audit.AuditEventRepository;
 import com.lcsalvess.dovaryn.service.audit.contract.AuditEventPageResult;
 import com.lcsalvess.dovaryn.service.audit.contract.AuditEventQueryFilter;
-import com.lcsalvess.dovaryn.service.audit.query.snapshot.AuditEventQuerySnapshotCleanupJob;
 import com.lcsalvess.dovaryn.service.audit.query.snapshot.AuditEventQuerySnapshotService;
+import com.lcsalvess.dovaryn.service.audit.query.snapshot.SnapshotCleanupService;
 import com.lcsalvess.dovaryn.support.UserTestFactory;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -50,7 +50,7 @@ class AuditEventQuerySnapshotCleanupIntegrationTests {
   private final List<UUID> createdSnapshotIds = new ArrayList<>();
 
   @Autowired
-  private AuditEventQuerySnapshotCleanupJob cleanupJob;
+  private SnapshotCleanupService cleanupService;
 
   @Autowired
   private AuditEventQuerySnapshotService snapshotService;
@@ -119,11 +119,11 @@ class AuditEventQuerySnapshotCleanupIntegrationTests {
     expireSnapshot(expiredSnapshotId);
 
     /*
-     * Invoke the Spring-managed job bean.
-     * This exercises the transactional proxy and the repository's
-     * Propagation.MANDATORY requirement.
+     * Invoke the Spring-managed cleanup service.
+     * This exercises the transactional operation proxy and the
+     * repository's Propagation.MANDATORY requirement.
      */
-    cleanupJob.cleanUp();
+    cleanupService.cleanUp();
 
     assertEquals(0, countSnapshot(expiredSnapshotId));
     assertEquals(0, countSnapshotItems(expiredSnapshotId));
@@ -150,7 +150,7 @@ class AuditEventQuerySnapshotCleanupIntegrationTests {
     assertEquals(1, countSnapshot(snapshotId));
     assertEquals(1, countSnapshotItems(snapshotId));
 
-    cleanupJob.cleanUp();
+    cleanupService.cleanUp();
 
     assertEquals(1, countSnapshot(snapshotId));
     assertEquals(1, countSnapshotItems(snapshotId));

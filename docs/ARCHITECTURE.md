@@ -139,7 +139,9 @@ Audit events follow two paths:
 
 `AuditEventQueryService` is a deliberately non-transactional dispatcher: without an `X-Audit-Snapshot` header it calls `AuditEventQuerySnapshotService#createSnapshot`, and with one it calls `findPage`. Keeping the branch outside the snapshot service lets each method run through its Spring proxy, so its own transaction settings (`REQUIRES_NEW`, `REPEATABLE_READ`) apply; calling one from the other inside the same class would bypass them.
 
-Creating a snapshot reads only the matching event IDs (up to 10,001, to detect an oversized result), discards the oldest active snapshots of the auditor beyond the limit, and stores the metadata and one item per position. Later pages read the stored IDs by position and load the events, which are immutable. The snapshot is bound to the auditor and to hashes of the filters and the sort; the page number and size are free. `AuditEventQuerySnapshotCleanupJob` deletes expired snapshots (`core.audit.snapshot.cleanup-cron`, every 5 minutes by default). The limits are in `AuditEventQueryPolicy`.
+Creating a snapshot reads only the matching event IDs (up to 10,001, to detect an oversized result), discards the oldest active snapshots of the auditor beyond the limit, and stores the metadata and one item per position. Later pages read the stored IDs by position and load the events, which are immutable. The snapshot is bound to the auditor and to hashes of the filters and the sort; the page number and size are free.
+
+The scheduled `SnapshotCleanupJob` delegates expired snapshot cleanup to `SnapshotCleanupService`, which coordinates the execution and metrics publication. `SnapshotCleanupOperation` performs the deletion within a transaction, while PostgreSQL removes dependent snapshot items through the `ON DELETE CASCADE` foreign key. The cleanup schedule is configurable through `core.audit.snapshot.cleanup-cron` and defaults to every 5 minutes. The limits are in `AuditEventQueryPolicy`.
 
 ### Error Handling
 

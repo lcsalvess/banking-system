@@ -16,6 +16,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.lcsalvess.dovaryn.service.transaction.idempotency.IdempotencyCleanupJob;
 import com.lcsalvess.dovaryn.service.transaction.idempotency.IdempotencyCleanupStartupRecovery;
+import com.lcsalvess.dovaryn.service.transaction.idempotency.metrics.IdempotencyCleanupMetrics.Trigger;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -96,7 +97,7 @@ class IdempotencyCleanupStartupRecoveryTests {
   class CleanupExecution {
 
     @Test
-    @DisplayName("Should trigger cleanup when the submitted task runs")
+    @DisplayName("Should trigger startup cleanup when the submitted task runs")
     void shouldTriggerCleanupWhenTaskRuns() {
       startupRecovery.cleanUpExpiredRequestsOnStartup();
 
@@ -104,7 +105,7 @@ class IdempotencyCleanupStartupRecoveryTests {
 
       taskCaptor.getValue().run();
 
-      verify(cleanupJob).cleanUp();
+      verify(cleanupJob).cleanUp(Trigger.STARTUP);
       verifyNoMoreInteractions(cleanupJob);
     }
   }
@@ -120,7 +121,7 @@ class IdempotencyCleanupStartupRecoveryTests {
     void shouldNotPropagateOrExposeUnexpectedFailure() {
       doThrow(new IllegalStateException(SENSITIVE_EXCEPTION_MESSAGE))
           .when(cleanupJob)
-          .cleanUp();
+          .cleanUp(Trigger.STARTUP);
 
       startupRecovery.cleanUpExpiredRequestsOnStartup();
 
@@ -128,7 +129,7 @@ class IdempotencyCleanupStartupRecoveryTests {
 
       assertDoesNotThrow(() -> taskCaptor.getValue().run());
 
-      verify(cleanupJob).cleanUp();
+      verify(cleanupJob).cleanUp(Trigger.STARTUP);
       verifyNoMoreInteractions(cleanupJob);
 
       List<ILoggingEvent> errorEvents = logAppender.list.stream()

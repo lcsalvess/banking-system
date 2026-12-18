@@ -1,6 +1,7 @@
 package com.lcsalvess.dovaryn.service.transaction.idempotency;
 
 import com.lcsalvess.dovaryn.config.executor.TaskExecutorConfig;
+import com.lcsalvess.dovaryn.service.transaction.idempotency.metrics.IdempotencyCleanupMetrics.Trigger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -49,7 +50,7 @@ public class IdempotencyCleanupStartupRecovery {
             "Triggering idempotency cleanup after application startup."
         );
 
-        cleanupJob.cleanUp();
+        cleanupJob.cleanUp(Trigger.STARTUP);
 
       } catch (RuntimeException ex) {
         log.error(

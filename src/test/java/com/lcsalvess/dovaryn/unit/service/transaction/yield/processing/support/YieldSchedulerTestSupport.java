@@ -22,6 +22,7 @@ import com.lcsalvess.dovaryn.service.transaction.yield.DailyYieldRunStatus;
 import com.lcsalvess.dovaryn.service.transaction.yield.DailyYieldService;
 import com.lcsalvess.dovaryn.service.transaction.yield.metrics.YieldProcessingMetrics;
 import com.lcsalvess.dovaryn.service.transaction.yield.processing.DailyYieldAccountProcessor;
+import com.lcsalvess.dovaryn.service.transaction.yield.processing.DailyYieldRunFinalizer;
 import com.lcsalvess.dovaryn.service.transaction.yield.processing.DailyYieldScheduler;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
@@ -80,11 +81,15 @@ public abstract class YieldSchedulerTestSupport {
 
   protected SimpleMeterRegistry meterRegistry;
 
+  protected YieldProcessingMetrics yieldProcessingMetrics;
+
   protected DailyYieldAccountProcessor accountProcessor;
+  protected DailyYieldRunFinalizer runFinalizer;
   protected DailyYieldScheduler scheduler;
 
   protected Logger schedulerLogger;
   protected Logger accountProcessorLogger;
+  protected Logger finalizerLogger;
 
   protected ListAppender<ILoggingEvent> logAppender;
 
@@ -92,7 +97,7 @@ public abstract class YieldSchedulerTestSupport {
   protected void setUpSchedulerTestSupport() {
     meterRegistry = new SimpleMeterRegistry();
 
-    YieldProcessingMetrics yieldProcessingMetrics =
+    yieldProcessingMetrics =
         new YieldProcessingMetrics(meterRegistry);
 
     accountProcessor = new DailyYieldAccountProcessor(
@@ -100,12 +105,13 @@ public abstract class YieldSchedulerTestSupport {
         yieldProcessingMetrics
     );
 
+    runFinalizer = finalizerWith(yieldProcessingMetrics);
+
     scheduler = new DailyYieldScheduler(
         accountRepository,
         accountProcessor,
-        auditTrailRecorder,
-        CLOCK,
-        yieldProcessingMetrics
+        runFinalizer,
+        CLOCK
     );
 
     schedulerLogger =
@@ -114,22 +120,40 @@ public abstract class YieldSchedulerTestSupport {
     accountProcessorLogger =
         (Logger) LoggerFactory.getLogger(DailyYieldAccountProcessor.class);
 
+    finalizerLogger =
+        (Logger) LoggerFactory.getLogger(DailyYieldRunFinalizer.class);
+
     logAppender = new ListAppender<>();
     logAppender.start();
 
     schedulerLogger.addAppender(logAppender);
     accountProcessorLogger.addAppender(logAppender);
+    finalizerLogger.addAppender(logAppender);
   }
 
   @AfterEach
   protected void tearDownSchedulerTestSupport() {
     schedulerLogger.detachAppender(logAppender);
     accountProcessorLogger.detachAppender(logAppender);
+    finalizerLogger.detachAppender(logAppender);
 
     logAppender.stop();
 
     meterRegistry.close();
     CorrelationIdContext.clear();
+  }
+
+  /**
+   * Creates a finalizer using the supplied metrics publisher.
+   */
+  protected DailyYieldRunFinalizer finalizerWith(
+      YieldProcessingMetrics metrics
+  ) {
+    return new DailyYieldRunFinalizer(
+        auditTrailRecorder,
+        metrics,
+        CLOCK
+    );
   }
 
   /**

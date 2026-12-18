@@ -1,6 +1,7 @@
 package com.lcsalvess.dovaryn.unit.service.transaction.yield.processing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -96,6 +97,73 @@ class YieldSchedulerAuditTests
         AuditOutcome.FAILURE,
         DailyYieldRunStatus.ABORTED.name()
     );
+  }
+
+  @Test
+  @DisplayName("Should record an aborted run when an Error occurs")
+  void shouldRecordAbortedRunWhenErrorOccurs() {
+    when(accountRepository.findNextSavingsAccountsByStatus(
+        eq(AccountStatus.ACTIVE),
+        eq(0L),
+        any(Pageable.class)
+    )).thenThrow(
+        new AssertionError("Simulated fatal error")
+    );
+
+    assertThrows(
+        AssertionError.class,
+        () -> scheduler.processDailyYields()
+    );
+
+    verify(auditTrailRecorder).recordYieldRun(
+        TODAY,
+        AuditOutcome.FAILURE,
+        DailyYieldRunStatus.ABORTED.name()
+    );
+
+    verifyNoInteractions(dailyYieldService);
+  }
+
+  @Test
+  @DisplayName("Should preserve the original Error when audit recording also fails")
+  void shouldPreserveProcessingErrorWhenAuditRecordingAlsoFails() {
+    AssertionError processingError =
+        new AssertionError("Simulated fatal processing error");
+
+    IllegalStateException auditFailure =
+        new IllegalStateException("Simulated audit failure");
+
+    when(accountRepository.findNextSavingsAccountsByStatus(
+        eq(AccountStatus.ACTIVE),
+        eq(0L),
+        any(Pageable.class)
+    )).thenThrow(processingError);
+
+    doThrow(auditFailure)
+        .when(auditTrailRecorder)
+        .recordYieldRun(
+            TODAY,
+            AuditOutcome.FAILURE,
+            DailyYieldRunStatus.ABORTED.name()
+        );
+
+    AssertionError thrown = assertThrows(
+        AssertionError.class,
+        () -> scheduler.processDailyYields()
+    );
+
+    assertSame(processingError, thrown);
+
+    assertEquals(1, thrown.getSuppressed().length);
+    assertSame(auditFailure, thrown.getSuppressed()[0]);
+
+    verify(auditTrailRecorder).recordYieldRun(
+        TODAY,
+        AuditOutcome.FAILURE,
+        DailyYieldRunStatus.ABORTED.name()
+    );
+
+    verifyNoInteractions(dailyYieldService);
   }
 
   @Test

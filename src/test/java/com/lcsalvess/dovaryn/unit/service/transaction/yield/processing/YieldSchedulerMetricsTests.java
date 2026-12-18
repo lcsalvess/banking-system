@@ -1,8 +1,12 @@
 package com.lcsalvess.dovaryn.unit.service.transaction.yield.processing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+import com.lcsalvess.dovaryn.entity.account.AccountStatus;
 import com.lcsalvess.dovaryn.entity.account.SavingsAccount;
 import com.lcsalvess.dovaryn.exception.account.AccountIsNotActiveException;
 import com.lcsalvess.dovaryn.service.transaction.yield.DailyYieldProcessingResult;
@@ -11,6 +15,7 @@ import com.lcsalvess.dovaryn.unit.service.transaction.yield.processing.support.Y
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @DisplayName("Daily yield scheduler metrics")
@@ -369,6 +374,40 @@ class YieldSchedulerMetricsTests
         1.0,
         metricCounter("yield.processing.periods", "result", "applied"),
         0.0
+    );
+
+    assertEquals(
+        0.0,
+        lastSuccessfulRunTimestamp(),
+        0.0
+    );
+  }
+
+  @Test
+  @DisplayName("Should record aborted execution metrics when an Error occurs")
+  void shouldRecordAbortedExecutionWhenErrorOccurs() {
+    when(accountRepository.findNextSavingsAccountsByStatus(
+        eq(AccountStatus.ACTIVE),
+        eq(0L),
+        any(Pageable.class)
+    )).thenThrow(
+        new AssertionError("Simulated fatal error")
+    );
+
+    assertThrows(
+        AssertionError.class,
+        () -> scheduler.processDailyYields()
+    );
+
+    assertEquals(
+        1.0,
+        metricCounter("yield.processing.runs", "outcome", "aborted"),
+        0.0
+    );
+
+    assertEquals(
+        1L,
+        metricTimerCount(DailyYieldRunStatus.ABORTED)
     );
 
     assertEquals(

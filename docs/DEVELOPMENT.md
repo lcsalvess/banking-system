@@ -95,7 +95,7 @@ For the complete database design, migration history, role privileges, and upgrad
 
 ### 2. Choose the Spring profile
 
-Set the `SPRING_PROFILES_ACTIVE` environment variable to select the active profile.
+Set the `SPRING_PROFILES_ACTIVE` environment variable to select the active profile. It is required: the application has no default profile, so it cannot start without one.
 
 | Profile | Database       | Swagger UI / OpenAPI | Admin bootstrap required | Migration execution        |
 | ------- | -------------- | -------------------- | ------------------------ | -------------------------- |
@@ -105,7 +105,7 @@ Set the `SPRING_PROFILES_ACTIVE` environment variable to select the active profi
 
 The `local` profile is intended for development, `prod` for production deployments, and `test` for automated tests.
 
-The base `application.properties` file contains shared application configuration, while database connection details and credentials are provided by the profile-specific configuration files.
+The base `application.properties` file contains shared application configuration, while database connection details, credentials, and the JWT signing secret (`core.security.jwt.secret`) are provided by the profile-specific configuration files. Without an active profile, the application cannot load the secret and fails at startup.
 
 The `local` and `prod` profiles configure only the application datasource. They do not enable Spring Boot Flyway or require migration credentials at application startup.
 
@@ -121,31 +121,31 @@ Use the `local` profile for development.
 
 The following table lists the environment variables used by each profile and by the independent migration process.
 
-| Variable                           | Required            | Description                                                                                   |
-| ---------------------------------- | ------------------- | --------------------------------------------------------------------------------------------- |
-| `SPRING_PROFILES_ACTIVE`           | No                  | Active profile (`local`, `prod`, or `test`)                                                   |
-| `DB_LOCAL_URL`                     | Local               | JDBC URL of the local PostgreSQL database                                                     |
-| `DB_LOCAL_USERNAME`                | Local               | Local runtime datasource username (`dovaryn_api`)                                             |
-| `DB_LOCAL_PASSWORD`                | Local               | Local runtime datasource password                                                             |
-| `DB_PROD_URL`                      | Production          | JDBC URL of the production PostgreSQL database                                                |
-| `DB_PROD_USERNAME`                 | Production          | Production runtime datasource username (`dovaryn_api`)                                        |
-| `DB_PROD_PASSWORD`                 | Production          | Production runtime datasource password                                                        |
-| `FLYWAY_URL`                       | Migration operation | JDBC URL used by the Flyway Maven Plugin                                                      |
-| `FLYWAY_USER`                      | Migration operation | Migration database username (`dovaryn_migrator`)                                              |
-| `FLYWAY_PASSWORD`                  | Migration operation | Password of the migration database user                                                       |
-| `DB_TEST_URL`                      | Test                | JDBC URL of the PostgreSQL test database                                                      |
-| `DB_TEST_USERNAME`                 | Test                | Test database username (`dovaryn_tester`), used by both the application datasource and Flyway |
-| `DB_TEST_PASSWORD`                 | Test                | Test database password, used by both the application datasource and Flyway                    |
-| `JWT_SECRET`                       | Yes                 | Base64-encoded secret used to sign JWTs, with at least 256 bits of key material               |
-| `AUDIT_PSEUDONYMIZATION_KEY_LOCAL` | Local               | Base64-encoded secret for audit username pseudonymization (at least 256 bits)                 |
-| `AUDIT_PSEUDONYMIZATION_KEY_PROD`  | Production          | Base64-encoded secret for audit username pseudonymization (at least 256 bits)                 |
-| `AUDIT_PSEUDONYMIZATION_KEY_TEST`  | Test                | Base64-encoded secret for audit username pseudonymization (at least 256 bits)                 |
-| `ADMIN_FULL_NAME`                  | Conditional         | Full name of the initial administrator                                                        |
-| `ADMIN_USERNAME`                   | Conditional         | Username of the initial administrator                                                         |
-| `ADMIN_EMAIL`                      | Conditional         | Email address of the initial administrator                                                    |
-| `ADMIN_PASSWORD`                   | Conditional         | Password of the initial administrator                                                         |
-| `PROXY_IP_HEADER`                  | No                  | Header with the original client IP behind a reverse proxy (for example, `X-Forwarded-For`)    |
-| `TRUSTED_PROXIES`                  | No                  | Regular expression with the IPs of the trusted proxies; without it the header is ignored      |
+| Variable                 | Required            | Description                                                                                   |
+| ------------------------ | ------------------- | --------------------------------------------------------------------------------------------- |
+| `SPRING_PROFILES_ACTIVE` | Yes                 | Active profile (`local`, `prod`, or `test`); the application does not start without one       |
+| `DB_LOCAL_URL`           | Local               | JDBC URL of the local PostgreSQL database                                                     |
+| `DB_LOCAL_USERNAME`      | Local               | Local runtime datasource username (`dovaryn_api`)                                             |
+| `DB_LOCAL_PASSWORD`      | Local               | Local runtime datasource password                                                             |
+| `DB_PROD_URL`            | Production          | JDBC URL of the production PostgreSQL database                                                |
+| `DB_PROD_USERNAME`       | Production          | Production runtime datasource username (`dovaryn_api`)                                        |
+| `DB_PROD_PASSWORD`       | Production          | Production runtime datasource password                                                        |
+| `FLYWAY_URL`             | Migration operation | JDBC URL used by the Flyway Maven Plugin                                                      |
+| `FLYWAY_USER`            | Migration operation | Migration database username (`dovaryn_migrator`)                                              |
+| `FLYWAY_PASSWORD`        | Migration operation | Password of the migration database user                                                       |
+| `DB_TEST_URL`            | Test                | JDBC URL of the PostgreSQL test database                                                      |
+| `DB_TEST_USERNAME`       | Test                | Test database username (`dovaryn_tester`), used by both the application datasource and Flyway |
+| `DB_TEST_PASSWORD`       | Test                | Test database password, used by both the application datasource and Flyway                    |
+| `JWT_SECRET`             | Yes                 | Base64-encoded secret used to sign JWTs, with at least 256 bits of key material               |
+| `AUDIT_LOCAL_HMAC_KEY`   | Local               | Base64-encoded secret for audit username pseudonymization (at least 256 bits)                 |
+| `AUDIT_PROD_HMAC_KEY`    | Production          | Base64-encoded secret for audit username pseudonymization (at least 256 bits)                 |
+| `AUDIT_TEST_HMAC_KEY`    | Test                | Base64-encoded secret for audit username pseudonymization (at least 256 bits)                 |
+| `ADMIN_FULL_NAME`        | Conditional         | Full name of the initial administrator                                                        |
+| `ADMIN_USERNAME`         | Conditional         | Username of the initial administrator                                                         |
+| `ADMIN_EMAIL`            | Conditional         | Email address of the initial administrator                                                    |
+| `ADMIN_PASSWORD`         | Conditional         | Password of the initial administrator                                                         |
+| `PROXY_IP_HEADER`        | No                  | Header with the original client IP behind a reverse proxy (for example, `X-Forwarded-For`)    |
+| `TRUSTED_PROXIES`        | No                  | Regular expression with the IPs of the trusted proxies; without it the header is ignored      |
 
 `Local`, `Production`, and `Test` indicate that the corresponding variables are required when running with that profile.
 
@@ -160,7 +160,7 @@ Each application profile requires its corresponding audit pseudonymization key. 
 Keep each key stable to preserve consistent pseudonyms across audit events. Rotating the key changes the pseudonyms generated for subsequent events; existing append-only audit records are not rewritten.
 
 > [!WARNING]
-> Never commit local or production keys to source control. The test key configured in CI is a public test-only fixture and must never be reused outside automated tests.
+> Never commit local or production keys to source control. In CI, the GitHub Actions workflow generates the test key ephemerally for each run, so no test key is stored in the repository.
 
 `Conditional` means these variables are required only when no `ADMIN` account exists and `bootstrap.admin.required=true`. When bootstrap is optional, they may be omitted.
 
@@ -255,7 +255,7 @@ When no administrator account exists and the required credentials are missing or
 
 `ADMIN_PASSWORD` must satisfy the same password policy used for user creation, including complexity and size limits.
 
-The initial administrator can manage users but cannot operate on clients, accounts, or transactions. Create an `EMPLOYEE` user to perform those operations. See the [API examples](API.md#examples).
+The initial administrator can manage users but cannot operate on clients, accounts, or transactions. Create an `EMPLOYEE` user to perform those operations. See the [API examples](API_REFERENCE.md#examples).
 
 #### Secrets generation
 
@@ -376,9 +376,9 @@ With the application running under the `local` profile, open Swagger UI at `http
 
 Use the **Authorize** button and enter the JWT returned by `/api/v1/auth/login` to call protected endpoints.
 
-In the `prod` profile, and when no profile is active, the OpenAPI documentation and Swagger UI are disabled.
+In the `prod` profile, the OpenAPI documentation and Swagger UI are disabled.
 
-For request examples, see the [API reference](API.md).
+For request examples, see the [API reference](API_REFERENCE.md).
 
 ---
 
@@ -412,7 +412,7 @@ On the first test startup, Flyway creates `dovaryn_core` using the `dovaryn_test
 
 Configure the test environment variables as follows, replacing the example password with the password configured for `dovaryn_tester`.
 
-Also configure `AUDIT_PSEUDONYMIZATION_KEY_TEST` with a separately generated Base64 key containing at least 32 decoded bytes. Provide it through the environment or IDE run configuration. Do not commit its value.
+The commands below generate two independent Base64-encoded secrets for the current shell session: `AUDIT_TEST_HMAC_KEY` for audit username pseudonymization and `JWT_SECRET` for JWT signing. Each key contains 32 randomly generated bytes (256 bits). The keys must have different values and must never be reused across local, test, and production environments. To preserve the same test keys across sessions, store them in your IDE run configuration or local secret configuration. Never commit their values.
 
 **Windows (PowerShell):**
 
@@ -420,6 +420,15 @@ Also configure `AUDIT_PSEUDONYMIZATION_KEY_TEST` with a separately generated Bas
 $env:DB_TEST_URL = "jdbc:" + "postgresql://localhost:5432/dovaryn_test"
 $env:DB_TEST_USERNAME = "dovaryn_tester"
 $env:DB_TEST_PASSWORD =...
+
+function New-Base64Secret {
+    $bytes = [byte[]]::new(32)
+    [System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+    return [Convert]::ToBase64String($bytes)
+}
+
+$env:AUDIT_TEST_HMAC_KEY = New-Base64Secret
+$env:JWT_SECRET = New-Base64Secret
 ```
 
 **Linux / macOS:**
@@ -429,6 +438,9 @@ DB_PROTOCOL="postgresql"
 export DB_TEST_URL="jdbc:${DB_PROTOCOL}://localhost:5432/dovaryn_test"
 export DB_TEST_USERNAME=dovaryn_tester
 export DB_TEST_PASSWORD=...
+
+export AUDIT_TEST_HMAC_KEY="$(openssl rand -base64 32)"
+export JWT_SECRET="$(openssl rand -base64 32)"
 ```
 
 The `test` profile uses `DB_TEST_USERNAME` and `DB_TEST_PASSWORD` for both the application datasource and Flyway. The role must be able to apply migrations and clean up integration-test fixtures. Do not use the runtime `dovaryn_api` credentials, whose production-style grants intentionally prohibit physical deletion from business tables and transaction history.
@@ -499,7 +511,7 @@ Use passwords configured specifically for this throwaway test database. Do not r
 ./mvnw verify
 ```
 
-Tests require a local PostgreSQL instance and the `DB_TEST_URL`, `DB_TEST_USERNAME`, `DB_TEST_PASSWORD`, `JWT_SECRET`, and `AUDIT_PSEUDONYMIZATION_KEY_TEST` environment variables. The `test` profile obtains its database connection details from these environment variables through `application-test.properties`.
+Tests require a local PostgreSQL instance and the `DB_TEST_URL`, `DB_TEST_USERNAME`, `DB_TEST_PASSWORD`, `JWT_SECRET`, and `AUDIT_TEST_HMAC_KEY` environment variables. The `test` profile obtains its database connection details from these environment variables through `application-test.properties`.
 
 ### Test coverage
 

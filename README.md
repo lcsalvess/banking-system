@@ -136,7 +136,7 @@ The Dovaryn Banking API provides endpoints for authentication, user and client m
 
 List endpoints support pagination, sorting, and filtering where applicable. Financial operations require an `Idempotency-Key` header.
 
-For the endpoint catalog, access rules, response behavior, and request examples, see the [API Reference](docs/API.md).
+For the endpoint catalog, access rules, response behavior, and request examples, see the [API Reference](docs/API_REFERENCE.md).
 
 Full request and response schemas are available through Swagger UI when running with the `local` profile.
 
@@ -194,17 +194,17 @@ For a fresh local installation, provision the PostgreSQL roles and schemas by ru
 
 Configure the following local environment variables:
 
-| Variable                           | Purpose                                                     |
-| ---------------------------------- | ----------------------------------------------------------- |
-| `DB_LOCAL_URL`                     | Local database JDBC URL                                     |
-| `DB_LOCAL_USERNAME`                | Runtime user; set to `dovaryn_api`                          |
-| `DB_LOCAL_PASSWORD`                | Runtime user password                                       |
-| `JWT_SECRET`                       | Base64-encoded secret, at least 32 decoded bytes (256 bits) |
-| `AUDIT_PSEUDONYMIZATION_KEY_LOCAL` | Base64-encoded secret, at least 32 decoded bytes (256 bits) |
+| Variable               | Purpose                                                     |
+| ---------------------- | ----------------------------------------------------------- |
+| `DB_LOCAL_URL`         | Local database JDBC URL                                     |
+| `DB_LOCAL_USERNAME`    | Runtime user; set to `dovaryn_api`                          |
+| `DB_LOCAL_PASSWORD`    | Runtime user password                                       |
+| `JWT_SECRET`           | Base64-encoded secret, at least 32 decoded bytes (256 bits) |
+| `AUDIT_LOCAL_HMAC_KEY` | Base64-encoded secret, at least 32 decoded bytes (256 bits) |
 
 The runtime credentials (`DB_LOCAL_USERNAME` and `DB_LOCAL_PASSWORD`) are used by the API. The API connects as `dovaryn_api`.
 
-`AUDIT_PSEUDONYMIZATION_KEY_LOCAL` is an independent secret used for audit username pseudonymization and must not reuse `JWT_SECRET`.
+`AUDIT_LOCAL_HMAC_KEY` is an independent secret used for audit username pseudonymization and must not reuse `JWT_SECRET`.
 
 The `dovaryn_migrator` role requires a separate password for database migrations. It is supplied to the Flyway Maven Plugin through `FLYWAY_PASSWORD`, not through the Spring Boot API configuration.
 
@@ -266,7 +266,7 @@ The API will be available at `http://localhost:8080`.
 
 When running with the `local` profile, Swagger UI is available at `http://localhost:8080/swagger-ui/index.html`.
 
-For endpoint descriptions, request examples, authentication requirements, and pagination details, see the [API Reference](docs/API.md).
+For endpoint descriptions, request examples, authentication requirements, and pagination details, see the [API Reference](docs/API_REFERENCE.md).
 
 ### Running Tests
 
@@ -295,7 +295,7 @@ For the complete database setup, environment variables, and specialized privileg
 ## Documentation
 
 - [Architecture Documentation](docs/ARCHITECTURE.md)
-- [API Reference](docs/API.md)
+- [API Reference](docs/API_REFERENCE.md)
 - [Business Rules Documentation](docs/BUSINESS_RULES.md)
 - [Database Documentation](docs/DATABASE.md)
 - [Development Guide](docs/DEVELOPMENT.md)

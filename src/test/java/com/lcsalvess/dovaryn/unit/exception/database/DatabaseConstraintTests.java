@@ -7,8 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.lcsalvess.dovaryn.exception.database.DatabaseConstraint;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -21,8 +24,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.postgresql.util.PSQLException;
 import org.postgresql.util.ServerErrorMessage;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.dao.DataIntegrityViolationException;
 
 class DatabaseConstraintTests {
@@ -427,19 +428,36 @@ class DatabaseConstraintTests {
   }
 
   private static String readMigrations() throws IOException {
-    Resource[] resources = new PathMatchingResourcePatternResolver()
-        .getResources("classpath*:db/migration/*.sql");
+    Path migrationDirectory = Path.of("database", "migration");
 
     assertTrue(
-        resources.length > 0,
-        "No Flyway migration found in the classpath"
+        Files.isDirectory(migrationDirectory),
+        "Flyway migration directory not found: "
+            + migrationDirectory.toAbsolutePath()
+    );
+
+    List<Path> migrationFiles;
+
+    try (var files = Files.list(migrationDirectory)) {
+      migrationFiles = files
+          .filter(Files::isRegularFile)
+          .filter(path ->
+              path.getFileName().toString().endsWith(".sql")
+          )
+          .sorted()
+          .toList();
+    }
+
+    assertFalse(
+        migrationFiles.isEmpty(),
+        "No Flyway migration found in " + migrationDirectory
     );
 
     StringBuilder migrations = new StringBuilder();
 
-    for (Resource resource : resources) {
+    for (Path migration : migrationFiles) {
       migrations.append(
-          resource.getContentAsString(StandardCharsets.UTF_8)
+          Files.readString(migration, StandardCharsets.UTF_8)
       ).append('\n');
     }
 

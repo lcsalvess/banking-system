@@ -771,7 +771,7 @@ class LegacyDatabaseUpgradeTests {
         )
         .defaultSchema("public")
         .schemas("public")
-        .locations("classpath:db/migration")
+        .locations("filesystem:database/migration")
         .callbackLocations("classpath:db/legacy-upgrade-no-callbacks")
         .callbacks(new LegacyUpgradeTimezoneCallback())
         .target(MigrationVersion.fromVersion("19"))
@@ -823,8 +823,8 @@ class LegacyDatabaseUpgradeTests {
         )
         .defaultSchema(CORE_SCHEMA)
         .schemas(CORE_SCHEMA, "public")
-        .locations("classpath:db/migration")
-        .callbackLocations("classpath:db/migration")
+        .locations("filesystem:database/migration")
+        .callbackLocations("filesystem:database/migration")
         .target(MigrationVersion.fromVersion("34"))
         .skipDefaultCallbacks(false)
         .load()
@@ -843,10 +843,10 @@ class LegacyDatabaseUpgradeTests {
         )
         .defaultSchema(CORE_SCHEMA)
         .schemas(CORE_SCHEMA, "public")
-        .locations("classpath:db/migration")
+        .locations("filesystem:database/migration")
         .callbackLocations(
-            "classpath:db/migration",
-            "classpath:db/callback"
+            "filesystem:database/migration",
+            "filesystem:database/callback"
         )
         .target(MigrationVersion.fromVersion("35"))
         .skipDefaultCallbacks(false)

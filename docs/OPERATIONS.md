@@ -28,19 +28,21 @@ Validation errors also include the invalid fields. The same structure is used fo
 ```
 
 | Scenario                                                                                                                                | Status                      |
-|-----------------------------------------------------------------------------------------------------------------------------------------|-----------------------------|
+| --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
 | Business rule violation                                                                                                                 | Defined by each exception   |
 | Bean Validation failure, invalid parameters, malformed body, or wrong JSON type                                                         | `400 Bad Request`           |
 | Invalid credentials, invalid or revoked token, or deactivated user                                                                      | `401 Unauthorized`          |
-| Login rate limit reached, with a `Retry-After` header                                                                                   | `429 Too Many Requests`     |
 | Access denied because the role is not allowed for the endpoint                                                                          | `403 Forbidden`             |
 | Duplicate CPF, email, or username, including concurrent requests, or state conflicts such as deactivating the last active administrator | `409 Conflict`              |
-| Address provider or database unavailable, row-lock wait timeout, or authentication infrastructure unavailable                           | `503 Service Unavailable`   |
+| Login rate limit reached, with a `Retry-After` header                                                                                   | `429 Too Many Requests`     |
 | Unexpected error                                                                                                                        | `500 Internal Server Error` |
+| Address provider or database unavailable, row-lock wait timeout, or authentication infrastructure unavailable                           | `503 Service Unavailable`   |
 
 Database integrity violations are translated by constraint name through the `DatabaseConstraint` enum. A duplicate client CPF or email, a duplicate username or user email, a second active account of the same type, a balance above the limit, a reserved username, or an attempt to activate the `system_migration` user returns `409 Conflict` with a message identifying the problem. Other integrity violations return `500 Internal Server Error` with a generic message.
 
 Only the SQLState and constraint name are logged for database integrity violations, never the exception detail, because database details may contain row values. The constraint is identified by the name reported by the database, not by the exception message.
+
+---
 
 ## Logging
 
@@ -62,6 +64,8 @@ Operations are logged through Spring application events:
 - Every request has a correlation ID, read from the `X-Correlation-ID` header.
 - The header value is reused only when it is a canonical UUID and is normalized to lowercase. A missing, blank, or invalid value is replaced by a new random UUID.
 - The ID is returned in the `X-Correlation-ID` response header, stored in the logging MDC as `correlationId`, included in log lines, and removed when the request ends.
+
+---
 
 ## Administrator Bootstrap and Recovery
 
@@ -93,25 +97,27 @@ This procedure restores an existing administrator account; it does not reset its
 
 After recovery, normal user management should be performed through the application API.
 
+---
+
 ## Database Operations
 
 ### Database Layout and Roles
 
 The application uses PostgreSQL with a dedicated application schema and separate database roles for runtime operations and schema migrations.
 
-| Schema | Purpose | Access |
-|---|---|---|
-| `dovaryn_core` | Application tables, sequences, functions, and Flyway schema history | Owned and managed by `dovaryn_migrator`; accessed by `dovaryn_api` through explicitly granted runtime privileges |
-| `public` | Retained for compatibility with historical migrations V1–V34 | Not used for new application objects; runtime and public roles must not have `CREATE` privileges |
-| `dovaryn_admin` | Restricted administrative helper functions used during database provisioning and migration | Not accessible to the runtime role; only the required migration access is granted |
+| Schema          | Purpose                                                                                    | Access                                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `dovaryn_core`  | Application tables, sequences, functions, and Flyway schema history                        | Owned and managed by `dovaryn_migrator`; accessed by `dovaryn_api` through explicitly granted runtime privileges |
+| `public`        | Retained for compatibility with historical migrations V1–V34                               | Not used for new application objects; runtime and public roles must not have `CREATE` privileges                 |
+| `dovaryn_admin` | Restricted administrative helper functions used during database provisioning and migration | Not accessible to the runtime role; only the required migration access is granted                                |
 
 The database roles have separate responsibilities:
 
-| Role | Responsibility |
-|---|---|
-| `dovaryn_api` | Runtime database access. Receives only the table, column, sequence, and function privileges required by the application. |
-| `dovaryn_migrator` | Flyway migrations and ownership of application objects in `dovaryn_core`. It is not used by application runtime connections. |
-| `dovaryn_tester` | Isolated test database access. Owns the test database and test schema and is used by the test profile. |
+| Role               | Responsibility                                                                                                                |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `dovaryn_api`      | Runtime database access. Receives only the table, column, sequence, and function privileges required by the application.      |
+| `dovaryn_migrator` | Executes Flyway migrations and owns application objects in `dovaryn_core`. It is not used by application runtime connections. |
+| `dovaryn_tester`   | Isolated test database access. Owns the test database and test schema and is used by the test profile.                        |
 
 The runtime role must never own application objects or receive schema creation privileges. The migration role must not be used as the application's datasource credential.
 
@@ -122,6 +128,26 @@ The `afterMigrate` callback also applies explicit runtime grants and removes def
 The test profile does not execute the production/local privilege callback. Test database permissions are managed independently through `dovaryn_tester`.
 
 See [Database](DATABASE.md) for the schema design, migration history, privilege model, and detailed database configuration.
+
+### Independent Migration Execution
+
+Database migrations are executed independently of the Spring Boot API through the Flyway Maven Plugin configured in `pom.xml`.
+
+The plugin:
+
+- Loads versioned migrations from `filesystem:database/migration`.
+- Loads SQL callbacks from `filesystem:database/migration` and `filesystem:database/callback`.
+- Uses `dovaryn_core` as the default schema.
+- Disables the `clean` operation.
+- Receives its database connection settings through `FLYWAY_URL`, `FLYWAY_USER`, and `FLYWAY_PASSWORD`.
+
+The `dovaryn_migrator` PostgreSQL role is used for migration operations. Its credentials are supplied directly through `FLYWAY_USER` and `FLYWAY_PASSWORD`; the Spring Boot application does not load or require these credentials.
+
+The `local` and `prod` application profiles configure only the `dovaryn_api` datasource. Flyway is not started automatically when the API starts.
+
+The normal `test` profile is intentionally different: it retains Spring Boot-managed Flyway using the `dovaryn_tester` credentials. The production privilege callback in `database/callback` is excluded from that profile.
+
+The migration files are maintained outside the application resources. The migration execution environment must have access to the project `pom.xml` and the `database/` directory. Do not expect the executable API JAR to contain the migration SQL files or to execute migrations itself.
 
 ### Backups and Restore Verification
 
@@ -157,15 +183,21 @@ The commands use the PostgreSQL connection settings available in the environment
 
 PostgreSQL roles are cluster-level objects and are not included in an ordinary `pg_dump` database archive. When the recovery plan requires preserving role definitions, back them up separately using `pg_dumpall --globals-only`. Protect that file as sensitive operational material because it may contain password hashes and other role configuration.
 
-A successful `pg_dump` or `pg_restore --list` command does not prove that a backup can be restored correctly. Periodically restore backups into an isolated database and verify the schema, migration history, ownership, privileges, and application data. Do not use the production database as a restore test target.
+A successful `pg_dump` or `pg_restore --list` command does not prove that a backup can be restored correctly. Periodically restore backups into an isolated database and verify the schema, migration history, ownership, privileges, and application data.
+
+> [!WARNING]
+> Do not use the production database as a restore test target.
 
 Before restoring a database, ensure that the required PostgreSQL roles exist. Preserve the intended object ownership and grants; do not use `--no-owner` as a shortcut when the restored database must retain the Dovaryn ownership model.
 
 ### Existing Database Upgrade
 
-Upgrading an existing database from the legacy `public` schema layout to the dedicated `dovaryn_core` schema requires a controlled sequence. Do not skip or reorder the preparation scripts.
+Upgrading an existing database from the legacy `public` schema layout to the dedicated `dovaryn_core` schema requires a controlled sequence.
 
-Before starting:
+> [!WARNING]
+> Do not skip or reorder the preparation scripts.
+
+**Before starting:**
 
 - Schedule a maintenance window.
 - Stop all application instances and scheduled application workloads that could modify the database.
@@ -212,13 +244,46 @@ The scripts perform different operations:
 - `transfer-existing-ownership.sql` transfers ownership of the legacy application objects and Flyway history to `dovaryn_migrator`. It does not copy or modify application data.
 - `prepare-existing-schema.sql` moves the existing Flyway history table into `dovaryn_core`, allowing Flyway to continue using the dedicated schema.
 
-After all three scripts complete successfully, deploy the application version containing migration V35 and start the application with the migration role configured for Flyway.
+After all three scripts complete successfully, execute the migration sequence using the Flyway Maven Plugin from the release workspace containing the corresponding `pom.xml` and `database/` directory.
 
-Flyway applies V35, which moves the application objects into `dovaryn_core`. After migration, the configured callback applies the runtime privileges and removes the temporary `CREATE` privilege on `public`.
+Configure the plugin to connect to the target database using the migration role:
+
+**Windows (PowerShell):**
+
+```powershell
+$env:FLYWAY_URL = $env:DB_LOCAL_URL
+$env:FLYWAY_USER = "dovaryn_migrator"
+# Provide FLYWAY_PASSWORD through the local secret configuration.
+
+.\mvnw.cmd flyway:info
+.\mvnw.cmd flyway:validate
+.\mvnw.cmd flyway:migrate
+```
+
+**Linux / macOS:**
+
+```bash
+export FLYWAY_URL="$DB_LOCAL_URL"
+export FLYWAY_USER=dovaryn_migrator
+# Provide FLYWAY_PASSWORD through the local secret configuration.
+
+./mvnw flyway:info
+./mvnw flyway:validate
+./mvnw flyway:migrate
+```
+
+For production, set `FLYWAY_URL` to the production JDBC URL and supply the production migration password through the deployment secret configuration. Keep migration credentials separate from the API runtime credentials.
+
+Flyway applies V35, which moves the application objects into `dovaryn_core`. During the migration operation, the configured `afterMigrate` callback applies the runtime privileges and removes the temporary `CREATE` privilege on `public`.
+
+Do not start the new API version until the migration command and callback have completed successfully and the post-migration checks have passed.
+
+When starting the API, use only the runtime database credentials for `dovaryn_api`. Migration credentials are not required by the application process.
 
 Do not manually move application tables, sequences, functions, or Flyway history as a substitute for these scripts.
 
-These upgrade scripts are for existing application databases. They must not be run against `dovaryn_test` or `dovaryn_privilege_test`.
+> [!WARNING]
+> These upgrade scripts are for existing application databases. They must not be run against `dovaryn_test` or `dovaryn_privilege_test`.
 
 ### Fresh Database Provisioning
 
@@ -228,12 +293,40 @@ The provisioning sequence is:
 
 1. Create the empty application database.
 2. Execute `scripts/db/bootstrap-roles.sql` using an authorized PostgreSQL administrative account.
-3. Configure the database credentials and application profile.
-4. Start the application with the migration credentials configured for Flyway.
-5. Allow Flyway to apply the migration sequence, including V35.
-6. Verify that the migration callback has applied the intended runtime privileges.
+3. Set passwords separately for `dovaryn_api` and `dovaryn_migrator`.
+4. Configure the runtime datasource variables and the Flyway migration connection variables.
+5. Execute `flyway:info` and `flyway:validate` using the Flyway Maven Plugin.
+6. Execute `flyway:migrate` using `dovaryn_migrator`.
+7. Verify that the migration history and privilege callback completed successfully.
+8. Start the API using the `local` or `prod` profile and the `dovaryn_api` runtime credentials.
 
-Do not execute `transfer-existing-ownership.sql` or `prepare-existing-schema.sql` for a fresh database.
+> [!WARNING]
+> Do not execute `transfer-existing-ownership.sql` or `prepare-existing-schema.sql` for a fresh database.
+
+The Flyway commands must run from the repository or release workspace containing the `pom.xml` and `database/` directory.
+
+For local provisioning, configure the migration connection as follows:
+
+**Windows (PowerShell):**
+
+```powershell
+$env:FLYWAY_URL = $env:DB_LOCAL_URL
+$env:FLYWAY_USER = "dovaryn_migrator"
+# Provide FLYWAY_PASSWORD through the local secret configuration.
+
+.\mvnw.cmd flyway:info
+.\mvnw.cmd flyway:validate
+.\mvnw.cmd flyway:migrate
+```
+
+After successful migration and privilege verification, start the API:
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = "local"
+.\mvnw.cmd spring-boot:run
+```
+
+The API connects as `dovaryn_api`. It does not need the migration password or Flyway environment variables.
 
 Detailed database creation, role configuration, and environment variable instructions are available in the [Development Guide](DEVELOPMENT.md).
 
@@ -319,13 +412,25 @@ If an upgrade fails:
 
 Migration V35 changes object schemas, so reverting only the application binary is not a complete database rollback strategy. Any restoration must account for both the database state and the application version being deployed.
 
-If the migration completed but the privilege callback did not, do not assume that runtime permissions are correct. Keep the application out of normal operation until the database state and callback results have been reviewed and the intended privileges have been restored through the documented migration procedure.
+If the migration command fails, do not start the API. Determine whether the failure occurred in a versioned migration or in a callback, and inspect both the Flyway history and actual database state before attempting recovery.
+
+If the versioned migration completed but the privilege callback failed, do not assume that runtime permissions are correct. Keep the application out of normal operation until the database state and callback results have been reviewed and the intended privileges have been restored through a controlled migration procedure.
+
+> [!WARNING]
+> Do not manually modify the Flyway history table to mark a failed migration as successful or to bypass a callback failure.
+
+---
 
 ## Observability
+
+### Actuator and Probes
 
 - Spring Boot Actuator exposes `health`, `info`, and `metrics`. The `health` and `info` endpoints require an `EMPLOYEE` or `ADMIN` token, while `metrics` requires `ADMIN`. Health details are shown only to authorized users.
 - The liveness (`/actuator/health/liveness`) and readiness (`/actuator/health/readiness`) probes are explicitly enabled and publicly accessible, allowing infrastructure health checks without authentication. They never expose health details. Other `/actuator/health/**` paths remain denied.
 - Readiness becomes `ACCEPTING_TRAFFIC` only after the startup listeners return. Daily yield recovery and transaction idempotency cleanup submit their work to the dedicated `startupRecoveryExecutor`, so neither task blocks application readiness. The executor runs these tasks on a single background thread.
+
+### Scheduled Jobs
+
 - **Transaction idempotency cleanup:** runs daily at 03:30 in the `America/Sao_Paulo` time zone and once after application startup. The startup execution recovers cleanup missed while the application was offline. The job removes records older than the configured retention period (`core.transaction.idempotency.retention-days`, 7 days by default) and logs the number of deleted records and the retention period. Custom Micrometer metrics track execution counts, deleted records, and execution duration, distinguishing scheduled executions from startup recovery and successful executions from failed ones.
 - **Audit query snapshot cleanup:** runs every 5 minutes by default in the `America/Sao_Paulo` time zone and can be configured through `core.audit.snapshot.cleanup-cron`. The scheduled job delegates execution to the cleanup service, which invokes the transactional deletion operation. Expired snapshots are deleted in a database transaction, and dependent snapshot items are removed through the `ON DELETE CASCADE` foreign key. Custom Micrometer metrics track execution outcomes, the cumulative number of deleted snapshots, and execution duration.
 - **Balance reconciliation:** runs on the schedule defined by `core.balance.reconciliation.cron`, in the application time zone. It compares each account balance with its latest `balance_after` value and checks the historical transaction balance chain for breaks. The job only reports inconsistencies and never corrects balances. An unexpected failure is logged and does not propagate beyond the scheduled task.
@@ -333,7 +438,7 @@ If the migration completed but the privilege callback did not, do not assume tha
 ### Custom Micrometer Timers
 
 | Timer                             | Description                                                                                                                                                                                                               |
-|-----------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `address.lookup`                  | Total time of an address lookup                                                                                                                                                                                           |
 | `address.provider.lookup`         | Time of each provider query, tagged by `provider`                                                                                                                                                                         |
 | `balance.reconciliation.duration` | Execution time of a balance reconciliation run, including failed runs                                                                                                                                                     |
@@ -346,7 +451,7 @@ If the migration completed but the privilege callback did not, do not assume tha
 ### Custom Micrometer Counters
 
 | Counter                                | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-|----------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `security.rate_limit.rejected`         | Requests rejected by the security rate limiter, tagged by `operation` (`login` or `password_change`) and `scope` (`client_ip`, `username_ip`, `username`, or `user_id`)                                                                                                                                                                                                                                                                                                                      |
 | `audit.detached.write.failures`        | Security and HTTP audit events that could not be written, including events skipped during the 5-second pause after a database failure. A sustained rise means the audit store is unavailable.                                                                                                                                                                                                                                                                                                |
 | `audit.detached.deduplicated`          | Security and HTTP audit events skipped as repeats of the same event within the one-minute window. A sudden rise indicates repeated blocked or failing requests.                                                                                                                                                                                                                                                                                                                              |
@@ -364,8 +469,8 @@ If the migration completed but the privilege callback did not, do not assume tha
 
 ### Custom Micrometer Gauges
 
-| Gauge                                                          | Description                                                                                                                                                                                                                                                                                |
-|----------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Gauge                                                          | Description                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `balance.reconciliation.last.successful.run.affected.accounts` | Distinct accounts with a balance mismatch or chain break in the most recent successful run. A failed run leaves the value unchanged. Reads `0` until the first successful run after startup, so check the timestamp gauge before trusting it. Any value above zero requires investigation.            |
-| `balance.reconciliation.last.successful.run.timestamp` | Unix time, in seconds, of the most recent successful run; `0` until the first one after startup. Use it to alert when reconciliation has not completed within the expected interval.                                                                                                                  |
+| `balance.reconciliation.last.successful.run.timestamp`         | Unix time, in seconds, of the most recent successful run; `0` until the first one after startup. Use it to alert when reconciliation has not completed within the expected interval.                                                                                                                  |
 | `yield.processing.last.successful.run.timestamp`               | Unix time, in seconds, of the most recent daily yield run with `completed` outcome; `0` until the first completed run after startup. Runs with `completed_with_failures` or `aborted` outcomes do not update it. Skipped inactive accounts do not prevent a run from being classified as `completed`. |

@@ -84,7 +84,11 @@ class LeastPrivilegeSmokeTests {
     Flyway.configure()
         .dataSource(url, migratorUser, migratorPassword)
         .defaultSchema(CORE_SCHEMA)
-        .locations("classpath:db/migration", "classpath:db/callback")
+        .locations("filesystem:database/migration")
+        .callbackLocations(
+            "filesystem:database/migration",
+            "filesystem:database/callback"
+        )
         .callbacks(timezoneVerificationCallback())
         .load()
         .migrate();
@@ -614,7 +618,11 @@ class LeastPrivilegeSmokeTests {
     Flyway.configure()
         .dataSource(url, migratorUser, migratorPassword)
         .defaultSchema(CORE_SCHEMA)
-        .locations("classpath:db/migration", "classpath:db/callback")
+        .locations("filesystem:database/migration")
+        .callbackLocations(
+            "filesystem:database/migration",
+            "filesystem:database/callback"
+        )
         .load()
         .migrate();
 

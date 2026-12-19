@@ -9,16 +9,22 @@
 
 PostgreSQL 18 is the reference version for local development and the full CI quality checks. The CI pipeline also runs compatibility tests against PostgreSQL 19, but Checkstyle, SpotBugs, and JaCoCo quality checks are skipped for that compatibility run.
 
+---
+
 ## Configuration
 
 ### 1. Create the databases
 
-Create the empty databases. Flyway creates and manages the application schema on the first startup.
+Create the empty databases:
 
 ```sql
 CREATE DATABASE dovaryn_local;
 CREATE DATABASE dovaryn_test;
 ```
+
+Database migrations are not executed automatically when the Spring Boot application starts in the `local` or `prod` profiles. They are executed independently through the Flyway Maven Plugin before the API starts.
+
+The `test` profile is different: it keeps Spring Boot-managed Flyway enabled for automated tests.
 
 #### Provision the local application and migration roles
 
@@ -31,25 +37,28 @@ The bootstrap also provisions the schemas:
 - `dovaryn_core`, owned by `dovaryn_migrator`, for application tables, sequences, functions, and Flyway migration history.
 - `dovaryn_admin`, owned by the PostgreSQL administrator executing the script, for the restricted administrative helper used to finalize privileges.
 
-The runtime role receives `USAGE` on `dovaryn_core`, but cannot create objects there. Neither `dovaryn_api` nor `PUBLIC` may create objects in `public`. The migration role receives temporary `CREATE` access to `public` while historical migrations V1–V34 still require it. This privilege is revoked automatically after V35 succeeds.
+The runtime role receives `USAGE` on `dovaryn_core`, but cannot create objects there. Neither `dovaryn_api` nor `PUBLIC` may create objects in `public`. The migration role receives temporary `CREATE` access to `public` while historical migrations V1–V34 still require it. This privilege is revoked automatically after V35 succeeds through the migration callback.
 
 The script intentionally does not set or store passwords.
 
 If `psql` is installed and available in `PATH`, run:
 
-```powershell
+```bash
 psql -h localhost -U postgres -d dovaryn_local -v ON_ERROR_STOP=1 -f scripts/db/bootstrap-roles.sql
 ```
 
 Alternatively, in pgAdmin, connect to `dovaryn_local` as a PostgreSQL administrator, open **Query Tool**, paste the full contents of `scripts/db/bootstrap-roles.sql`, and execute it.
 
-Run this bootstrap script before the first application startup. It is safe to rerun for the same roles; existing passwords are not changed by the script. When V35 has already been applied successfully, rerunning the bootstrap keeps the migration role's `CREATE` privilege on `public` revoked.
+Run this bootstrap script before the first migration. It is safe to rerun for the same roles; existing passwords are not changed by the script. When V35 has already been applied successfully, rerunning the bootstrap keeps the migration role's `CREATE` privilege on `public` revoked.
 
-Set passwords separately and securely. For example, use pgAdmin's login-role properties, or connect with `psql` as an administrator and run `\password dovaryn_api` and `\password dovaryn_migrator` to set them through password prompts. Do not put real passwords in this script or commit them to source control.
+Set passwords separately and securely. For example, use pgAdmin's login-role properties, or connect with `psql` as an administrator and run `\password dovaryn_api` and `\password dovaryn_migrator` to set them through password prompts.
+
+> [!WARNING]
+> Do not put real passwords in this script or commit them to source control.
 
 #### Preparing an existing application database
 
-For an **existing application database using the legacy schema layout**, with Flyway V19 or later successfully applied, prepare the database before starting the application version containing V35.
+For an **existing application database using the legacy schema layout**, with Flyway V19 or later successfully applied, prepare the database before applying V35.
 
 First, take a database backup and verify that it can be restored. Then run the following scripts as a PostgreSQL administrator, against the existing application database, in this order:
 
@@ -57,17 +66,17 @@ First, take a database backup and verify that it can be restored. Then run the f
 2. `scripts/db/transfer-existing-ownership.sql` transfers ownership of existing application tables, sequences, Flyway history, and applicable functions to `dovaryn_migrator`.
 3. `scripts/db/prepare-existing-schema.sql` moves the Flyway history table from `public` to `dovaryn_core`.
 
-The scripts must complete successfully before deploying or starting the application version containing V35.
+The scripts must complete successfully before applying the migration sequence containing V35 or starting the corresponding new API version.
 
 If `psql` is available, run:
 
-```powershell
+```bash
 psql -h localhost -U postgres -d dovaryn_local -v ON_ERROR_STOP=1 -f scripts/db/bootstrap-roles.sql
-
 psql -h localhost -U postgres -d dovaryn_local -v ON_ERROR_STOP=1 -f scripts/db/transfer-existing-ownership.sql
-
 psql -h localhost -U postgres -d dovaryn_local -v ON_ERROR_STOP=1 -f scripts/db/prepare-existing-schema.sql
 ```
+
+Replace `dovaryn_local` with the name of the existing application database when necessary.
 
 Alternatively, connect to the existing application database as a PostgreSQL administrator in pgAdmin, open **Query Tool**, paste and execute the full contents of each script in the same order.
 
@@ -75,9 +84,12 @@ Alternatively, connect to the existing application database as a PostgreSQL admi
 
 `prepare-existing-schema.sql` requires a successful V19 migration, rejects conflicting Flyway history tables in both schemas, and prevents execution after V35. It moves only the Flyway history table; V35 is responsible for moving the application tables, sequences, and functions.
 
-Do not run the ownership-transfer or schema-preparation scripts against a new, empty database or a test database.
+> [!WARNING]
+> Do not run the ownership-transfer or schema-preparation scripts against a new, empty database or a test database.
 
-For a **fresh local installation**, only the bootstrap script is required before startup. Flyway creates its history in `dovaryn_core`, applies the historical migrations, and V35 moves the application objects from `public` into `dovaryn_core`. The callback then removes the migration role's temporary `CREATE` privilege on `public`.
+For a **fresh local installation**, only the bootstrap script is required before the first migration. The Flyway Maven Plugin then applies the historical migrations, including V35, which moves application objects from `public` into `dovaryn_core`. The `afterMigrate` callback applies the runtime privileges and removes the migration role's temporary `CREATE` privilege on `public`.
+
+The API must be started only after the migration operation has completed successfully.
 
 For the complete database design, migration history, role privileges, and upgrade procedure, see the [Database Documentation](DATABASE.md).
 
@@ -85,15 +97,21 @@ For the complete database design, migration history, role privileges, and upgrad
 
 Set the `SPRING_PROFILES_ACTIVE` environment variable to select the active profile.
 
-| Profile | Database | Swagger UI / OpenAPI | Admin bootstrap required |
-|---------|----------|----------------------|--------------------------|
-| `local` | `DB_LOCAL_URL` | Enabled | No |
-| `prod` | `DB_PROD_URL` | Disabled | Yes |
-| `test` | `DB_TEST_URL` | Disabled | No |
+| Profile | Database       | Swagger UI / OpenAPI | Admin bootstrap required | Migration execution        |
+| ------- | -------------- | -------------------- | ------------------------ | -------------------------- |
+| `local` | `DB_LOCAL_URL` | Enabled              | No                       | Flyway Maven Plugin        |
+| `prod`  | `DB_PROD_URL`  | Disabled             | Yes                      | Flyway Maven Plugin        |
+| `test`  | `DB_TEST_URL`  | Disabled             | No                       | Spring Boot-managed Flyway |
 
 The `local` profile is intended for development, `prod` for production deployments, and `test` for automated tests.
 
-The base `application.properties` file contains shared configuration, while database connection details and credentials are provided by the profile-specific configuration files.
+The base `application.properties` file contains shared application configuration, while database connection details and credentials are provided by the profile-specific configuration files.
+
+The `local` and `prod` profiles configure only the application datasource. They do not enable Spring Boot Flyway or require migration credentials at application startup.
+
+The Flyway Maven Plugin uses its own connection settings, supplied through the `FLYWAY_URL`, `FLYWAY_USER`, and `FLYWAY_PASSWORD` environment variables when a migration operation is executed.
+
+The `test` profile enables Spring Boot-managed Flyway using the test database credentials.
 
 The `bootstrap.admin.required` property defaults to `true`; only `local` and `test` disable this requirement.
 
@@ -101,73 +119,121 @@ Use the `local` profile for development.
 
 ### 3. Configure environment variables
 
-The following table lists the environment variables required by each profile.
+The following table lists the environment variables used by each profile and by the independent migration process.
 
-| Variable | Required | Description |
-|------------------------------------|-------------|--------------------------------------------------------------------------------------------|
-| `SPRING_PROFILES_ACTIVE` | No | Active profile (`local`, `prod`, or `test`) |
-| `DB_LOCAL_URL` | Local | JDBC URL of the local PostgreSQL database |
-| `DB_LOCAL_USERNAME` | Local | Local runtime datasource username (`dovaryn_api`) |
-| `DB_LOCAL_PASSWORD` | Local | Local runtime datasource password |
-| `DB_LOCAL_MIGRATOR_USERNAME` | Local | Local Flyway migration username (`dovaryn_migrator`) |
-| `DB_LOCAL_MIGRATOR_PASSWORD` | Local | Local Flyway migration password |
-| `DB_PROD_URL` | Production | JDBC URL of the production PostgreSQL database |
-| `DB_PROD_USERNAME` | Production | Production runtime datasource username (`dovaryn_api`) |
-| `DB_PROD_PASSWORD` | Production | Production runtime datasource password |
-| `DB_PROD_MIGRATOR_USERNAME` | Production | Production Flyway migration username (`dovaryn_migrator`) |
-| `DB_PROD_MIGRATOR_PASSWORD` | Production | Production Flyway migration password |
-| `DB_TEST_URL` | Test | JDBC URL of the PostgreSQL test database |
-| `DB_TEST_USERNAME` | Test | Test database username (`dovaryn_tester`), used by both the application datasource and Flyway |
-| `DB_TEST_PASSWORD` | Test | Test database password, used by both the application datasource and Flyway |
-| `JWT_SECRET` | Yes | Base64-encoded secret used to sign JWTs, with at least 256 bits of key material |
-| `AUDIT_PSEUDONYMIZATION_KEY_LOCAL` | Local | Base64-encoded secret for audit username pseudonymization (at least 256 bits) |
-| `AUDIT_PSEUDONYMIZATION_KEY_PROD` | Production | Base64-encoded secret for audit username pseudonymization (at least 256 bits) |
-| `AUDIT_PSEUDONYMIZATION_KEY_TEST` | Test | Base64-encoded secret for audit username pseudonymization (at least 256 bits) |
-| `ADMIN_FULL_NAME` | Conditional | Full name of the initial administrator |
-| `ADMIN_USERNAME` | Conditional | Username of the initial administrator |
-| `ADMIN_EMAIL` | Conditional | Email address of the initial administrator |
-| `ADMIN_PASSWORD` | Conditional | Password of the initial administrator |
-| `PROXY_IP_HEADER` | No | Header with the original client IP behind a reverse proxy (for example, `X-Forwarded-For`) |
-| `TRUSTED_PROXIES` | No | Regular expression with the IPs of the trusted proxies; without it the header is ignored |
+| Variable                           | Required            | Description                                                                                   |
+| ---------------------------------- | ------------------- | --------------------------------------------------------------------------------------------- |
+| `SPRING_PROFILES_ACTIVE`           | No                  | Active profile (`local`, `prod`, or `test`)                                                   |
+| `DB_LOCAL_URL`                     | Local               | JDBC URL of the local PostgreSQL database                                                     |
+| `DB_LOCAL_USERNAME`                | Local               | Local runtime datasource username (`dovaryn_api`)                                             |
+| `DB_LOCAL_PASSWORD`                | Local               | Local runtime datasource password                                                             |
+| `DB_PROD_URL`                      | Production          | JDBC URL of the production PostgreSQL database                                                |
+| `DB_PROD_USERNAME`                 | Production          | Production runtime datasource username (`dovaryn_api`)                                        |
+| `DB_PROD_PASSWORD`                 | Production          | Production runtime datasource password                                                        |
+| `FLYWAY_URL`                       | Migration operation | JDBC URL used by the Flyway Maven Plugin                                                      |
+| `FLYWAY_USER`                      | Migration operation | Migration database username (`dovaryn_migrator`)                                              |
+| `FLYWAY_PASSWORD`                  | Migration operation | Password of the migration database user                                                       |
+| `DB_TEST_URL`                      | Test                | JDBC URL of the PostgreSQL test database                                                      |
+| `DB_TEST_USERNAME`                 | Test                | Test database username (`dovaryn_tester`), used by both the application datasource and Flyway |
+| `DB_TEST_PASSWORD`                 | Test                | Test database password, used by both the application datasource and Flyway                    |
+| `JWT_SECRET`                       | Yes                 | Base64-encoded secret used to sign JWTs, with at least 256 bits of key material               |
+| `AUDIT_PSEUDONYMIZATION_KEY_LOCAL` | Local               | Base64-encoded secret for audit username pseudonymization (at least 256 bits)                 |
+| `AUDIT_PSEUDONYMIZATION_KEY_PROD`  | Production          | Base64-encoded secret for audit username pseudonymization (at least 256 bits)                 |
+| `AUDIT_PSEUDONYMIZATION_KEY_TEST`  | Test                | Base64-encoded secret for audit username pseudonymization (at least 256 bits)                 |
+| `ADMIN_FULL_NAME`                  | Conditional         | Full name of the initial administrator                                                        |
+| `ADMIN_USERNAME`                   | Conditional         | Username of the initial administrator                                                         |
+| `ADMIN_EMAIL`                      | Conditional         | Email address of the initial administrator                                                    |
+| `ADMIN_PASSWORD`                   | Conditional         | Password of the initial administrator                                                         |
+| `PROXY_IP_HEADER`                  | No                  | Header with the original client IP behind a reverse proxy (for example, `X-Forwarded-For`)    |
+| `TRUSTED_PROXIES`                  | No                  | Regular expression with the IPs of the trusted proxies; without it the header is ignored      |
 
 `Local`, `Production`, and `Test` indicate that the corresponding variables are required when running with that profile.
 
-Each profile requires its corresponding audit pseudonymization key. The key must be Base64-encoded and contain at least 32 decoded bytes (256 bits). Use a different randomly generated key for each environment, and do not reuse `JWT_SECRET`.
+`Migration operation` indicates variables required only when executing a Flyway migration operation. They are not required to start the Spring Boot API.
 
-Keep each key stable to preserve consistent pseudonyms across audit events. Rotating the key changes the pseudonyms generated for subsequent events; existing append-only audit records are not rewritten. Never commit local or production keys to source control. The test key configured in CI is a public test-only fixture and must never be reused outside automated tests.
+The PostgreSQL role `dovaryn_migrator` continues to exist and is responsible for database migrations. Its username and password are supplied directly through `FLYWAY_USER` and `FLYWAY_PASSWORD`. The plugin uses `FLYWAY_URL` to connect to the target database. These variables are not used by the Spring Boot application profiles.
+
+For local migrations, configure `FLYWAY_USER` as `dovaryn_migrator`. For production migrations, use the same role name with the production database connection and the corresponding production password. Keep the migration password in the environment-specific secret configuration.
+
+Each application profile requires its corresponding audit pseudonymization key. The key must be Base64-encoded and contain at least 32 decoded bytes (256 bits). Use a different randomly generated key for each environment, and do not reuse `JWT_SECRET`.
+
+Keep each key stable to preserve consistent pseudonyms across audit events. Rotating the key changes the pseudonyms generated for subsequent events; existing append-only audit records are not rewritten.
+
+> [!WARNING]
+> Never commit local or production keys to source control. The test key configured in CI is a public test-only fixture and must never be reused outside automated tests.
 
 `Conditional` means these variables are required only when no `ADMIN` account exists and `bootstrap.admin.required=true`. When bootstrap is optional, they may be omitted.
 
-The application and Flyway use separate database credentials in the `local` and `prod` profiles.
+Database credentials are separated according to their responsibilities:
 
 - `DB_LOCAL_USERNAME` and `DB_LOCAL_PASSWORD`, or their `DB_PROD_*` equivalents, identify the runtime database user (`dovaryn_api`). This user performs application operations and should receive only the table, column, sequence, and function privileges required by the application. It should not own database objects or have privileges to change the database schema.
-- `DB_LOCAL_MIGRATOR_USERNAME` and `DB_LOCAL_MIGRATOR_PASSWORD`, or their `DB_PROD_MIGRATOR_*` equivalents, identify the Flyway migration user (`dovaryn_migrator`). This user applies schema migrations and owns the application objects managed by Flyway in `dovaryn_core`. It has `USAGE` and `CREATE` on that schema. Its temporary `CREATE` privilege on `public` is removed automatically after V35.
-- In the `test` profile, `DB_TEST_USERNAME` and `DB_TEST_PASSWORD` are used by both the application datasource and Flyway. The dedicated `dovaryn_tester` role owns the test database and the schema created by Flyway. A separate migration user is not required.
+- `FLYWAY_USER` and `FLYWAY_PASSWORD` identify the migration database user (`dovaryn_migrator`). This user applies schema migrations and owns the application objects managed by Flyway in `dovaryn_core`. It has `USAGE` and `CREATE` on that schema. Its temporary `CREATE` privilege on `public` is removed automatically after V35.
+- In the `test` profile, `DB_TEST_USERNAME` and `DB_TEST_PASSWORD` are used by both the application datasource and Spring Boot-managed Flyway. The dedicated `dovaryn_tester` role owns the test database and the schema created by Flyway. A separate migration user is not required.
 
-The shared `spring.flyway.url` property uses `${spring.datasource.url}`, so Flyway connects to the same database configured for the application datasource. Each profile supplies its own database credentials.
+The Flyway Maven Plugin is configured independently in `pom.xml`:
 
-Before starting the application in `local` or `prod`, provision the roles and schemas with `scripts/db/bootstrap-roles.sql`, set both role passwords securely, and configure all database environment variables required by the selected profile.
+- `defaultSchema` is `dovaryn_core`.
+- Versioned migrations are loaded from `filesystem:database/migration`.
+- SQL callbacks are loaded from `filesystem:database/migration` and `filesystem:database/callback`.
+- `clean` is disabled.
 
-For an existing database using the legacy schema layout, also complete the ownership-transfer and schema-preparation steps described in [Preparing an existing application database](#preparing-an-existing-application-database) before starting the new application version.
+The Flyway connection settings must be supplied when invoking the plugin. For a local database, configure the migration connection as follows.
 
-After each successful Flyway `migrate` operation, Flyway executes the callback `db/callback/afterMigrate__apply_runtime_privileges.sql` as `dovaryn_migrator` in the `local` and `prod` profiles. The callback applies the runtime role's explicit table, column, sequence, and function privileges. It also removes default privileges that could otherwise expose newly created tables, sequences, or functions to the runtime role or `PUBLIC`.
+**Windows (PowerShell):**
 
-After confirming that V35 has been successfully applied, the callback invokes the restricted administrative helper in `dovaryn_admin` to revoke the migration role's temporary `CREATE` privilege on `public`. This happens automatically; no separate post-migration administrator action is required.
+```powershell
+$env:FLYWAY_URL = $env:DB_LOCAL_URL
+$env:FLYWAY_USER = "dovaryn_migrator"
+# FLYWAY_PASSWORD must be provided through the local secret configuration.
+```
 
-If Flyway connects as any user other than `dovaryn_migrator`, the callback fails with an explicit error instead of silently applying an incomplete privilege policy. Verify the migration credentials for the active profile if this happens.
+**Linux / macOS:**
 
-The `test` profile does not load the `db/callback` privilege callback. It uses the test database credentials for both Flyway and the application datasource, keeping test fixture permissions separate from local and production privileges.
+```bash
+export FLYWAY_URL="$DB_LOCAL_URL"
+export FLYWAY_USER=dovaryn_migrator
+# FLYWAY_PASSWORD must be provided through the local secret configuration.
+```
+
+For production migrations, use the production database URL and migration password instead:
+
+- `FLYWAY_URL` receives the production JDBC URL from `DB_PROD_URL`.
+- `FLYWAY_USER` is set to `dovaryn_migrator`.
+- `FLYWAY_PASSWORD` receives the production password for that role.
+
+> [!WARNING]
+> Do not reuse production migration credentials in local or test environments.
+
+Before starting the application in `local` or `prod`, provision the roles and schemas with `scripts/db/bootstrap-roles.sql`, set the role passwords securely, and complete the required migration operation using `dovaryn_migrator`.
+
+For an existing database using the legacy schema layout, also complete the ownership-transfer and schema-preparation steps described in [Preparing an existing application database](#preparing-an-existing-application-database) before applying V35.
+
+#### Runtime privilege callback
+
+The callback `database/callback/afterMigrate__apply_runtime_privileges.sql` is configured in the Flyway Maven Plugin through `callbackLocations`.
+
+During the migration operation, Flyway executes this callback as `dovaryn_migrator`. It applies the runtime role's explicit table, column, sequence, and function privileges. It also removes default privileges that could otherwise expose newly created tables, sequences, or functions to the runtime role or `PUBLIC`.
+
+After confirming that V35 has been successfully applied, the callback invokes the restricted administrative helper in `dovaryn_admin` to revoke the migration role's temporary `CREATE` privilege on `public`. No separate post-migration administrator action is required.
+
+The callback is part of the independent Flyway migration operation. It is not executed during Spring Boot application startup.
+
+If Flyway connects as any user other than `dovaryn_migrator`, the callback fails with an explicit error instead of silently applying an incomplete privilege policy. Verify the migration credentials if this happens. The Maven migration operation must complete successfully before starting or returning the API to normal operation.
+
+The `test` profile does not load the `database/callback` privilege callback. It uses the test database credentials for both Flyway and the application datasource, keeping test fixture permissions separate from local and production privileges.
 
 #### Flyway session timezone
 
-Flyway connections explicitly initialize their session timezone to `America/Sao_Paulo` through the SQL callback `afterConnect.sql`, located in `src/main/resources/db/migration`:
+Flyway connections explicitly initialize their session timezone to `America/Sao_Paulo` through the SQL callback `database/migration/afterConnect.sql`:
 
 ```sql
 -- Initialize every Flyway connection with the business timezone.
 SET TIME ZONE 'America/Sao_Paulo';
 ```
 
-Because `callbackLocations` is not explicitly configured, Flyway automatically discovers callbacks in its configured migration locations. All Flyway configurations in this project include `classpath:db/migration`, allowing both Spring Boot-managed and programmatically configured instances to discover this callback.
+The Flyway Maven Plugin explicitly includes `filesystem:database/migration` in its callback locations. The `test` profile also explicitly includes this directory through `spring.flyway.callback-locations`.
+
+Programmatically configured Flyway instances used by specialized database tests also use the filesystem migration and callback locations.
 
 This ensures consistent SQL migration timestamp handling independently of the PostgreSQL server and JVM default timezone settings.
 
@@ -191,6 +257,8 @@ When no administrator account exists and the required credentials are missing or
 
 The initial administrator can manage users but cannot operate on clients, accounts, or transactions. Create an `EMPLOYEE` user to perform those operations. See the [API examples](API.md#examples).
 
+#### Secrets generation
+
 Generate a suitable JWT secret with:
 
 ```bash
@@ -213,22 +281,23 @@ Store the generated value in the environment-specific secret configuration.
 
 ### 4. Additional configuration
 
-The daily yield job runs at 00:05 by default, using the cron expression `0 5 0 * * *`. To change the schedule, configure `core.yield.daily.cron` with a Spring cron expression.
+The scheduled jobs use the `America/Sao_Paulo` time zone and are configured through Spring cron expressions:
 
-The job uses the `America/Sao_Paulo` time zone.
+| Job                    | Default schedule      | Property                                    | Notes                                                                                                                                                                                                                                       |
+| ---------------------- | --------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Daily yield            | 00:05 (`0 5 0 * * *`) | `core.yield.daily.cron`                     | —                                                                                                                                                                                                                                           |
+| Balance reconciliation | 03:00                 | `core.balance.reconciliation.cron`          | Diagnostic only; does not modify balances or transaction history. Also runs asynchronously after startup, except in the `test` profile.                                                                                                     |
+| Idempotency cleanup    | 03:30                 | `core.transaction.idempotency.cleanup-cron` | Retention set by `core.transaction.idempotency.retention-days` (default 7). Expired records are also cleaned up asynchronously after startup, so cleanup missed while the application was offline does not wait for the next scheduled run. |
+| Audit snapshot cleanup | Every 5 minutes       | `core.audit.snapshot.cleanup-cron`          | A snapshot expires 15 minutes after creation, and queries ignore expired snapshots even before cleanup removes them. The `test` profile disables the schedule (`-`).                                                                        |
 
-The transaction idempotency cleanup runs daily at 03:30 by default, using the Spring cron expression configured by `core.transaction.idempotency.cleanup-cron`. Its time zone is `America/Sao_Paulo`.
-
-The retention period is configured by `core.transaction.idempotency.retention-days` and defaults to 7 days. Expired records are also cleaned up asynchronously after application startup, so cleanup missed while the application was offline does not have to wait until the next scheduled run.
-
-Balance reconciliation runs daily at 03:00 by default, using the Spring cron expression configured by `core.balance.reconciliation.cron`. Its time zone is `America/Sao_Paulo`. The job checks account balances against the latest transaction snapshots and detects breaks in the historical balance chain. It is diagnostic only and does not modify balances or transaction history. It also runs asynchronously after application startup, except in the `test` profile.
-
-Expired audit query snapshots are deleted every 5 minutes by default, using the Spring cron expression configured by `core.audit.snapshot.cleanup-cron`. Its time zone is `America/Sao_Paulo`. A snapshot expires 15 minutes after its creation, and queries ignore expired snapshots even before the cleanup removes them. The `test` profile disables the schedule (`-`).
+The balance reconciliation job checks account balances against the latest transaction snapshots and detects breaks in the historical balance chain.
 
 The base URLs for the address lookup providers are defined in `application.properties`:
 
 - `external.address.viacep.base-url`
 - `external.address.brasilapi.base-url`
+
+---
 
 ## Running
 
@@ -239,33 +308,71 @@ git clone https://github.com/lcsalvess/dovaryn.git
 cd dovaryn
 ```
 
-### Linux / macOS
+### 1. Execute database migrations
 
-Set the active profile and start the application:
+Before starting the API with the `local` or `prod` profile, execute the Flyway Maven Plugin from the repository root.
 
-```bash
-export SPRING_PROFILES_ACTIVE=local
-./mvnw spring-boot:run
+The plugin reads its connection settings from `FLYWAY_URL`, `FLYWAY_USER`, and `FLYWAY_PASSWORD`.
+
+**Windows (PowerShell):**
+
+```powershell
+$env:FLYWAY_URL = $env:DB_LOCAL_URL
+$env:FLYWAY_USER = "dovaryn_migrator"
+# FLYWAY_PASSWORD must already be supplied through the local secret configuration.
+
+.\mvnw.cmd flyway:info
+.\mvnw.cmd flyway:validate
+.\mvnw.cmd flyway:migrate
 ```
 
-### Windows (PowerShell)
+**Linux / macOS:**
 
-Set the active profile and start the application:
+```bash
+export FLYWAY_URL="$DB_LOCAL_URL"
+export FLYWAY_USER=dovaryn_migrator
+# FLYWAY_PASSWORD must already be supplied through the local secret configuration.
+
+./mvnw flyway:info
+./mvnw flyway:validate
+./mvnw flyway:migrate
+```
+
+`flyway:info` displays the migration status, `flyway:validate` checks the available migrations against the database history, and `flyway:migrate` applies pending migrations.
+
+The commands must be executed from the repository root so Flyway can access `database/migration` and `database/callback`.
+
+The migration process must complete successfully before starting or deploying the corresponding API version. If migration or callback execution fails, do not proceed with the API startup.
+
+### 2. Start the application
+
+After the migration operation succeeds, start the API using the `local` profile.
+
+**Windows (PowerShell):**
 
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "local"
 .\mvnw.cmd spring-boot:run
 ```
 
-The API will be available at:
+**Linux / macOS:**
 
-`http://localhost:8080`
+```bash
+export SPRING_PROFILES_ACTIVE=local
+./mvnw spring-boot:run
+```
+
+The application connects using `DB_LOCAL_USERNAME` and `DB_LOCAL_PASSWORD`, identifying the `dovaryn_api` runtime role.
+
+The API does not load Flyway at runtime and does not require the migration credentials to start.
+
+The API will be available at `http://localhost:8080`.
+
+---
 
 ## API Documentation
 
-With the application running under the `local` profile, open Swagger UI at:
-
-`http://localhost:8080/swagger-ui/index.html`
+With the application running under the `local` profile, open Swagger UI at `http://localhost:8080/swagger-ui/index.html`.
 
 Use the **Authorize** button and enter the JWT returned by `/api/v1/auth/login` to call protected endpoints.
 
@@ -273,11 +380,26 @@ In the `prod` profile, and when no profile is active, the OpenAPI documentation 
 
 For request examples, see the [API reference](API.md).
 
+---
+
 ## Testing
 
-The test suite runs against PostgreSQL using the `test` profile and the `dovaryn_test` database. Flyway applies the same migrations used by the application, and Hibernate validates the resulting schema.
+The test suite runs against PostgreSQL using the `test` profile and the `dovaryn_test` database. Flyway applies the same versioned migrations used by the application, and Hibernate validates the resulting schema.
 
-The Spring Boot-managed Flyway instance in the `test` profile includes `classpath:db/migration`, allowing Flyway to discover `afterConnect.sql`. Consequently, test migrations use the same explicit `America/Sao_Paulo` session timezone.
+Unlike the `local` and `prod` profiles, the `test` profile keeps Spring Boot-managed Flyway enabled. The Flyway dependencies are available at test scope and are not included in the production API runtime.
+
+The test configuration uses:
+
+- `filesystem:database/migration` for versioned migrations and migration discovery.
+- `filesystem:database/migration` for SQL callbacks.
+- `dovaryn_core` as the Flyway default schema.
+- `DB_TEST_USERNAME` and `DB_TEST_PASSWORD` for both the application datasource and Flyway.
+
+The `afterConnect.sql` callback remains available through `database/migration`, so test migrations use the same explicit `America/Sao_Paulo` session timezone.
+
+The production runtime privilege callback in `database/callback` is intentionally excluded from the normal `test` profile.
+
+### Test database setup
 
 For a fresh local setup, create a dedicated database role for tests and make it the owner of `dovaryn_test`. Run the following commands as a PostgreSQL administrator, replacing the example password with a secure local value:
 
@@ -297,7 +419,7 @@ Also configure `AUDIT_PSEUDONYMIZATION_KEY_TEST` with a separately generated Bas
 ```powershell
 $env:DB_TEST_URL = "jdbc:" + "postgresql://localhost:5432/dovaryn_test"
 $env:DB_TEST_USERNAME = "dovaryn_tester"
-$env:DB_TEST_PASSWORD = "your-local-password"
+$env:DB_TEST_PASSWORD =...
 ```
 
 **Linux / macOS:**
@@ -306,24 +428,46 @@ $env:DB_TEST_PASSWORD = "your-local-password"
 DB_PROTOCOL="postgresql"
 export DB_TEST_URL="jdbc:${DB_PROTOCOL}://localhost:5432/dovaryn_test"
 export DB_TEST_USERNAME=dovaryn_tester
-export DB_TEST_PASSWORD=your-local-password
+export DB_TEST_PASSWORD=...
 ```
 
 The `test` profile uses `DB_TEST_USERNAME` and `DB_TEST_PASSWORD` for both the application datasource and Flyway. The role must be able to apply migrations and clean up integration-test fixtures. Do not use the runtime `dovaryn_api` credentials, whose production-style grants intentionally prohibit physical deletion from business tables and transaction history.
 
-The GitHub Actions workflow uses a dedicated `dovaryn_tester` user and a separate `dovaryn_test` database. The `afterMigrate__apply_runtime_privileges.sql` privilege callback is not loaded in the `test` profile, keeping test fixture permissions separate from local and production privileges. The `afterConnect.sql` callback remains available through `classpath:db/migration`.
+The GitHub Actions workflow uses a dedicated `dovaryn_tester` user and a separate `dovaryn_test` database. The `afterMigrate__apply_runtime_privileges.sql` privilege callback is not loaded in the `test` profile, keeping test fixture permissions separate from local and production privileges.
 
-The runtime role's least-privilege grants are verified by `LeastPrivilegeSmokeTests`, and the application flows are exercised under that role by `RuntimePrivilegesEndToEndTests`. Both run only when the `PRIVILEGE_TEST_*` environment variables are set. The `least-privilege` job in GitHub Actions configures them.
+### Specialized database privilege tests
 
-`LeastPrivilegeSmokeTests` does not start the Spring application context. It creates Flyway instances programmatically to migrate the privilege-test database and verify the runtime role's permissions. These configurations include `classpath:db/migration` and do not define separate `callbackLocations`. Therefore, Flyway automatically discovers `afterConnect.sql` and initializes the migration connections with `America/Sao_Paulo`, following the same convention as the Spring Boot-managed migrations.
+The runtime role's least-privilege grants are verified by `LeastPrivilegeSmokeTests`, and application flows are exercised under that role by `RuntimePrivilegesEndToEndTests`.
 
-`RuntimePrivilegesEndToEndTests` starts the full application with the datasource connected as `dovaryn_api` and Flyway as `dovaryn_migrator`.
+Both tests use dedicated `PRIVILEGE_TEST_*` environment variables.
 
-For local execution, create an empty `dovaryn_privilege_test` database. Run `scripts/db/bootstrap-roles.sql` as a PostgreSQL administrator against that database, then set the passwords for `dovaryn_migrator` and `dovaryn_api` to match the corresponding `PRIVILEGE_TEST_*` environment variables. The tests apply the database migrations themselves. `dovaryn_api` has no `DELETE` privilege, so the end-to-end test leaves its fixtures in the database (with identifiers unique per run); use a throwaway database.
+`LeastPrivilegeSmokeTests` does not start the Spring application context. It creates Flyway instances programmatically to migrate the privilege-test database and verify the runtime role's permissions. Its Flyway configuration includes `filesystem:database/migration` and `filesystem:database/callback`, allowing the test to verify the production privilege callback as well.
 
-Run the following commands from the repository root, in this order. The smoke test verifies the migrations from an empty database, so it must run before the end-to-end test, which leaves the database migrated:
+`RuntimePrivilegesEndToEndTests` starts the full application with the datasource connected as `dovaryn_api` and Flyway as `dovaryn_migrator`. It also explicitly configures `dovaryn_core` as the Flyway default schema.
 
-#### Linux / macOS / Git Bash
+For local execution, create an empty `dovaryn_privilege_test` database. Run `scripts/db/bootstrap-roles.sql` as a PostgreSQL administrator against that database, then set the passwords for `dovaryn_migrator` and `dovaryn_api` to match the corresponding `PRIVILEGE_TEST_*` environment variables.
+
+The tests apply the database migrations themselves. `dovaryn_api` has no `DELETE` privilege, so the end-to-end test leaves its fixtures in the database, with identifiers unique per run.
+
+> [!WARNING]
+> Use a throwaway database for these tests.
+
+Run the following commands from the repository root, in this order. The smoke test verifies the migrations from an empty database, so it must run before the end-to-end test, which leaves the database migrated.
+
+**Windows (PowerShell):**
+
+```powershell
+$env:PRIVILEGE_TEST_DB_URL = "jdbc:"+ "postgresql://localhost:5432/dovaryn_privilege_test"
+$env:PRIVILEGE_TEST_MIGRATOR_USER = "dovaryn_migrator"
+$env:PRIVILEGE_TEST_MIGRATOR_PASSWORD =...
+$env:PRIVILEGE_TEST_APP_USER = "dovaryn_api"
+$env:PRIVILEGE_TEST_APP_PASSWORD =...
+
+.\mvnw.cmd test "-Dtest=LeastPrivilegeSmokeTests"
+.\mvnw.cmd test "-Dtest=RuntimePrivilegesEndToEndTests"
+```
+
+**Linux / macOS / Git Bash:**
 
 ```bash
 PRIVILEGE_DB_PROTOCOL="postgresql"
@@ -337,25 +481,29 @@ export PRIVILEGE_TEST_APP_PASSWORD=...
 ./mvnw test -Dtest=RuntimePrivilegesEndToEndTests
 ```
 
+Use passwords configured specifically for this throwaway test database. Do not reuse production credentials.
+
+`LegacyDatabaseUpgradeTests` validates the database upgrade path using dedicated legacy database fixtures.
+
 ### Running the tests
 
-#### Linux / macOS
-
-```bash
-./mvnw verify
-```
-
-#### Windows (PowerShell)
+**Windows (PowerShell):**
 
 ```powershell
 .\mvnw.cmd verify
+```
+
+**Linux / macOS:**
+
+```bash
+./mvnw verify
 ```
 
 Tests require a local PostgreSQL instance and the `DB_TEST_URL`, `DB_TEST_USERNAME`, `DB_TEST_PASSWORD`, `JWT_SECRET`, and `AUDIT_PSEUDONYMIZATION_KEY_TEST` environment variables. The `test` profile obtains its database connection details from these environment variables through `application-test.properties`.
 
 ### Test coverage
 
-The test suite contains more than 450 test methods, including parameterized tests, and covers the following areas:
+The test suite contains more than 1,000 test methods, including parameterized tests, and covers the following areas:
 
 - **Service unit tests** using JUnit and Mockito for accounts, clients, persistence operations, transactions, daily yield processing, users, password changes, logout, JWTs, authentication, user details loading, address resolution, and address provider orchestration.
 - **Daily yield processing tests** for scheduler batching, retries, per-account failure isolation, chronological catch-up, interrupted runs, asynchronous startup recovery, executor hand-off, and the default dedicated thread.
@@ -363,7 +511,7 @@ The test suite contains more than 450 test methods, including parameterized test
 - **User integration tests** against PostgreSQL. `PasswordChangeIntegrationTests` covers password changes, login using the new password, token revocation after password changes, validation failures, deactivated users, tokens remaining revoked after reactivation, and concurrent password changes. `UserDeactivationConcurrencyTests` verifies that concurrent administrator deactivations leave one active administrator and that simultaneous duplicate deactivations are idempotent. `UserRoleChangeConcurrencyTests` verifies that administrators demoting each other concurrently never leave the system without an active administrator, and covers self role change rejection, token revocation, and the audit event with the previous and new role.
 - **Transaction idempotency tests** against PostgreSQL and unit tests. `IdempotencyIntegrationTests` covers repeated requests, replay of the original result, conflicts when a key is reused with different data, rollback behavior, and concurrent requests. `IdempotencyCleanupIntegrationTests` verifies retention cleanup against PostgreSQL. `IdempotencyCleanupStartupRecoveryTests` verifies asynchronous startup scheduling, cleanup execution, and handling of unexpected failures.
 - **Database tests** (`DatabaseLockTimeoutTests`) for lock timeouts applied to pooled connections and the maximum balance constraint. `ReservedUsernameConstraintTests` verifies that PostgreSQL rejects reserved usernames regardless of case and accepts names that merely contain the reserved term.
-- **Specification integration tests** (`AccountSpecificationsIntegrationTests`) against PostgreSQL. They cover the isolation of a client's accounts from other clients, the filters by type and status and their combination, the page count, and sorting by `type` on the joined-inheritance `Account` entity.
+- **Specification integration tests** (`AccountSpecificationsIntegrationTests`) against PostgreSQL. They cover the isolation of a client's accounts from other clients, filters by type and status and their combination, page counts, and sorting by `type` on the joined-inheritance `Account` entity.
 - **Security tests** for JWT generation and validation, secret and issuer validation, token expiration, credential version, malformed version claims, public routes, token validation, method security, Actuator access, public liveness and readiness probes, correlation IDs on error responses, and the authentication entry point.
 - **Login rate-limiting tests** at three levels. Unit tests for the protection service cover IP token consumption and refill, malformed IPs, attempt counting per username and IP and per username, lock expiry without extension, window reset, successful-login reset, attempt cancellation, isolation between IPs and users, `Retry-After` rounding, metrics, and parallel requests that must not exceed the limit. Unit tests for `AuthenticationService`, the global exception handler, and `LoginRateLimitProperties` cover the rejection path, the `429` response with `Retry-After`, and configuration validation. `AuthenticationControllerTests` exercises the limits end to end against PostgreSQL, including that a legitimate user can still sign in from another IP while an attacker's IP is locked.
 - **Controller tests** using `MockMvc` for clients, accounts, the accounts of a client, transactions, and authentication. They include account number and digit validation, transaction lookup by public transaction code, invalid UUID handling, password changes, and logout with token revocation.

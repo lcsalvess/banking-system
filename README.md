@@ -19,28 +19,28 @@ The project explores software engineering practices through the development of a
 
 ## Technologies
 
-| Technology           | Version | Description                                                                 |
-|----------------------|---------|-----------------------------------------------------------------------------|
-| Java                 | 21      | Programming language                                                        |
-| Spring Boot          | 4.2.0   | Backend framework                                                           |
-| Spring Web MVC       | -       | REST API development                                                        |
-| Spring RestClient    | -       | HTTP communication with external APIs                                       |
-| Bean Validation      | -       | Request and parameter validation                                            |
-| Spring Data JPA      | -       | Data access and persistence                                                 |
-| Hibernate            | -       | JPA implementation and ORM                                                  |
-| Spring Security      | -       | Authentication and authorization                                            |
-| Spring Events        | -       | Decoupled operation logging                                                 |
-| Spring Scheduling    | -       | Scheduled yield processing, balance reconciliation, and idempotency cleanup |
-| Spring Boot Actuator | -       | Health, info, metrics, and probes                                           |
-| Micrometer           | -       | Metrics and observability                                                   |
-| JWT (JJWT)           | -       | Stateless authentication                                                    |
-| BCrypt               | -       | Password hashing                                                            |
-| PostgreSQL           | 18      | Relational database                                                         |
-| Flyway               | -       | Versioned database migrations                                               |
-| springdoc-openapi    | -       | OpenAPI / Swagger UI documentation                                          |
-| Maven                | -       | Dependency management and build                                             |
-| JUnit                | 6       | Unit and integration testing                                                |
-| Mockito              | 5       | Mocking for tests                                                           |
+| Technology           | Version | Description                                                                    |
+| -------------------- | ------- | ------------------------------------------------------------------------------ |
+| Java                 | 21      | Programming language                                                           |
+| Spring Boot          | 4.2.0   | Backend framework                                                              |
+| Spring Web MVC       | —       | REST API development                                                           |
+| Spring RestClient    | —       | HTTP communication with external APIs                                          |
+| Bean Validation      | —       | Request and parameter validation                                               |
+| Spring Data JPA      | —       | Data access and persistence                                                    |
+| Hibernate            | —       | JPA implementation and ORM                                                     |
+| Spring Security      | —       | Authentication and authorization                                               |
+| Spring Events        | —       | Decoupled operation logging                                                    |
+| Spring Scheduling    | —       | Scheduled yield processing, balance reconciliation, and idempotency cleanup    |
+| Spring Boot Actuator | —       | Health, info, metrics, and probes                                              |
+| Micrometer           | —       | Metrics and observability                                                      |
+| JWT (JJWT)           | —       | Stateless authentication                                                       |
+| BCrypt               | —       | Password hashing                                                               |
+| PostgreSQL           | 18      | Relational database                                                            |
+| Flyway               | —       | Versioned database migrations, executed independently through the Maven Plugin |
+| springdoc-openapi    | —       | OpenAPI / Swagger UI documentation                                             |
+| Maven                | —       | Dependency management and build                                                |
+| JUnit                | 6       | Unit and integration testing                                                   |
+| Mockito              | 5       | Mocking for tests                                                              |
 
 ---
 
@@ -86,7 +86,7 @@ For the package structure, request flow, and architectural details, see the [Arc
 - **Concurrency control**: pessimistic row locking (`SELECT ... FOR UPDATE`) on every operation that changes a balance or an account status, with a fixed lock order in transfers to avoid deadlocks.
 - **Automatic savings yield**: a scheduled job credits a compounded daily yield to savings accounts, catching up on missed days after downtime and recovering pending days at startup.
 - **Balance reconciliation**: a scheduled read-only check detects and logs differences between account balances and transaction balance snapshots.
-- **Account cancellation** with balance and status validation, safe against concurrent deposits.
+- **Account cancellation**: validates balance and status, and is safe against concurrent deposits.
 
 ### Audit and Observability
 
@@ -98,7 +98,7 @@ For the package structure, request flow, and architectural details, see the [Arc
 
 ### Data Integrity and Validation
 
-- **Versioned database schema** managed by Flyway migrations and validated by Hibernate at startup.
+- **Versioned database schema** managed by Flyway migrations, executed independently of the API runtime, and validated by Hibernate at application startup.
 - **PostgreSQL schema separation**: application objects and Flyway migration history reside in the dedicated `dovaryn_core` schema. The `public` schema is retained for compatibility with historical migrations, while `dovaryn_admin` contains restricted administrative helper functions.
 - **Database privilege separation**: separate PostgreSQL roles for application runtime (`dovaryn_api`), Flyway migrations (`dovaryn_migrator`), and isolated tests (`dovaryn_tester`). Runtime access is limited to explicitly granted tables, columns, sequences, and functions; the runtime role does not own application objects or create schemas.
 - **Input validation** using Bean Validation, with custom constraints for CPF, account number, check digit, password complexity, password byte length, and reserved usernames.
@@ -109,6 +109,7 @@ For the package structure, request flow, and architectural details, see the [Arc
 ### Environment and Documentation
 
 - **Environment profiles** (`local`, `prod`, and `test`) that separate database configuration and API documentation exposure.
+- **Independent database migrations**: local and production schema changes are executed through the Flyway Maven Plugin before the API starts. The API runtime does not load Flyway or require migration credentials.
 - **Interactive API documentation** with Swagger UI, enabled only in the `local` profile.
 
 ---
@@ -151,11 +152,15 @@ Error handling, application logging, correlation IDs, database backup and recove
 
 Dovaryn uses PostgreSQL for persistence and Flyway for versioned schema migrations.
 
+Migration files are maintained outside the application resources in `database/migration`. SQL callbacks are organized in `database/migration` and `database/callback`.
+
 Application tables, sequences, and functions reside in the dedicated `dovaryn_core` schema. Flyway migration history is also maintained there. Migration V35 moves application objects from the legacy `public` schema into `dovaryn_core`, while `public` remains available for compatibility with historical migrations.
 
 The restricted `dovaryn_admin` schema contains administrative helper functions used during database provisioning and migration.
 
-In the `local` and `prod` profiles, the application runtime and Flyway use separate database roles: `dovaryn_api` for application operations and `dovaryn_migrator` for schema migrations. The `test` profile uses the isolated `dovaryn_tester` role.
+In local and production environments, database migrations are executed independently through the Flyway Maven Plugin using `dovaryn_migrator`. The Spring Boot API uses `dovaryn_api` exclusively for runtime database operations and does not execute Flyway during startup.
+
+The `test` profile keeps Flyway enabled for automated tests and uses the isolated `dovaryn_tester` role for both the application datasource and test migrations.
 
 The migration process applies explicit least-privilege grants for runtime operations and restricts access to migration metadata and administrative helpers.
 
@@ -167,80 +172,99 @@ For database design, migrations, indexes, integrity constraints, role privileges
 
 To run Dovaryn locally, you need Java 21 and PostgreSQL 18.
 
-The [Development Guide](docs/DEVELOPMENT.md) explains how to configure environment variables, create the databases, provision PostgreSQL roles, select the Spring profile, start the application, and run the tests.
+The [Development Guide](docs/DEVELOPMENT.md) explains how to configure environment variables, create the databases, provision PostgreSQL roles, execute database migrations, select the Spring profile, start the application, and run the tests.
 
 ### Quick Start
 
-1. Clone the repository and enter the project directory:
+#### 1. Clone the repository
 
-   ```bash
-   git clone https://github.com/lcsalvess/dovaryn.git
-   cd dovaryn
-   ```
+```bash
+git clone https://github.com/lcsalvess/dovaryn.git
+cd dovaryn
+```
 
-2. Create the empty `dovaryn_local` and `dovaryn_test` databases.
+#### 2. Create the databases and configure the environment
 
-   For a fresh local installation, provision the PostgreSQL roles and schemas by running [`scripts/db/bootstrap-roles.sql`](scripts/db/bootstrap-roles.sql) against `dovaryn_local` as an authorized PostgreSQL administrator.
+Create the empty `dovaryn_local` and `dovaryn_test` databases.
 
-   The `local` profile uses `dovaryn_api` for application runtime operations and `dovaryn_migrator` for Flyway migrations. Configure the following environment variables:
+For a fresh local installation, provision the PostgreSQL roles and schemas by running [`scripts/db/bootstrap-roles.sql`](scripts/db/bootstrap-roles.sql) against `dovaryn_local` as an authorized PostgreSQL administrator.
 
-   - `DB_LOCAL_URL`
-   - `DB_LOCAL_USERNAME`
-   - `DB_LOCAL_PASSWORD`
-   - `DB_LOCAL_MIGRATOR_USERNAME`
-   - `DB_LOCAL_MIGRATOR_PASSWORD`
-   - `JWT_SECRET`
-   - `AUDIT_PSEUDONYMIZATION_KEY_LOCAL`
+> [!WARNING]
+> **Existing databases:** do not use the fresh-install procedure above for a database that already contains the legacy application schema. Follow the ordered upgrade procedure in the [Operations Guide](docs/OPERATIONS.md#existing-database-upgrade).
 
-   Set `DB_LOCAL_USERNAME` to `dovaryn_api` and `DB_LOCAL_MIGRATOR_USERNAME` to `dovaryn_migrator`.
+Configure the following local environment variables:
 
-   `AUDIT_PSEUDONYMIZATION_KEY_LOCAL` is an independent Base64-encoded secret used for audit username pseudonymization. It must contain at least 32 decoded bytes (256 bits) and must not reuse `JWT_SECRET`.
+| Variable                           | Purpose                                                     |
+| ---------------------------------- | ----------------------------------------------------------- |
+| `DB_LOCAL_URL`                     | Local database JDBC URL                                     |
+| `DB_LOCAL_USERNAME`                | Runtime user; set to `dovaryn_api`                          |
+| `DB_LOCAL_PASSWORD`                | Runtime user password                                       |
+| `JWT_SECRET`                       | Base64-encoded secret, at least 32 decoded bytes (256 bits) |
+| `AUDIT_PSEUDONYMIZATION_KEY_LOCAL` | Base64-encoded secret, at least 32 decoded bytes (256 bits) |
 
-   `JWT_SECRET` must also be Base64-encoded and contain at least 32 decoded bytes (256 bits).
+The runtime credentials (`DB_LOCAL_USERNAME` and `DB_LOCAL_PASSWORD`) are used by the API. The API connects as `dovaryn_api`.
 
-   For running tests, provision the isolated `dovaryn_test` database with `dovaryn_tester` as its owner, as described in the [Development Guide](docs/DEVELOPMENT.md#testing). Also configure:
+`AUDIT_PSEUDONYMIZATION_KEY_LOCAL` is an independent secret used for audit username pseudonymization and must not reuse `JWT_SECRET`.
 
-   - `DB_TEST_URL`
-   - `DB_TEST_USERNAME`
-   - `DB_TEST_PASSWORD`
-   - `JWT_SECRET`
-   - `AUDIT_PSEUDONYMIZATION_KEY_TEST`
+The `dovaryn_migrator` role requires a separate password for database migrations. It is supplied to the Flyway Maven Plugin through `FLYWAY_PASSWORD`, not through the Spring Boot API configuration.
 
-   Set `DB_TEST_USERNAME` to `dovaryn_tester`. The `test` profile uses the same credentials for the application datasource and Flyway migrations, and excludes the `db/callback` privilege callback.
+#### 3. Run the database migrations
 
-   `JWT_SECRET` must be Base64-encoded and contain at least 32 decoded bytes (256 bits). Use a dedicated test secret instead of reusing the local or production value.
+Execute the migrations from the repository root before starting the API.
 
-   `AUDIT_PSEUDONYMIZATION_KEY_TEST` must also be Base64-encoded and contain at least 32 decoded bytes (256 bits). It must be different from the test `JWT_SECRET` and from the local and production audit pseudonymization keys. Do not commit secret values to the repository.
+The Flyway Maven Plugin reads its connection settings from `FLYWAY_URL`, `FLYWAY_USER`, and `FLYWAY_PASSWORD`.
 
-   See the [Development Guide](docs/DEVELOPMENT.md#configuration) for database setup and profile-specific configuration.
+**Windows (PowerShell):**
 
-   To create the initial administrator, also set `ADMIN_FULL_NAME`, `ADMIN_USERNAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD`.
+```powershell
+$env:FLYWAY_URL = $env:DB_LOCAL_URL
+$env:FLYWAY_USER = "dovaryn_migrator"
+# Set FLYWAY_PASSWORD through your local secret configuration.
 
-   **Existing databases:** Do not use the fresh-install procedure above for a database that already contains the legacy application schema. Follow the ordered upgrade procedure in the [Operations Guide](docs/OPERATIONS.md#existing-database-upgrade).
+.\mvnw.cmd flyway:info
+.\mvnw.cmd flyway:validate
+.\mvnw.cmd flyway:migrate
+```
 
-3. Start the application using the `local` profile.
+**Linux / macOS:**
 
-   **Windows (PowerShell):**
+```bash
+export FLYWAY_URL="$DB_LOCAL_URL"
+export FLYWAY_USER=dovaryn_migrator
+# Set FLYWAY_PASSWORD through your local secret configuration.
 
-   ```powershell
-   $env:SPRING_PROFILES_ACTIVE = "local"
-   .\mvnw.cmd spring-boot:run
-   ```
+./mvnw flyway:info
+./mvnw flyway:validate
+./mvnw flyway:migrate
+```
 
-   **Linux / macOS:**
+The migration process must complete successfully before starting the application. The same procedure applies to production deployments, using the production database URL and migration password.
 
-   ```bash
-   export SPRING_PROFILES_ACTIVE=local
-   ./mvnw spring-boot:run
-   ```
+#### 4. Start the application
+
+Start the application using the `local` profile.
+
+**Windows (PowerShell):**
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = "local"
+.\mvnw.cmd spring-boot:run
+```
+
+**Linux / macOS:**
+
+```bash
+export SPRING_PROFILES_ACTIVE=local
+./mvnw spring-boot:run
+```
+
+The application uses `DB_LOCAL_USERNAME` and `DB_LOCAL_PASSWORD` to connect as `dovaryn_api`. It does not need the migration password or Flyway environment variables to start.
 
 The API will be available at `http://localhost:8080`.
 
 ### API Documentation
 
-When running with the `local` profile, Swagger UI is available at:
-
-`http://localhost:8080/swagger-ui/index.html`
+When running with the `local` profile, Swagger UI is available at `http://localhost:8080/swagger-ui/index.html`.
 
 For endpoint descriptions, request examples, authentication requirements, and pagination details, see the [API Reference](docs/API.md).
 
@@ -259,3 +283,21 @@ For endpoint descriptions, request examples, authentication requirements, and pa
 ```
 
 Tests run against PostgreSQL using the `test` profile. See the [Development Guide](docs/DEVELOPMENT.md#testing) for prerequisites and test coverage.
+
+The `test` profile enables Spring Boot-managed Flyway migrations using the filesystem location `database/migration`. It also discovers the `afterConnect.sql` callback from that location to initialize the migration session timezone to `America/Sao_Paulo`.
+
+The production runtime privilege callback in `database/callback` is intentionally excluded from the `test` profile. Test migrations use `dovaryn_tester`, which also owns the test schema and has the permissions required to manage integration-test fixtures.
+
+For the complete database setup, environment variables, and specialized privilege tests, see the [Development Guide](docs/DEVELOPMENT.md#testing).
+
+---
+
+## Documentation
+
+- [Architecture Documentation](docs/ARCHITECTURE.md)
+- [API Reference](docs/API.md)
+- [Business Rules Documentation](docs/BUSINESS_RULES.md)
+- [Database Documentation](docs/DATABASE.md)
+- [Development Guide](docs/DEVELOPMENT.md)
+- [Operations Guide](docs/OPERATIONS.md)
+- [Security Documentation](docs/SECURITY.md)

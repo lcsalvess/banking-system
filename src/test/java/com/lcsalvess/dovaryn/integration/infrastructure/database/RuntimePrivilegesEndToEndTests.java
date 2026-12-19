@@ -117,6 +117,10 @@ class RuntimePrivilegesEndToEndTests {
         () -> System.getenv("PRIVILEGE_TEST_DB_URL")
     );
     registry.add(
+        "spring.flyway.default-schema",
+        () -> "dovaryn_core"
+    );
+    registry.add(
         "spring.flyway.user",
         () -> System.getenv("PRIVILEGE_TEST_MIGRATOR_USER")
     );
@@ -126,7 +130,12 @@ class RuntimePrivilegesEndToEndTests {
     );
     registry.add(
         "spring.flyway.locations",
-        () -> "classpath:db/migration,classpath:db/callback"
+        () -> "filesystem:database/migration"
+    );
+
+    registry.add(
+        "spring.flyway.callback-locations",
+        () -> "filesystem:database/migration,filesystem:database/callback"
     );
 
     registry.add(

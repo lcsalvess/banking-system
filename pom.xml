@@ -127,17 +127,8 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
         </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-flyway</artifactId>
-        </dependency>
 
-        <!-- Persistence and migrations -->
-        <dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-database-postgresql</artifactId>
-            <version>${flyway.version}</version>
-        </dependency>
+        <!-- Database connectivity -->
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
@@ -227,6 +218,17 @@
             <artifactId>spring-boot-starter-restclient-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+            <version>${flyway.version}</version>
+            <scope>test</scope>
+        </dependency>
         <!-- Architecture tests (JUnit 6 integration: API + engine) -->
         <dependency>
             <groupId>com.tngtech.archunit</groupId>
@@ -238,6 +240,50 @@
 
     <build>
         <plugins>
+            <!--
+                Executes database migrations independently of the API runtime.
+                Migration credentials are supplied exclusively through Flyway
+                environment variables.
+            -->
+            <plugin>
+                <groupId>org.flywaydb</groupId>
+                <artifactId>flyway-maven-plugin</artifactId>
+                <version>${flyway.version}</version>
+
+                <configuration>
+                    <defaultSchema>dovaryn_core</defaultSchema>
+
+                    <locations>
+                        <location>filesystem:database/migration</location>
+                    </locations>
+
+                    <callbackLocations>
+                        <callbackLocation>
+                            filesystem:database/migration
+                        </callbackLocation>
+                        <callbackLocation>
+                            filesystem:database/callback
+                        </callbackLocation>
+                    </callbackLocations>
+
+                    <cleanDisabled>true</cleanDisabled>
+                </configuration>
+
+                <dependencies>
+                    <dependency>
+                        <groupId>org.flywaydb</groupId>
+                        <artifactId>flyway-database-postgresql</artifactId>
+                        <version>${flyway.version}</version>
+                    </dependency>
+
+                    <dependency>
+                        <groupId>org.postgresql</groupId>
+                        <artifactId>postgresql</artifactId>
+                        <version>${postgresql.version}</version>
+                    </dependency>
+                </dependencies>
+            </plugin>
+
             <!--
                 Ensures the build runs with the required Java and Maven versions.
                 Fails early if the build environment does not meet these requirements.

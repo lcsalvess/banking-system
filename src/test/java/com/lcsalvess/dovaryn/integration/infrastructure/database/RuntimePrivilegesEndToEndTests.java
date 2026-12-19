@@ -145,7 +145,7 @@ class RuntimePrivilegesEndToEndTests {
     registry.add("bootstrap.admin.required", () -> "false");
     registry.add(
         "core.audit.pseudonymization.key",
-        () -> System.getenv("AUDIT_PSEUDONYMIZATION_KEY_TEST")
+        () -> System.getenv("AUDIT_TEST_HMAC_KEY")
     );
   }
 

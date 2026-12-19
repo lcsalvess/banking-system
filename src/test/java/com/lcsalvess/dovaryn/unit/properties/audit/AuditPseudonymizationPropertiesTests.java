@@ -61,8 +61,8 @@ class AuditPseudonymizationPropertiesTests {
 
   @ParameterizedTest
   @ValueSource(strings = {
-      "${AUDIT_PSEUDONYMIZATION_KEY_TEST}",
-      "${AUDIT_PSEUDONYMIZATION_KEY_TEST:}"
+      "${AUDIT_TEST_HMAC_KEY}",
+      "${AUDIT_TEST_HMAC_KEY:}"
   })
   @DisplayName("Should reject an unresolved placeholder with a clear message")
   void shouldRejectUnresolvedPlaceholder(String key) {
